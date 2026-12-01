@@ -77,6 +77,11 @@ import {
   rutaDe,
   tituloDeRuta,
 } from "../client/src/components/mantenimiento/rutaMantenimiento";
+import {
+  cuerpoDelServicio,
+  lecturaEscrita,
+  problemaDelServicio,
+} from "../client/src/components/mantenimiento/serviciosFormulario";
 
 const equipo = (extra: Partial<EquipoMantenimiento>): EquipoMantenimiento => ({
   id: 1,
@@ -808,5 +813,50 @@ describe("Checklists: formatos en el ecosistema", () => {
 
   it("la fecha de edición es la de Perú", () => {
     expect(fechaDeEdicion("2026-11-26T02:00:00Z")).toBe("25/11/2026");
+  });
+});
+
+describe("la lectura escrita al registrar un servicio", () => {
+  it("lee los miles como la pantalla los muestra y los decimales con punto", () => {
+    expect(["5150", " 5,150 ", "5,150.5", "1,000,000", "0.25"].map(lecturaEscrita)).toEqual([
+      5150, 5150, 5150.5, 1_000_000, 0.25,
+    ]);
+  });
+
+  it("no adivina: lo ambiguo se rechaza con un mensaje, nunca se guarda otro número", () => {
+    for (const malo of ["1,2", "1200,5", "1.200,5", "12,00", "1,2000", "1e3", "5 150", "abc"]) {
+      expect(lecturaEscrita(malo), malo).toBeNull();
+      const f = {
+        nivel: 1 as const,
+        lectura: malo,
+        hechoEn: "2026-01-01T10:00",
+        horaPropuesta: "2026-01-01T10:00",
+        observacion: "",
+      };
+      expect(problemaDelServicio(f), malo).toContain("5,150.5");
+    }
+  });
+});
+
+describe("la hora que se envía al registrar un servicio", () => {
+  const abrio = "2026-01-01T10:00";
+  const f = {
+    nivel: 1 as const,
+    lectura: "100",
+    hechoEn: abrio,
+    horaPropuesta: abrio,
+    observacion: "",
+  };
+  const ahora = new Date("2026-01-01T10:00:42.500");
+
+  it("sin tocar la fecha es el instante real, no el minuto recortado", () => {
+    expect(cuerpoDelServicio(7, "id", f, ahora).hecho_en).toBe(ahora.toISOString());
+  });
+
+  it("una fecha elegida se respeta", () => {
+    const elegida = { ...f, hechoEn: "2025-12-20T08:30" };
+    expect(cuerpoDelServicio(7, "id", elegida, ahora).hecho_en).toBe(
+      new Date("2025-12-20T08:30").toISOString()
+    );
   });
 });

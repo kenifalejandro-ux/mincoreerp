@@ -107,6 +107,12 @@ async function alEcosistema(
 async function aPlanes(page: Page) {
   await entradaDelMenu(page, "Centro de mantenimiento").click();
   await entradaDelMenu(page, "Mantenimiento preventivo").click();
+  await abrirPlanes(page);
+}
+
+/** Preventivo se abre en Resumen: de ahí se pasa a Planes. */
+async function abrirPlanes(page: Page) {
+  await page.getByRole("tab", { name: /^Planes/ }).click();
   await expect(titulo(page)).toBeVisible();
 }
 
@@ -135,9 +141,8 @@ test("vacía avisa qué falta y con un plan muestra la regla, los niveles y qui�
   await expect(page.getByText("Crea uno con «Nuevo plan»")).toBeVisible();
   await expect(lista(page)).toHaveCount(0);
   await expect(sinPlan(page)).toHaveCount(0);
-  for (const pronto of ["Resumen", "Calendario"]) {
-    await expect(page.getByRole("tab", { name: new RegExp(`^${pronto}`) })).toBeDisabled();
-  }
+  await expect(page.getByRole("tab", { name: /^Calendario/ })).toBeDisabled();
+  await expect(page.getByRole("tab", { name: /^Resumen/ })).toBeEnabled();
 
   await equipo(page, { placa_codigo: "H-9", tipo: "Horno" });
   await aPlanes(page);
@@ -224,7 +229,9 @@ test("vacía avisa qué falta y con un plan muestra la regla, los niveles y qui�
   await expect(panel(page)).toHaveCount(0);
   await expect(page).toHaveURL(/\/mantenimiento$/);
   await page.goForward();
-  await expect(titulo(page)).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: "Mantenimiento preventivo", level: 1 })
+  ).toBeVisible();
   await expect(panel(page)).toHaveCount(0);
 
   expect(fallos).toEqual([]);
@@ -264,6 +271,7 @@ test("una lectura fallida o sin señal se dice, se reintenta y no parece «no ha
   await expect(aviso(page)).toContainText("necesita señal");
   await context.setOffline(false);
   await aviso(page).getByRole("button", { name: "Reintentar" }).click();
+  await abrirPlanes(page);
   await expect(usan(page)).toContainText("4 equipos");
 });
 
@@ -302,7 +310,8 @@ test("Lectura ve los planes y el panel sin pedir nada que se le niegue", async (
   await page.getByRole("button", { name: "Guardar y continuar" }).click();
 
   // La dirección guardada abre Preventivo directamente.
-  await expect(titulo(page)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("tab", { name: /^Planes/ }).click({ timeout: 20_000 });
+  await expect(titulo(page)).toBeVisible();
   await expect(usan(page)).toContainText("4 equipos");
   await verNivel(page, 2).click();
   await expect(panel(page)).toContainText("Filtro de aire");
@@ -722,7 +731,8 @@ test("el formulario y sus botones caben en celular y laptop chica; el operador e
   await page.getByLabel("Nueva contraseña", { exact: true }).fill(`Nueva-${m}-7y`);
   await page.getByLabel("Confirmar nueva contraseña").fill(`Nueva-${m}-7y`);
   await page.getByRole("button", { name: "Guardar y continuar" }).click();
-  await expect(titulo(page)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("tab", { name: /^Planes/ }).click({ timeout: 20_000 });
+  await expect(titulo(page)).toBeVisible();
 
   const sobraEn = (donde: ReturnType<typeof formulario>) =>
     donde.evaluate(

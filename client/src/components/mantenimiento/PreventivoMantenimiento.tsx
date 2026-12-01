@@ -1,9 +1,9 @@
 // client/src/components/mantenimiento/PreventivoMantenimiento.tsx
 //
-// «Mantenimiento preventivo» dentro del ecosistema, pestaña Planes (como la maqueta): a la izquierda los planes,
-// uno por tipo de equipo; a la derecha cómo funciona el elegido, sus niveles y quién lo usa. Resumen y
-// Calendario salen con «Pronto». Es propio de Mantenimiento: no necesita ningún otro módulo. Admin y operador
-// crean, editan y quitan planes. Se lee y se guarda con señal.
+// «Mantenimiento preventivo» dentro del ecosistema, como la maqueta: Resumen (cumplimiento y próximo servicio de
+// cada equipo, con «Registrar servicio») y Planes (uno por tipo de equipo; admin y operador los crean, editan y
+// quitan). Calendario sale con «Pronto». Es propio de Mantenimiento: no necesita ningún otro módulo. Se lee y se
+// guarda con señal.
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -23,8 +23,11 @@ import {
   type EquipoConPlan,
   type ListaDePlanes,
   type Nivel,
+  type ResumenPreventivo,
 } from "./planesPreventivo";
 import QuitarPlan from "./QuitarPlan";
+import RegistrarServicio from "./RegistrarServicio";
+import ResumenPreventivoView from "./ResumenPreventivo";
 import { useAuth } from "../../context/AuthContext";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 
@@ -34,6 +37,9 @@ const PESTANA =
 
 export default function PreventivoMantenimiento() {
   const [datos, setDatos] = useState<(ListaDePlanes & { equipos: EquipoConPlan[] }) | null>(null);
+  const [resumen, setResumen] = useState<ResumenPreventivo | null>(null);
+  const [pestana, setPestana] = useState<"resumen" | "planes">("resumen");
+  const [registrando, setRegistrando] = useState<EquipoConPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [elegido, setElegido] = useState<number | null>(null);
   const [nivel, setNivel] = useState<Nivel | null>(null);
@@ -45,7 +51,10 @@ export default function PreventivoMantenimiento() {
     setError(null);
     Promise.all([listarPlanes(), resumenPreventivo()])
       .then(([lista, resumen]) => {
-        if (esta === ultima.current) setDatos({ ...lista, equipos: resumen.equipos });
+        if (esta === ultima.current) {
+          setDatos({ ...lista, equipos: resumen.equipos });
+          setResumen(resumen);
+        }
       })
       .catch((e: unknown) => {
         if (esta === ultima.current) setError(e instanceof Error ? e.message : "Error");
@@ -57,6 +66,7 @@ export default function PreventivoMantenimiento() {
   }, [cargar]);
 
   const { usuario } = useAuth();
+  // Registrar un servicio: admin y operador (el servidor es la barrera real).
   // Escriben admin y operador con el módulo en «operar» (el servidor es la barrera real).
   const puede =
     usePuedeEscribir("mantenimiento") && (usuario?.rol === "admin" || usuario?.rol === "operador");
@@ -76,14 +86,17 @@ export default function PreventivoMantenimiento() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className={antetitulo}>Preventivo / Planes</p>
-          <h1 className="text-2xl font-semibold text-slate-900">Planes MP1 · MP2 · MP3</h1>
+          <p className={antetitulo}>Preventivo / {pestana === "resumen" ? "Resumen" : "Planes"}</p>
+          <h1 className="text-2xl font-semibold text-slate-900">
+            {pestana === "resumen" ? "Mantenimiento preventivo" : "Planes MP1 · MP2 · MP3"}
+          </h1>
           <p className="text-sm text-slate-600">
-            Elige un tipo de equipo para ver cada cuánto le toca servicio. Toca un nivel para ver
-            sus tareas y repuestos.
+            {pestana === "resumen"
+              ? "Servicios MP1, MP2 y MP3 por horas de motor o kilómetros: cumplimiento y estado de cada equipo."
+              : "Elige un tipo de equipo para ver cada cuánto le toca servicio. Toca un nivel para ver sus tareas y repuestos."}
           </p>
         </div>
-        {puede && (
+        {puede && pestana === "planes" && (
           <button
             type="button"
             disabled={!datos}
@@ -105,26 +118,33 @@ export default function PreventivoMantenimiento() {
         aria-label="Preventivo"
         className="flex overflow-x-auto border-b border-slate-200 sm:gap-1"
       >
-        {["Resumen", "Calendario"].map((p) => (
-          <button
-            key={p}
-            type="button"
-            role="tab"
-            aria-selected={false}
-            disabled
-            className={`${PESTANA} text-slate-400`}
-          >
-            {p}
-            <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 sm:px-2">
-              Pronto
-            </span>
-          </button>
-        ))}
         <button
           type="button"
           role="tab"
-          aria-selected
-          className={`${PESTANA} -mb-px border-b-2 border-[#BADC1E] text-slate-900`}
+          aria-selected={pestana === "resumen"}
+          onClick={() => setPestana("resumen")}
+          className={`${PESTANA} ${pestana === "resumen" ? "-mb-px border-b-2 border-[#BADC1E] text-slate-900" : "text-slate-500 hover:text-slate-800"}`}
+        >
+          Resumen
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={false}
+          disabled
+          className={`${PESTANA} text-slate-400`}
+        >
+          Calendario
+          <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 sm:px-2">
+            Pronto
+          </span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={pestana === "planes"}
+          onClick={() => setPestana("planes")}
+          className={`${PESTANA} ${pestana === "planes" ? "-mb-px border-b-2 border-[#BADC1E] text-slate-900" : "text-slate-500 hover:text-slate-800"}`}
         >
           Planes
           {datos && (
@@ -157,7 +177,7 @@ export default function PreventivoMantenimiento() {
       )}
       {!datos && !error && <p className="text-sm text-slate-500">Cargando…</p>}
 
-      {datos && !plan && (
+      {pestana === "planes" && datos && !plan && (
         <section className={`${caja} p-8 text-center`}>
           <h2 className="font-semibold text-slate-900">Todavía no hay planes</h2>
           <p className="mt-1 text-sm text-slate-600">
@@ -170,7 +190,16 @@ export default function PreventivoMantenimiento() {
         </section>
       )}
 
-      {datos && plan && (
+      {pestana === "resumen" && resumen && (
+        <ResumenPreventivoView
+          resumen={resumen}
+          puedeRegistrar={puede}
+          onRegistrar={(e) => setRegistrando(e)}
+          onVerPlanes={() => setPestana("planes")}
+        />
+      )}
+
+      {pestana === "planes" && datos && plan && (
         <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-[260px_minmax(0,1fr)]">
           {/* Dos columnas recién desde `xl`: con el menú al lado, en 1024 px la tabla se cortaba. */}
           <nav
@@ -216,7 +245,7 @@ export default function PreventivoMantenimiento() {
         </div>
       )}
 
-      {datos && datos.tiposSinPlan.length > 0 && (
+      {pestana === "planes" && datos && datos.tiposSinPlan.length > 0 && (
         <section aria-label="Tipos sin plan" className={`${caja} p-4`}>
           <p className={antetitulo}>Tipos de equipo sin plan</p>
           <ul className="mt-2 flex flex-wrap gap-2">
@@ -253,6 +282,20 @@ export default function PreventivoMantenimiento() {
           equipos={suyos}
           onCerrar={() => setNivel(null)}
           onEditar={puede ? () => abrirFormulario({ editar: plan.id }) : undefined}
+        />
+      )}
+      {registrando && datos && (
+        <RegistrarServicio
+          equipo={registrando}
+          unidad={registrando.medidor_del_equipo}
+          niveles={[
+            ...new Set(datos.planes.find((x) => x.id === registrando.plan_id)?.ciclo ?? []),
+          ].sort()}
+          onGuardado={() => {
+            setRegistrando(null);
+            cargar();
+          }}
+          onCerrar={() => setRegistrando(null)}
         />
       )}
       {datos && formulario && (
