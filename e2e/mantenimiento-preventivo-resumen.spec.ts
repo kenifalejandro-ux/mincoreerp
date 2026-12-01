@@ -11,134 +11,46 @@
  *
  * Cada test crea su propia empresa (no hay API para borrarlas: la base de los e2e es efímera en CI).
  */
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 
 import { test, expect, type Page } from "@playwright/test";
 
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
-
-const API = "/api/erp/mantenimiento";
-const SERVICIOS = /\/api\/erp\/mantenimiento\/preventivo\/servicios$/;
-
-const menu = (page: Page) =>
-  page.getByRole("complementary", { name: "Menú de Gestión de mantenimiento" });
-const entradaDelMenu = (page: Page, nombre: string) =>
-  menu(page).getByRole("button", { name: new RegExp(`^${nombre}`) });
-const pestana = (page: Page, nombre: string) =>
-  page.getByRole("tab", { name: new RegExp(`^${nombre}`) });
-const cumplimiento = (page: Page) => page.getByRole("region", { name: "Cumplimiento" });
-const porNivel = (page: Page) => page.getByRole("region", { name: "Por nivel" });
-const lista = (page: Page) => page.getByRole("region", { name: "Equipos con plan" });
-/** La fila (pantalla ancha) o la tarjeta (las demás) de un equipo. */
-const fila = (page: Page, placa: string) =>
-  lista(page)
-    .locator("tbody tr, li")
-    .filter({ hasText: new RegExp(placa) })
-    .filter({ visible: true });
-const boton = (page: Page, placa: string) =>
-  page.getByRole("button", { name: `Registrar servicio de ${placa}`, exact: true });
-const formulario = (page: Page) => page.getByRole("dialog", { name: "Registrar servicio" });
-const enviar = (page: Page) =>
-  formulario(page).getByRole("button", { name: /^Registrar servicio|^Registrando/ });
-const lecturaEscrita = (page: Page) => formulario(page).getByLabel(/^Lectura del medidor/);
-const cuando = (page: Page) => formulario(page).getByLabel("Cuándo se hizo");
-const panel = (page: Page) => page.getByRole("dialog", { name: "Servicio de preventivo" });
-const parte = (page: Page, nombre: string) => panel(page).getByRole("region", { name: nombre });
-const aviso = (page: Page) => parte(page, "Aviso");
-const verEquipo = (page: Page, placa: string) =>
-  page.getByRole("button", { name: `Ver el preventivo de ${placa}`, exact: true });
-const registrarEnPanel = (page: Page) =>
-  panel(page).getByRole("button", { name: /^Registrar servicio/ });
-/** La posición del ciclo marcada como la que toca (empieza en 0); -1 si ninguna. */
-const pasoMarcado = (page: Page) =>
-  parte(page, "Ciclo del plan")
-    .getByRole("listitem")
-    .evaluateAll((li) => li.findIndex((x) => x.querySelector('[aria-current="step"]')));
-const focoEnElPanel = (page: Page) =>
-  panel(page).evaluate((el) => el.contains(document.activeElement));
-const RESUMEN = /\/api\/erp\/mantenimiento\/preventivo$/;
-const marca = () => randomBytes(2).toString("hex").toUpperCase();
-const dni = () => `93${randomBytes(3).readUIntBE(0, 3).toString().padStart(6, "0").slice(0, 6)}`;
-
-async function crear(page: Page, url: string, data: unknown) {
-  const r = await page.request.post(`${API}${url}`, { data });
-  expect(r.status(), `${url}: ${await r.text()}`).toBeLessThan(300);
-  return r.json();
-}
-const equipo = async (page: Page, data: Record<string, unknown>) =>
-  Number((await crear(page, "/equipos", data)).id);
-const plan = (page: Page, tipo_equipo: string, extra: Record<string, unknown> = {}) =>
-  crear(page, "/planes", {
-    tipo_equipo,
-    medida: "horometro",
-    intervalo: 250,
-    ciclo: [1, 2, 1, 3],
-    niveles: { "1": { tareas: ["a"] }, "2": { tareas: ["b"] }, "3": { tareas: ["c"] } },
-    ...extra,
-  });
-const servicio = (page: Page, equipo_id: number, lectura: number) =>
-  crear(page, "/preventivo/servicios", {
-    cliente_uuid: randomUUID(),
-    equipo_id,
-    nivel: 1,
-    paso: 0,
-    lectura,
-    hecho_en: "2026-01-10T12:00:00Z",
-  });
-const serviciosDe = async (page: Page, id: number) =>
-  (await (await page.request.get(`${API}/preventivo/equipos/${id}/servicios`)).json())
-    .servicios as { nivel: number; lectura: number; observacion: string | null }[];
-
-/** Cuatro volquetes: al día, próximo (alquilado), vencido y sin servicio; y un horno sin plan. */
-async function sembrar(page: Page) {
-  const volquete = (placa_codigo: string, lectura: number, extra = {}) =>
-    equipo(page, { placa_codigo, tipo: "Volquete", lectura, ...extra });
-  const alDia = await volquete("AL-DIA", 1100);
-  const proximo = await volquete("PROXIMO", 1230, { propiedad: "alquilada" });
-  const vencido = await volquete("VENCIDO", 1400);
-  const nuevo = await volquete("NUEVO", 50);
-  await equipo(page, { placa_codigo: "H-4", tipo: "Horno" });
-  await plan(page, "Volquete");
-  for (const id of [alDia, proximo, vencido]) await servicio(page, id, 1000);
-  return { alDia, proximo, vencido, nuevo };
-}
-
-async function alEcosistema(
-  page: Page,
-  empresa: Awaited<ReturnType<typeof crearEmpresaSola>>,
-  sembrado: () => Promise<void> = async () => {}
-) {
-  const entrada = page.getByRole("button", { name: /^Gestión de mantenimiento/ }).first();
-  await entrarPorPrimeraVez(page, empresa, entrada.or(menu(page)).first());
-  await sembrado();
-  if (!(await menu(page).isVisible())) {
-    await entrada.click();
-    if (!(await menu(page).isVisible())) {
-      await page
-        .getByRole("button", { name: /Centro de mantenimiento/ })
-        .first()
-        .click();
-    }
-  }
-  await expect(menu(page)).toBeVisible();
-}
-
-/** Entra a Preventivo por el menú (la pantalla se lee de nuevo) y abre la pestaña Resumen. */
-async function aResumen(page: Page) {
-  await entradaDelMenu(page, "Centro de mantenimiento").click();
-  await entradaDelMenu(page, "Mantenimiento preventivo").click();
-  await pestana(page, "Resumen").click();
-  await expect(cumplimiento(page)).toBeVisible();
-}
-
-function vigilar(page: Page) {
-  const fallos: string[] = [];
-  page.on("pageerror", (e) => fallos.push(e.message));
-  page.on("response", (r) => {
-    if (r.url().includes("/api/erp/") && r.status() >= 400) fallos.push(`${r.status()} ${r.url()}`);
-  });
-  return fallos;
-}
+import {
+  alEcosistema,
+  API,
+  aResumen,
+  aviso,
+  boton,
+  crear,
+  cuando,
+  cumplimiento,
+  dni,
+  entradaDelMenu,
+  enviar,
+  equipo,
+  fila,
+  focoEnElPanel,
+  formulario,
+  lecturaEscrita,
+  lista,
+  marca,
+  menu,
+  panel,
+  parte,
+  pasoMarcado,
+  pestana,
+  plan,
+  porNivel,
+  registrarEnPanel,
+  RESUMEN,
+  sembrar,
+  servicio,
+  SERVICIOS,
+  serviciosDe,
+  verEquipo,
+  vigilar,
+} from "./fixtures/preventivo";
 
 test("vacío no parece un 0 % y las cifras coinciden con las del servidor", async ({
   page,
@@ -423,6 +335,11 @@ test("Lectura ve el resumen sin poder registrar ni pedir nada que se le niegue",
     await verEquipo(page, placa).click();
     await expect(aviso(page)).toBeVisible();
     await expect(panel(page).getByRole("button", { name: /Registrar/ })).toHaveCount(0);
+    const historial = parte(page, "Servicios registrados");
+    await expect(historial).toContainText(
+      placa === "VENCIDO" ? /MP1.*a 1,000 h/ : "Todavía no hay servicios registrados"
+    );
+    await expect(historial.getByRole("button", { name: /^Anular/ })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(panel(page)).toHaveCount(0);
   }

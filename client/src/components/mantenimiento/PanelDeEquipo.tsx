@@ -1,11 +1,12 @@
 // client/src/components/mantenimiento/PanelDeEquipo.tsx
 //
 // El panel «Servicio de preventivo» de un equipo, como la maqueta: qué le pasa, su lectura, el próximo servicio,
-// dónde va en el ciclo del plan y qué se hace en ese servicio. Admin y operador registran desde el aviso. No
-// pinta lo que depende de órdenes de trabajo ni del almacén.
+// dónde va en el ciclo del plan, qué se hace en ese servicio y, al final, su historial. Admin y operador
+// registran desde el aviso y anulan desde el historial. No pinta lo que depende de órdenes ni del almacén.
 import { Check, Clock, Info } from "lucide-react";
 import { useEffect, useRef } from "react";
 
+import HistorialDeServicios from "./HistorialDeServicios";
 import { AvanceDelServicio, ChipDeEstado } from "./PiezasDePreventivo";
 import {
   antetitulo,
@@ -19,6 +20,7 @@ import {
   type EquipoConPlan,
   type EstadoPreventivo,
   type PlanPreventivo,
+  type ServicioRegistrado,
 } from "./planesPreventivo";
 import PanelDeDetalle from "../proveedores/PanelDeDetalle";
 
@@ -40,6 +42,7 @@ export default function PanelDeEquipo({
   desactualizado,
   onReintentar,
   onRegistrar,
+  onAnular,
   onCerrar,
 }: {
   equipo: EquipoConPlan;
@@ -53,6 +56,7 @@ export default function PanelDeEquipo({
   onReintentar: () => void;
   /** Solo para quien puede escribir. */
   onRegistrar?: () => void;
+  onAnular?: (servicio: ServicioRegistrado) => void;
   onCerrar: () => void;
 }) {
   const { proximo, ultimo, estado } = equipo;
@@ -249,6 +253,14 @@ export default function PanelDeEquipo({
             </section>
           </div>
         )}
+
+        <HistorialDeServicios
+          key={equipo.equipo_id}
+          equipo={equipo}
+          actualizando={actualizando}
+          desactualizado={desactualizado}
+          onAnular={onAnular}
+        />
       </div>
     </PanelDeDetalle>
   );

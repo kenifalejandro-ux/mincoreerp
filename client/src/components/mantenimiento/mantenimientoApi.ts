@@ -19,6 +19,7 @@ import type {
   ListaDePlanes,
   PlanPreventivo,
   ResumenPreventivo,
+  ServicioRegistrado,
 } from "./planesPreventivo";
 import { apiFetch } from "../../services/apiClient";
 
@@ -332,6 +333,15 @@ export const resumenPreventivo = () =>
 export const registrarServicio = (cuerpo: unknown) =>
   conSenal("registrar el servicio", () =>
     escribir<{ id: number }>("POST", "/preventivo/servicios", cuerpo)
+  );
+export const serviciosDeEquipo = (equipoId: number) =>
+  conSenal("ver el historial", () =>
+    leer<{ servicios: ServicioRegistrado[] }>(`/preventivo/equipos/${equipoId}/servicios`)
+  );
+/** Anula el servicio y la lectura que dejó. Solo con señal. */
+export const anularServicio = (id: number, motivo: string) =>
+  conSenal("anular el servicio", () =>
+    escribir<{ id: number }>("PATCH", `/preventivo/servicios/${id}/anular`, { motivo })
   );
 /** Solo con señal: los planes no quedan en la cola del equipo. */
 export const crearPlan = (cuerpo: CuerpoDelPlan) =>
