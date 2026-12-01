@@ -1,9 +1,12 @@
 // client/src/components/mantenimiento/PiezasDePreventivo.tsx
 //
-// Las piezas que comparten la pantalla de Planes y el panel de un nivel.
+// Las piezas que comparten las pantallas del preventivo y sus paneles.
 import {
+  avanceDelIntervalo,
+  BARRA_DE_ESTADO,
   ETIQUETA_DE_ESTADO,
   FONDO_DE_NIVEL,
+  type EquipoConPlan,
   type EstadoPreventivo,
   type Nivel,
 } from "./planesPreventivo";
@@ -33,5 +36,19 @@ export function ChipDeEstado({ estado }: { estado: EstadoPreventivo }) {
       <span aria-hidden className="h-1.5 w-1.5 rounded-full bg-current" />
       {ETIQUETA_DE_ESTADO[estado]}
     </span>
+  );
+}
+
+/** Cuánto del intervalo lleva recorrido desde el último servicio. */
+export function AvanceDelServicio({ equipo }: { equipo: EquipoConPlan }) {
+  if (!equipo.proximo || !equipo.ultimo) return null;
+  const intervalo = equipo.proximo.en_lectura - equipo.ultimo.lectura;
+  return (
+    <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-slate-100">
+      <div
+        className={`h-full rounded-full ${BARRA_DE_ESTADO[equipo.estado]}`}
+        style={{ width: `${avanceDelIntervalo(equipo.proximo.faltan, intervalo)}%` }}
+      />
+    </div>
   );
 }

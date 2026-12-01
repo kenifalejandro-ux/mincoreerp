@@ -66,6 +66,10 @@ import {
   etiquetaDelPerfil,
   inicialesDe,
 } from "../client/src/components/mantenimiento/perfilMantenimiento";
+import {
+  avisoDelEquipo,
+  type EquipoConPlan,
+} from "../client/src/components/mantenimiento/planesPreventivo";
 import type {
   EquipoMantenimiento,
   ResumenMantenimiento,
@@ -858,5 +862,49 @@ describe("la hora que se envía al registrar un servicio", () => {
     expect(cuerpoDelServicio(7, "id", elegida, ahora).hecho_en).toBe(
       new Date("2025-12-20T08:30").toISOString()
     );
+  });
+});
+
+describe("el aviso del panel de un equipo", () => {
+  const equipo: EquipoConPlan = {
+    equipo_id: 1,
+    placa_codigo: "V-1",
+    tipo: "Volquete",
+    plan_id: 1,
+    medida: "horometro",
+    medidor_del_equipo: "horometro",
+    lectura: 1000,
+    propiedad: "propia",
+    estado: "al_dia",
+    motivo: null,
+    ultimo: { lectura: 900 },
+    proximo: { nivel: 2, paso: 1, faltan: 150, en_lectura: 1150 },
+  };
+  const con = (estado: EquipoConPlan["estado"], faltan: number) =>
+    avisoDelEquipo({ ...equipo, estado, proximo: { ...equipo.proximo!, faltan } });
+
+  it("dice cuánto falta o cuánto se pasó", () => {
+    expect(con("al_dia", 150)).toEqual({ titulo: "Al día", detalle: "Faltan 150 h para el MP2" });
+    expect(con("proximo", 20.5).titulo).toBe("MP2 próximo: faltan 20.5 h");
+    expect(con("vencido", -1500).titulo).toBe("MP2 vencido: pasó 1,500 h");
+    expect(con("vencido", 0).titulo).toBe("MP2 vencido: toca ahora");
+  });
+
+  it("en kilómetros usa «km»", () => {
+    const km = { ...equipo, medida: "odometro" as const, medidor_del_equipo: "odometro" as const };
+    expect(avisoDelEquipo(km).detalle).toBe("Faltan 150 km para el MP2");
+  });
+
+  it("sin cálculo explica por qué", () => {
+    const sin = { ...equipo, estado: "sin_datos" as const, ultimo: null, proximo: null };
+    expect(avisoDelEquipo({ ...sin, motivo: "sin_servicio" }).titulo).toBe(
+      "Sin un servicio registrado"
+    );
+    expect(
+      avisoDelEquipo({ ...sin, motivo: "medidor_distinto", medidor_del_equipo: "odometro" })
+    ).toEqual({
+      titulo: "No se puede calcular",
+      detalle: "El equipo mide en km y el plan en h.",
+    });
   });
 });
