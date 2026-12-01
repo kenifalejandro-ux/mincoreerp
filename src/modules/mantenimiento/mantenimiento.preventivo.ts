@@ -10,7 +10,7 @@ import type { RegistrarServicioInput } from "../../server/schemas/mantenimientoS
 import { verificarCuota } from "../../server/services/platformCuotas.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { huellaDeRegistro, idempotentInsert } from "../../server/shared/utils/idempotentInsert";
-import { anularLectura, registrarLectura } from "../equipos/equipos.lecturas";
+import { anularLectura, listarLecturas, registrarLectura } from "../equipos/equipos.lecturas";
 import {
   calcularProximo,
   cumplimiento,
@@ -63,6 +63,19 @@ export async function serviciosDeEquipo(client: PoolClient, tenantId: string, eq
     [tenantId, equipoId]
   );
   return r.rows;
+}
+
+/** Las 50 lecturas más recientes de un equipo; las que dejó un servicio vigente dicen de qué nivel, porque esas se
+ *  anulan desde el servicio. */
+export async function lecturasDeEquipo(client: PoolClient, tenantId: string, equipoId: number) {
+  const lecturas = await listarLecturas(client, tenantId, equipoId, 50);
+  const r = await client.query<{ lectura_id: number; nivel: number }>(
+    `SELECT lectura_id::int AS lectura_id, nivel FROM mantenimiento_servicios
+      WHERE tenant_id = $1 AND equipo_id = $2 AND anulado_en IS NULL AND lectura_id IS NOT NULL`,
+    [tenantId, equipoId]
+  );
+  const nivelDe = new Map(r.rows.map((s) => [s.lectura_id, s.nivel]));
+  return lecturas.map((l) => ({ ...l, servicio_nivel: nivelDe.get(l.id) ?? null }));
 }
 
 /** El último servicio que cuenta de cada equipo en cada medida (si le cambian el medidor, lo anterior no cuenta). */

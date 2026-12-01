@@ -5,12 +5,13 @@
 // quitan). Calendario sale con «Pronto». Es propio de Mantenimiento: no necesita ningún otro módulo. Se lee y se
 // guarda con señal.
 import { Plus } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 
+import AnotarLectura from "./AnotarLectura";
 import AnularRegistro from "./AnularRegistro";
 import DetalleDelPlan from "./DetalleDelPlan";
 import FormularioPlan from "./FormularioPlan";
-import { anularServicio, listarPlanes, resumenPreventivo } from "./mantenimientoApi";
+import { anularLectura, anularServicio, listarPlanes, resumenPreventivo } from "./mantenimientoApi";
 import PanelDeEquipo from "./PanelDeEquipo";
 import PanelDeNivel from "./PanelDeNivel";
 import {
@@ -21,6 +22,7 @@ import {
   fechaYHora,
   marcarEditarPlanesVisto,
   marcarHistorialVisto,
+  marcarLecturasVisto,
   marcarPanelDeEquipoVisto,
   numero,
   preventivoEsNuevo,
@@ -29,7 +31,6 @@ import {
   type ListaDePlanes,
   type Nivel,
   type ResumenPreventivo,
-  type ServicioRegistrado,
 } from "./planesPreventivo";
 import QuitarPlan from "./QuitarPlan";
 import RegistrarServicio from "./RegistrarServicio";
@@ -48,9 +49,12 @@ export default function PreventivoMantenimiento() {
   const [registrando, setRegistrando] = useState<EquipoConPlan | null>(null);
   // El equipo cuyo panel está abierto: se guarda el id para pintar siempre lo último del servidor.
   const [viendo, setViendo] = useState<number | null>(null);
-  const [anulando, setAnulando] = useState<{ servicio: ServicioRegistrado; placa: string } | null>(
-    null
-  );
+  // Lo que se está por anular (un servicio o una lectura) y el equipo al que se le está anotando una lectura.
+  const [anulando, setAnulando] = useState<Pick<
+    ComponentProps<typeof AnularRegistro>,
+    "de" | "titulo" | "explicacion" | "anular"
+  > | null>(null);
+  const [anotando, setAnotando] = useState<EquipoConPlan | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actualizando, setActualizando] = useState(false);
   const [elegido, setElegido] = useState<number | null>(null);
@@ -214,10 +218,11 @@ export default function PreventivoMantenimiento() {
         <ResumenPreventivoView
           resumen={resumen}
           puedeRegistrar={puede}
-          onRegistrar={(e) => setRegistrando(e)}
+          onRegistrar={(e) => setRegistrando({ ...e })}
           onAbrir={(e) => {
             marcarPanelDeEquipoVisto();
             marcarHistorialVisto();
+            marcarLecturasVisto();
             setViendo(e.equipo_id);
           }}
           onVerPlanes={() => setPestana("planes")}
@@ -314,14 +319,34 @@ export default function PreventivoMantenimiento() {
           equipo={visto}
           plan={planDelVisto}
           actualizando={actualizando}
-          conFormulario={registrando !== null || anulando !== null}
+          conFormulario={registrando !== null || anulando !== null || anotando !== null}
           onAnular={
-            puede ? (servicio) => setAnulando({ servicio, placa: visto.placa_codigo }) : undefined
+            puede
+              ? (s) =>
+                  setAnulando({
+                    de: visto.placa_codigo,
+                    titulo: "Anular servicio",
+                    explicacion: `MP${s.nivel} a ${numero(s.lectura)} ${unidadDe(s.medida)}, del ${fechaYHora(s.hecho_en)}. Deja de contar y la lectura que dejó también se anula. Queda en el historial con el motivo.`,
+                    anular: (motivo) => anularServicio(s.id, motivo),
+                  })
+              : undefined
+          }
+          onAnotarLectura={puede ? () => setAnotando({ ...visto }) : undefined}
+          onAnularLectura={
+            puede
+              ? (l) =>
+                  setAnulando({
+                    de: visto.placa_codigo,
+                    titulo: "Anular lectura",
+                    explicacion: `${numero(l.valor)} ${unidadDe(l.tipo)}, del ${fechaYHora(l.leido_en)}. Deja de contar como lectura del equipo. Queda en la lista con el motivo.`,
+                    anular: (motivo) => anularLectura(visto.equipo_id, l.id, motivo),
+                  })
+              : undefined
           }
           // Si no se pudo volver a leer, lo que se ve puede estar atrasado.
           desactualizado={error !== null}
           onReintentar={cargar}
-          onRegistrar={puede ? () => setRegistrando(visto) : undefined}
+          onRegistrar={puede ? () => setRegistrando({ ...visto }) : undefined}
           onCerrar={() => setViendo(null)}
         />
       )}
@@ -331,7 +356,7 @@ export default function PreventivoMantenimiento() {
           unidad={registrando.medidor_del_equipo}
           plan={datos.planes.find((x) => x.id === registrando.plan_id)}
           onGuardado={() => {
-            setRegistrando(null);
+            setRegistrando((abierta) => (abierta === registrando ? null : abierta));
             cargar();
           }}
           onRechazado={cargar}
@@ -340,10 +365,7 @@ export default function PreventivoMantenimiento() {
       )}
       {anulando && (
         <AnularRegistro
-          de={anulando.placa}
-          titulo="Anular servicio"
-          explicacion={`MP${anulando.servicio.nivel} a ${numero(anulando.servicio.lectura)} ${unidadDe(anulando.servicio.medida)}, del ${fechaYHora(anulando.servicio.hecho_en)}. Deja de contar y la lectura que dejó también se anula. Queda en el historial con el motivo.`}
-          anular={(motivo) => anularServicio(anulando.servicio.id, motivo)}
+          {...anulando}
           onAnulado={() => {
             // La respuesta tardía de una ventana ya cerrada no cierra la que se abrió después.
             setAnulando((abierta) => (abierta === anulando ? null : abierta));
@@ -351,6 +373,17 @@ export default function PreventivoMantenimiento() {
           }}
           onRechazado={cargar}
           onCerrar={() => setAnulando(null)}
+        />
+      )}
+      {anotando && (
+        <AnotarLectura
+          equipo={anotando}
+          onGuardado={() => {
+            setAnotando((abierta) => (abierta === anotando ? null : abierta));
+            cargar();
+          }}
+          onRechazado={cargar}
+          onCerrar={() => setAnotando(null)}
         />
       )}
       {datos && formulario && (

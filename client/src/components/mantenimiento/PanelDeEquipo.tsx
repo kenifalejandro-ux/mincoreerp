@@ -1,12 +1,13 @@
 // client/src/components/mantenimiento/PanelDeEquipo.tsx
 //
 // El panel «Servicio de preventivo» de un equipo, como la maqueta: qué le pasa, su lectura, el próximo servicio,
-// dónde va en el ciclo del plan, qué se hace en ese servicio y, al final, su historial. Admin y operador
-// registran desde el aviso y anulan desde el historial. No pinta lo que depende de órdenes ni del almacén.
+// dónde va en el ciclo del plan, qué se hace en ese servicio y, al final, su historial y sus lecturas. Admin y
+// operador registran, anotan lecturas y anulan. No pinta lo que depende de órdenes ni del almacén.
 import { Check, Clock, Info } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import HistorialDeServicios from "./HistorialDeServicios";
+import LecturasDelEquipo from "./LecturasDelEquipo";
 import { AvanceDelServicio, ChipDeEstado } from "./PiezasDePreventivo";
 import {
   antetitulo,
@@ -19,6 +20,7 @@ import {
   unidadDe,
   type EquipoConPlan,
   type EstadoPreventivo,
+  type LecturaDelEquipo,
   type PlanPreventivo,
   type ServicioRegistrado,
 } from "./planesPreventivo";
@@ -43,6 +45,8 @@ export default function PanelDeEquipo({
   onReintentar,
   onRegistrar,
   onAnular,
+  onAnotarLectura,
+  onAnularLectura,
   onCerrar,
 }: {
   equipo: EquipoConPlan;
@@ -57,6 +61,8 @@ export default function PanelDeEquipo({
   /** Solo para quien puede escribir. */
   onRegistrar?: () => void;
   onAnular?: (servicio: ServicioRegistrado) => void;
+  onAnotarLectura?: () => void;
+  onAnularLectura?: (lectura: LecturaDelEquipo) => void;
   onCerrar: () => void;
 }) {
   const { proximo, ultimo, estado } = equipo;
@@ -255,11 +261,19 @@ export default function PanelDeEquipo({
         )}
 
         <HistorialDeServicios
-          key={equipo.equipo_id}
+          key={`servicios-${equipo.equipo_id}`}
           equipo={equipo}
           actualizando={actualizando}
           desactualizado={desactualizado}
           onAnular={onAnular}
+        />
+        <LecturasDelEquipo
+          key={`lecturas-${equipo.equipo_id}`}
+          equipo={equipo}
+          actualizando={actualizando}
+          desactualizado={desactualizado}
+          onAnotar={onAnotarLectura}
+          onAnular={onAnularLectura}
         />
       </div>
     </PanelDeDetalle>

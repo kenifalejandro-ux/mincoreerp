@@ -16,6 +16,7 @@ import type {
 import type { CuerpoDelPlan } from "./planesFormulario";
 import type {
   EquipoConPlan,
+  LecturaDelEquipo,
   ListaDePlanes,
   PlanPreventivo,
   ResumenPreventivo,
@@ -337,6 +338,23 @@ export const registrarServicio = (cuerpo: unknown) =>
 export const serviciosDeEquipo = (equipoId: number) =>
   conSenal("ver el historial", () =>
     leer<{ servicios: ServicioRegistrado[] }>(`/preventivo/equipos/${equipoId}/servicios`)
+  );
+export const lecturasDeEquipo = (equipoId: number) =>
+  conSenal("ver las lecturas", () =>
+    leer<{ lecturas: LecturaDelEquipo[] }>(`/preventivo/equipos/${equipoId}/lecturas`)
+  );
+/** Solo con señal: la lectura no queda en la cola del equipo. */
+export const anotarLectura = (equipoId: number, cuerpo: unknown) =>
+  conSenal("anotar la lectura", () =>
+    escribir<{ id: number }>("POST", `/preventivo/equipos/${equipoId}/lecturas`, cuerpo)
+  );
+export const anularLectura = (equipoId: number, lecturaId: number, motivo: string) =>
+  conSenal("anular la lectura", () =>
+    escribir<{ id: number }>(
+      "PATCH",
+      `/preventivo/equipos/${equipoId}/lecturas/${lecturaId}/anular`,
+      { motivo }
+    )
   );
 /** Anula el servicio y la lectura que dejó. Solo con señal. */
 export const anularServicio = (id: number, motivo: string) =>

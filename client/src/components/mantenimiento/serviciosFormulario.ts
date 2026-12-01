@@ -4,7 +4,16 @@
 // espejo de mantenimientoServicios.schema.ts; el servidor sigue siendo la barrera real.
 import type { EquipoConPlan, Nivel } from "./planesPreventivo";
 
-export interface FormularioDeServicio {
+/** Con qué momento abrió un formulario. El campo solo llega al minuto: si nadie lo toca vale el instante exacto
+ *  en que se abrió, que es lo que se ve (recortado, quedaría antes de una lectura de ese mismo minuto). */
+interface Apertura {
+  /** La hora con la que abrió, como la muestra el campo. */
+  horaPropuesta: string;
+  /** El instante exacto. */
+  abierto: string;
+}
+
+export interface FormularioDeServicio extends Apertura {
   nivel: Nivel;
   /** Posición en el ciclo (empieza en 0); null = la que toca, la decide el servidor. */
   paso: number | null;
@@ -12,8 +21,6 @@ export interface FormularioDeServicio {
   lectura: string;
   /** Fecha y hora local, como la entrega el campo `datetime-local`. */
   hechoEn: string;
-  /** La hora con la que abrió el formulario: si no se toca, significa «ahora». */
-  horaPropuesta: string;
   observacion: string;
 }
 
@@ -21,6 +28,12 @@ const ahoraLocal = (ahora: Date) => {
   const d = new Date(ahora.getTime() - ahora.getTimezoneOffset() * 60_000);
   return d.toISOString().slice(0, 16);
 };
+const apertura = (ahora: Date): Apertura => ({
+  horaPropuesta: ahoraLocal(ahora),
+  abierto: ahora.toISOString(),
+});
+const instante = (escrito: string, a: Apertura) =>
+  escrito === a.horaPropuesta ? a.abierto : new Date(escrito).toISOString();
 
 /** Abre con el nivel que toca (o el MP1), la lectura actual de la unidad y la hora de ahora. */
 export function formularioDelServicio(
@@ -32,7 +45,7 @@ export function formularioDelServicio(
     paso: null,
     lectura: String(equipo.lectura),
     hechoEn: ahoraLocal(ahora),
-    horaPropuesta: ahoraLocal(ahora),
+    ...apertura(ahora),
     observacion: "",
   };
 }
@@ -50,33 +63,38 @@ export function lecturaEscrita(texto: string): number | null {
 
 const MARGEN_MS = 5 * 60 * 1000;
 
-/** El primer problema que impide guardar, o null. */
-export function problemaDelServicio(f: FormularioDeServicio, ahora = new Date()): string | null {
-  if (f.lectura.trim() === "") return "Escribe la lectura del medidor.";
-  if (f.lectura.trim().startsWith("-")) return "La lectura no puede ser negativa.";
-  const lectura = lecturaEscrita(f.lectura);
+/** El problema de una lectura del medidor y su momento, o null. */
+export function problemaDeLectura(
+  texto: string,
+  momento: string,
+  sinMomento: string,
+  ahora = new Date()
+): string | null {
+  if (texto.trim() === "") return "Escribe la lectura del medidor.";
+  if (texto.trim().startsWith("-")) return "La lectura no puede ser negativa.";
+  const lectura = lecturaEscrita(texto);
   if (lectura === null) {
     return "Escribe la lectura del medidor así: 5150 o 5,150.5 (los decimales van con punto).";
   }
   if (lectura > LECTURA_MAXIMA) return "La lectura es demasiado grande.";
-  if (f.hechoEn === "") return "Indica cuándo se hizo el servicio.";
-  const cuando = new Date(f.hechoEn).getTime();
+  if (momento === "") return sinMomento;
+  const cuando = new Date(momento).getTime();
   if (Number.isNaN(cuando)) return "La fecha no es válida.";
   if (cuando > ahora.getTime() + MARGEN_MS) return "La fecha es futura.";
+  return null;
+}
+
+/** El primer problema que impide guardar, o null. */
+export function problemaDelServicio(f: FormularioDeServicio, ahora = new Date()): string | null {
+  const sinFecha = "Indica cuándo se hizo el servicio.";
+  const problema = problemaDeLectura(f.lectura, f.hechoEn, sinFecha, ahora);
+  if (problema) return problema;
   if (f.observacion.length > 300) return "La observación pasa de 300 caracteres.";
   return null;
 }
 
 /** Lo que se envía. `cliente_uuid` lo fija quien abre el formulario, para que un reenvío no duplique. */
-export function cuerpoDelServicio(
-  equipoId: number,
-  clienteUuid: string,
-  f: FormularioDeServicio,
-  ahora = new Date()
-) {
-  // El campo solo llega al minuto. Si nadie tocó la fecha se envía el instante real: recortado, quedaría antes de
-  // una lectura anotada en ese mismo minuto y el servidor lo rechazaría.
-  const cuando = f.hechoEn === f.horaPropuesta ? ahora : new Date(f.hechoEn);
+export function cuerpoDelServicio(equipoId: number, clienteUuid: string, f: FormularioDeServicio) {
   const observacion = f.observacion.trim();
   return {
     cliente_uuid: clienteUuid,
@@ -85,7 +103,25 @@ export function cuerpoDelServicio(
     ...(f.paso === null ? {} : { paso: f.paso }),
     // Ya validado por problemaDelServicio.
     lectura: lecturaEscrita(f.lectura)!,
-    hecho_en: cuando.toISOString(),
+    hecho_en: instante(f.hechoEn, f),
     ...(observacion ? { observacion } : {}),
   };
 }
+
+export interface FormularioDeLectura extends Apertura {
+  lectura: string;
+  leidoEn: string;
+}
+
+export const formularioDeLectura = (ahora = new Date()): FormularioDeLectura => ({
+  lectura: "",
+  leidoEn: ahoraLocal(ahora),
+  ...apertura(ahora),
+});
+
+/** Lo que se envía al anotar una lectura (ya validada). */
+export const cuerpoDeLectura = (clienteUuid: string, f: FormularioDeLectura) => ({
+  cliente_uuid: clienteUuid,
+  valor: lecturaEscrita(f.lectura)!,
+  leido_en: instante(f.leidoEn, f),
+});

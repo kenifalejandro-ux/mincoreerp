@@ -12,7 +12,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { test, expect, type Page, type Route } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
 
 import { crearEmpresaSola } from "./fixtures/empresaSola";
 import {
@@ -32,6 +32,7 @@ import {
   parte,
   pasoMarcado,
   plan,
+  retener,
   sembrar,
   SERVICIOS,
   serviciosDe,
@@ -73,19 +74,6 @@ const planes = async (page: Page) =>
     tipo_equipo: string;
     version: number;
   }[];
-
-/** Retiene las respuestas que calcen hasta llamar a `soltar`. */
-async function retener(page: Page, url: RegExp, soloLaPrimera = false) {
-  let soltar = () => {};
-  const espera = new Promise<void>((r) => (soltar = r));
-  let vistas = 0;
-  await page.route(url, async (r: Route) => {
-    if (soloLaPrimera && vistas++ > 0) return r.continue();
-    await espera;
-    await r.continue();
-  });
-  return soltar;
-}
 
 async function empezar(
   page: Page,

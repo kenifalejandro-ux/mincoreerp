@@ -82,6 +82,7 @@ import {
   tituloDeRuta,
 } from "../client/src/components/mantenimiento/rutaMantenimiento";
 import {
+  cuerpoDeLectura,
   cuerpoDelServicio,
   lecturaEscrita,
   problemaDelServicio,
@@ -836,6 +837,7 @@ describe("la lectura escrita al registrar un servicio", () => {
         lectura: malo,
         hechoEn: "2026-01-01T10:00",
         horaPropuesta: "2026-01-01T10:00",
+        abierto: "2026-01-01T15:00:00.000Z",
         observacion: "",
       };
       expect(problemaDelServicio(f), malo).toContain("5,150.5");
@@ -851,22 +853,28 @@ describe("la hora que se envía al registrar un servicio", () => {
     lectura: "100",
     hechoEn: abrio,
     horaPropuesta: abrio,
+    abierto: new Date("2026-01-01T10:00:42.500").toISOString(),
     observacion: "",
   };
-  const ahora = new Date("2026-01-01T10:00:42.500");
 
-  it("sin tocar la fecha es el instante real, no el minuto recortado", () => {
-    expect(cuerpoDelServicio(7, "id", f, ahora).hecho_en).toBe(ahora.toISOString());
+  it("sin tocar la fecha es el instante en que se abrió, no el minuto recortado", () => {
+    expect(cuerpoDelServicio(7, "id", f).hecho_en).toBe(f.abierto);
+    expect(cuerpoDeLectura("id", { ...f, leidoEn: abrio }).leido_en).toBe(f.abierto);
   });
 
   it("la posición del ciclo viaja solo si se eligió, también la primera", () => {
-    expect(cuerpoDelServicio(7, "id", f, ahora)).not.toHaveProperty("paso");
-    expect(cuerpoDelServicio(7, "id", { ...f, paso: 0 }, ahora)).toHaveProperty("paso", 0);
+    expect(cuerpoDelServicio(7, "id", f)).not.toHaveProperty("paso");
+    expect(cuerpoDelServicio(7, "id", { ...f, paso: 0 })).toHaveProperty("paso", 0);
+  });
+
+  it("una lectura con fecha elegida viaja con esa fecha", () => {
+    const f2 = { ...f, leidoEn: "2025-12-20T08:30" };
+    expect(cuerpoDeLectura("id", f2).leido_en).toBe(new Date("2025-12-20T08:30").toISOString());
   });
 
   it("una fecha elegida se respeta", () => {
     const elegida = { ...f, hechoEn: "2025-12-20T08:30" };
-    expect(cuerpoDelServicio(7, "id", elegida, ahora).hecho_en).toBe(
+    expect(cuerpoDelServicio(7, "id", elegida).hecho_en).toBe(
       new Date("2025-12-20T08:30").toISOString()
     );
   });

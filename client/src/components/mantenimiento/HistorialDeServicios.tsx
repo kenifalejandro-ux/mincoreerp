@@ -2,8 +2,6 @@
 //
 // Los servicios registrados de un equipo, al final de su panel: qué se hizo, con qué lectura, cuándo y quién lo
 // anotó. Los anulados quedan con su motivo. Admin y operador anulan desde aquí. Se lee con señal.
-import { useEffect, useRef, useState } from "react";
-
 import { serviciosDeEquipo } from "./mantenimientoApi";
 import { ChipDeNivel } from "./PiezasDePreventivo";
 import {
@@ -16,8 +14,10 @@ import {
   type EquipoConPlan,
   type ServicioRegistrado,
 } from "./planesPreventivo";
+import { useListaDelPanel } from "./useListaDelPanel";
 
 const marca = "rounded-full px-2 py-0.5 text-[10px] font-extrabold";
+const pedirServicios = (equipoId: number) => serviciosDeEquipo(equipoId).then((r) => r.servicios);
 
 export default function HistorialDeServicios({
   equipo,
@@ -33,31 +33,13 @@ export default function HistorialDeServicios({
   /** Solo para quien puede escribir. */
   onAnular?: (servicio: ServicioRegistrado) => void;
 }) {
-  const [leido, setLeido] = useState<{
-    /** De qué lectura del panel son las filas; vacío mientras se reintenta. */
-    de?: EquipoConPlan;
-    filas?: ServicioRegistrado[];
-    fallo?: boolean;
-  } | null>(null);
-  const [intento, setIntento] = useState(0);
-  const seccion = useRef<HTMLElement>(null);
-
-  useEffect(() => {
-    // La respuesta de una lectura ya reemplazada no pisa a la nueva.
-    let vigente = true;
-    serviciosDeEquipo(equipo.equipo_id).then(
-      (r) => vigente && setLeido({ de: equipo, filas: r.servicios }),
-      () => vigente && setLeido((antes) => ({ de: equipo, filas: antes?.filas, fallo: true }))
-    );
-    return () => {
-      vigente = false;
-    };
-  }, [equipo, intento]);
-
-  const filas = leido?.filas;
-  // Lo que se ve todavía es lo anterior: lo dice y no deja anular.
-  const releyendo = actualizando || (!leido?.fallo && leido?.de !== equipo);
-  const puedeAnular = onAnular && !releyendo && !desactualizado && !leido?.fallo;
+  const { seccion, filas, fallo, releyendo, reintentar } = useListaDelPanel(
+    equipo,
+    actualizando,
+    pedirServicios
+  );
+  // Sobre lo anterior no se anula.
+  const puedeAnular = onAnular && !releyendo && !desactualizado && !fallo;
 
   return (
     <section
@@ -74,7 +56,7 @@ export default function HistorialDeServicios({
         )}
       </h3>
 
-      {leido?.fallo && (
+      {fallo && (
         <div
           role="alert"
           className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-red-50 p-3 text-sm text-red-700"
@@ -82,19 +64,14 @@ export default function HistorialDeServicios({
           <span>No se pudo cargar el historial.</span>
           <button
             type="button"
-            onClick={() => {
-              // El botón desaparece: el foco se queda en la sección.
-              seccion.current?.focus();
-              setLeido((l) => l && { filas: l.filas });
-              setIntento((n) => n + 1);
-            }}
+            onClick={reintentar}
             className="min-h-[44px] rounded-lg border border-red-300 bg-white px-4 font-semibold sm:min-h-9"
           >
             Reintentar
           </button>
         </div>
       )}
-      {!filas && !leido?.fallo && <p className="mt-3 text-sm text-slate-500">Cargando…</p>}
+      {!filas && !fallo && <p className="mt-3 text-sm text-slate-500">Cargando…</p>}
       {filas && releyendo && (
         <p role="status" className="mt-3 text-sm font-semibold text-slate-600">
           Actualizando…

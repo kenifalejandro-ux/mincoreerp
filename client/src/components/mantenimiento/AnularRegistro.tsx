@@ -17,7 +17,7 @@ export default function AnularRegistro({
 }: {
   /** De quién es (la placa). */
   de: string;
-  /** También es el texto del botón («Anular servicio»). */
+  /** También es el texto del botón («Anular servicio», «Anular lectura»). */
   titulo: string;
   explicacion: string;
   anular: (motivo: string) => Promise<unknown>;
