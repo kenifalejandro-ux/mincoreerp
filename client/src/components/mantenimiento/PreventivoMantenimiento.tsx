@@ -7,9 +7,10 @@
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import AnularRegistro from "./AnularRegistro";
 import DetalleDelPlan from "./DetalleDelPlan";
 import FormularioPlan from "./FormularioPlan";
-import { listarPlanes, resumenPreventivo } from "./mantenimientoApi";
+import { anularServicio, listarPlanes, resumenPreventivo } from "./mantenimientoApi";
 import PanelDeEquipo from "./PanelDeEquipo";
 import PanelDeNivel from "./PanelDeNivel";
 import {
@@ -17,7 +18,9 @@ import {
   caja,
   cantidad,
   editarPlanesEsNuevo,
+  fechaYHora,
   marcarEditarPlanesVisto,
+  marcarHistorialVisto,
   marcarPanelDeEquipoVisto,
   numero,
   preventivoEsNuevo,
@@ -26,6 +29,7 @@ import {
   type ListaDePlanes,
   type Nivel,
   type ResumenPreventivo,
+  type ServicioRegistrado,
 } from "./planesPreventivo";
 import QuitarPlan from "./QuitarPlan";
 import RegistrarServicio from "./RegistrarServicio";
@@ -44,6 +48,9 @@ export default function PreventivoMantenimiento() {
   const [registrando, setRegistrando] = useState<EquipoConPlan | null>(null);
   // El equipo cuyo panel está abierto: se guarda el id para pintar siempre lo último del servidor.
   const [viendo, setViendo] = useState<number | null>(null);
+  const [anulando, setAnulando] = useState<{ servicio: ServicioRegistrado; placa: string } | null>(
+    null
+  );
   const [error, setError] = useState<string | null>(null);
   const [actualizando, setActualizando] = useState(false);
   const [elegido, setElegido] = useState<number | null>(null);
@@ -60,6 +67,8 @@ export default function PreventivoMantenimiento() {
         if (esta === ultima.current) {
           setDatos({ ...lista, equipos: resumen.equipos });
           setResumen(resumen);
+          // Si el equipo salió de la lista (le quitaron el plan), su panel no debe reabrirse solo más tarde.
+          setViendo((id) => (resumen.equipos.some((e) => e.equipo_id === id) ? id : null));
         }
       })
       .catch((e: unknown) => {
@@ -208,6 +217,7 @@ export default function PreventivoMantenimiento() {
           onRegistrar={(e) => setRegistrando(e)}
           onAbrir={(e) => {
             marcarPanelDeEquipoVisto();
+            marcarHistorialVisto();
             setViendo(e.equipo_id);
           }}
           onVerPlanes={() => setPestana("planes")}
@@ -304,7 +314,10 @@ export default function PreventivoMantenimiento() {
           equipo={visto}
           plan={planDelVisto}
           actualizando={actualizando}
-          conFormulario={registrando !== null}
+          conFormulario={registrando !== null || anulando !== null}
+          onAnular={
+            puede ? (servicio) => setAnulando({ servicio, placa: visto.placa_codigo }) : undefined
+          }
           // Si no se pudo volver a leer, lo que se ve puede estar atrasado.
           desactualizado={error !== null}
           onReintentar={cargar}
@@ -316,19 +329,28 @@ export default function PreventivoMantenimiento() {
         <RegistrarServicio
           equipo={registrando}
           unidad={registrando.medidor_del_equipo}
-          niveles={[
-            ...new Set(datos.planes.find((x) => x.id === registrando.plan_id)?.ciclo ?? []),
-          ].sort()}
+          plan={datos.planes.find((x) => x.id === registrando.plan_id)}
           onGuardado={() => {
             setRegistrando(null);
             cargar();
           }}
           onRechazado={cargar}
-          onCerrar={() => {
-            setRegistrando(null);
-            // El equipo salió de la lista (le quitaron el plan): su panel no debe reabrirse solo más tarde.
-            if (!visto) setViendo(null);
+          onCerrar={() => setRegistrando(null)}
+        />
+      )}
+      {anulando && (
+        <AnularRegistro
+          de={anulando.placa}
+          titulo="Anular servicio"
+          explicacion={`MP${anulando.servicio.nivel} a ${numero(anulando.servicio.lectura)} ${unidadDe(anulando.servicio.medida)}, del ${fechaYHora(anulando.servicio.hecho_en)}. Deja de contar y la lectura que dejó también se anula. Queda en el historial con el motivo.`}
+          anular={(motivo) => anularServicio(anulando.servicio.id, motivo)}
+          onAnulado={() => {
+            // La respuesta tardía de una ventana ya cerrada no cierra la que se abrió después.
+            setAnulando((abierta) => (abierta === anulando ? null : abierta));
+            cargar();
           }}
+          onRechazado={cargar}
+          onCerrar={() => setAnulando(null)}
         />
       )}
       {datos && formulario && (

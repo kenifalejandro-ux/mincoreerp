@@ -44,9 +44,9 @@ export interface EquipoConPlan {
 }
 
 export const NOMBRE_DE_NIVEL: Record<Nivel, string> = {
-  1: "Servicio básico",
+  1: "Inspección y lubricación",
   2: "Servicio intermedio",
-  3: "Servicio mayor",
+  3: "Intervención mayor",
 };
 
 export const ETIQUETA_DE_ESTADO: Record<EstadoPreventivo, string> = {
@@ -185,3 +185,34 @@ export function avisoDelEquipo(e: EquipoConPlan) {
         detalle: "Conviene programarlo antes de que venza.",
       };
 }
+
+/** Un servicio como lo devuelve GET /preventivo/equipos/:id/servicios. */
+export interface ServicioRegistrado {
+  id: number;
+  nivel: Nivel;
+  medida: Medida;
+  lectura: number;
+  hecho_en: string;
+  observacion: string | null;
+  registrado_por: string | null;
+  /** La lectura que dejó fue anulada (desde la ficha de la unidad): el servicio no cuenta. */
+  lectura_anulada: boolean;
+  anulado_en: string | null;
+  motivo_anulacion: string | null;
+  anulado_por_nombre: string | null;
+}
+
+export const fechaYHora = (iso: string) =>
+  new Date(iso).toLocaleString("es-PE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  });
+
+const NOVEDAD_HISTORIAL = "mantenimiento-historial-servicios-2026-12";
+export const historialEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_HISTORIAL);
+export const marcarHistorialVisto = () =>
+  marcarNovedadVista(Date.now(), undefined, NOVEDAD_HISTORIAL);

@@ -832,6 +832,7 @@ describe("la lectura escrita al registrar un servicio", () => {
       expect(lecturaEscrita(malo), malo).toBeNull();
       const f = {
         nivel: 1 as const,
+        paso: null,
         lectura: malo,
         hechoEn: "2026-01-01T10:00",
         horaPropuesta: "2026-01-01T10:00",
@@ -846,6 +847,7 @@ describe("la hora que se envía al registrar un servicio", () => {
   const abrio = "2026-01-01T10:00";
   const f = {
     nivel: 1 as const,
+    paso: null,
     lectura: "100",
     hechoEn: abrio,
     horaPropuesta: abrio,
@@ -855,6 +857,11 @@ describe("la hora que se envía al registrar un servicio", () => {
 
   it("sin tocar la fecha es el instante real, no el minuto recortado", () => {
     expect(cuerpoDelServicio(7, "id", f, ahora).hecho_en).toBe(ahora.toISOString());
+  });
+
+  it("la posición del ciclo viaja solo si se eligió, también la primera", () => {
+    expect(cuerpoDelServicio(7, "id", f, ahora)).not.toHaveProperty("paso");
+    expect(cuerpoDelServicio(7, "id", { ...f, paso: 0 }, ahora)).toHaveProperty("paso", 0);
   });
 
   it("una fecha elegida se respeta", () => {

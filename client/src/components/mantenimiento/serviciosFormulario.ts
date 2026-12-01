@@ -6,6 +6,8 @@ import type { EquipoConPlan, Nivel } from "./planesPreventivo";
 
 export interface FormularioDeServicio {
   nivel: Nivel;
+  /** Posición en el ciclo (empieza en 0); null = la que toca, la decide el servidor. */
+  paso: number | null;
   /** Número escrito; vacío no se acepta (la lectura es obligatoria). */
   lectura: string;
   /** Fecha y hora local, como la entrega el campo `datetime-local`. */
@@ -27,6 +29,7 @@ export function formularioDelServicio(
 ): FormularioDeServicio {
   return {
     nivel: equipo.proximo?.nivel ?? 1,
+    paso: null,
     lectura: String(equipo.lectura),
     hechoEn: ahoraLocal(ahora),
     horaPropuesta: ahoraLocal(ahora),
@@ -79,6 +82,7 @@ export function cuerpoDelServicio(
     cliente_uuid: clienteUuid,
     equipo_id: equipoId,
     nivel: f.nivel,
+    ...(f.paso === null ? {} : { paso: f.paso }),
     // Ya validado por problemaDelServicio.
     lectura: lecturaEscrita(f.lectura)!,
     hecho_en: cuando.toISOString(),

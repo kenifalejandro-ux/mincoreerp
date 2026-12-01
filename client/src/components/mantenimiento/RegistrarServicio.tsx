@@ -1,6 +1,7 @@
 // client/src/components/mantenimiento/RegistrarServicio.tsx
 //
-// Anotar un servicio hecho a una unidad: el nivel, la lectura del medidor y cuándo se hizo. Con doble clic no se
+// Anotar un servicio hecho a una unidad: el nivel (y su posición, si se repite en el ciclo), la lectura del
+// medidor y cuándo se hizo. Con doble clic no se
 // registra dos veces (el identificador se fija al abrir). Se guarda con señal. La lógica está en
 // serviciosFormulario.ts.
 import { X } from "lucide-react";
@@ -8,7 +9,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { registrarServicio } from "./mantenimientoApi";
 import { ChipDeNivel } from "./PiezasDePreventivo";
-import { unidadDe, type EquipoConPlan, type Nivel } from "./planesPreventivo";
+import {
+  historialEsNuevo,
+  numero,
+  unidadDe,
+  type EquipoConPlan,
+  type Nivel,
+  type PlanPreventivo,
+} from "./planesPreventivo";
 import {
   cuerpoDelServicio,
   formularioDelServicio,
@@ -24,7 +32,7 @@ const etiqueta = "flex flex-col gap-1.5 text-[11px] font-semibold text-slate-500
 export default function RegistrarServicio({
   equipo,
   unidad,
-  niveles,
+  plan,
   onGuardado,
   onRechazado,
   onCerrar,
@@ -32,8 +40,8 @@ export default function RegistrarServicio({
   equipo: EquipoConPlan;
   /** Medida del plan, para mostrar «horas» o «km» (el servidor exige que coincida). */
   unidad: "horometro" | "odometro";
-  /** Los niveles que el ciclo usa (MP1, MP2, MP3). */
-  niveles: Nivel[];
+  /** El plan del equipo: de su ciclo salen los niveles y las posiciones. */
+  plan?: PlanPreventivo;
   onGuardado: () => void;
   /** El servidor no aceptó: lo de atrás se relee (otra persona pudo cambiarlo). */
   onRechazado: () => void;
@@ -41,8 +49,11 @@ export default function RegistrarServicio({
 }) {
   const [form, setForm] = useState<FormularioDeServicio>(() => formularioDelServicio(equipo));
   const [error, setError] = useState<string | null>(null);
-  // Los de cuando se abrió: no se vacían si al releer el plan ya no está.
-  const [opciones] = useState(niveles);
+  // El de cuando se abrió: las listas no se vacían si al releer el plan ya no está.
+  const [delPlan] = useState(plan);
+  const ciclo = delPlan?.ciclo ?? [];
+  const niveles = [...new Set(ciclo)].sort();
+  const posiciones = ciclo.flatMap((n, i) => (n === form.nivel ? [i] : []));
   const [guardando, setGuardando] = useState(false);
   const enviando = useRef(false);
   // Fijo al abrir: un reenvío del mismo formulario es el mismo servicio para el servidor.
@@ -131,10 +142,12 @@ export default function RegistrarServicio({
               <select
                 ref={primero}
                 value={form.nivel}
-                onChange={(e) => cambiar("nivel", Number(e.target.value) as Nivel)}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, nivel: Number(e.target.value) as Nivel, paso: null }))
+                }
                 className={campo}
               >
-                {opciones.map((n) => (
+                {niveles.map((n) => (
                   <option key={n} value={n}>
                     MP{n}
                   </option>
@@ -150,6 +163,34 @@ export default function RegistrarServicio({
                 className={campo}
               />
             </label>
+            {delPlan && posiciones.length > 1 && (
+              <label className={`${etiqueta} sm:col-span-2`}>
+                <span className="flex items-center gap-2">
+                  Posición en el ciclo
+                  {historialEsNuevo() && (
+                    <span className="rounded-full bg-[#BADC1E] px-1.5 py-0.5 text-[10px] font-extrabold text-[#0A1014]">
+                      Nuevo
+                    </span>
+                  )}
+                </span>
+                <select
+                  value={form.paso ?? ""}
+                  onChange={(e) =>
+                    cambiar("paso", e.target.value === "" ? null : Number(e.target.value))
+                  }
+                  className={campo}
+                >
+                  <option value="">La que toca</option>
+                  {posiciones.map((i) => (
+                    <option key={i} value={i}>
+                      {i + 1} de {ciclo.length} (
+                      {unidadDe(delPlan.medida) === "h" ? "a las" : "a los"}{" "}
+                      {numero(delPlan.intervalo * (i + 1))} {unidadDe(delPlan.medida)} del ciclo)
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
             <label className={`${etiqueta} sm:col-span-2`}>
               Cuándo se hizo
               <input

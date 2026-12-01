@@ -180,9 +180,9 @@ test("vacía avisa qué falta y con un plan muestra la regla, los niveles y qui�
   await expect(regla(page)).toContainText("MP1 → MP2 → MP1 → MP3");
   await expect(regla(page)).toContainText("cuando faltan 25 h o menos");
   await expect(niveles(page).locator("tbody tr")).toHaveText([
-    /MP1.*Servicio básico.*2 veces por ciclo.*2.*1 sugerido/,
+    /MP1.*Inspección y lubricación.*2 veces por ciclo.*2.*1 sugerido/,
     /MP2.*Servicio intermedio.*1 vez por ciclo.*1.*\+ todo lo del MP1.*—/,
-    /MP3.*Servicio mayor.*1 vez por ciclo.*1.*\+ todo lo del MP2.*—/,
+    /MP3.*Intervención mayor.*1 vez por ciclo.*1.*\+ todo lo del MP2.*—/,
   ]);
   await expect(usan(page)).toContainText("4 equipos");
   const fila = (placa: string) => usan(page).getByRole("listitem").filter({ hasText: placa });
