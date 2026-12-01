@@ -14,7 +14,12 @@ import type {
   MecanicoConCarga,
 } from "./ordenesMantenimiento";
 import type { CuerpoDelPlan } from "./planesFormulario";
-import type { EquipoConPlan, ListaDePlanes, PlanPreventivo } from "./planesPreventivo";
+import type {
+  EquipoConPlan,
+  ListaDePlanes,
+  PlanPreventivo,
+  ResumenPreventivo,
+} from "./planesPreventivo";
 import { apiFetch } from "../../services/apiClient";
 
 export interface EquipoMantenimiento {
@@ -322,7 +327,12 @@ export async function estadoDelIperc(id: number): Promise<string | null> {
 /** Preventivo (M9): se lee con señal. */
 export const listarPlanes = () => conSenal("ver los planes", () => leer<ListaDePlanes>("/planes"));
 export const resumenPreventivo = () =>
-  conSenal("ver los planes", () => leer<{ equipos: EquipoConPlan[] }>("/preventivo"));
+  conSenal("ver los planes", () => leer<ResumenPreventivo>("/preventivo"));
+/** Solo con señal: un servicio anotado no queda en la cola del equipo. */
+export const registrarServicio = (cuerpo: unknown) =>
+  conSenal("registrar el servicio", () =>
+    escribir<{ id: number }>("POST", "/preventivo/servicios", cuerpo)
+  );
 /** Solo con señal: los planes no quedan en la cola del equipo. */
 export const crearPlan = (cuerpo: CuerpoDelPlan) =>
   conSenal("guardar el plan", () => escribir<PlanPreventivo>("POST", "/planes", cuerpo));

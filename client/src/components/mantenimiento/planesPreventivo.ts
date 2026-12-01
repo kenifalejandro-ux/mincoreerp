@@ -28,13 +28,18 @@ export interface ListaDePlanes {
 export interface EquipoConPlan {
   equipo_id: number;
   placa_codigo: string;
+  tipo: string;
   plan_id: number;
+  /** En qué cuenta su plan. */
+  medida: Medida;
   medidor_del_equipo: Medida;
   lectura: number;
   propiedad: "propia" | "alquilada";
   estado: EstadoPreventivo;
   motivo: "medidor_distinto" | "sin_servicio" | null;
-  proximo: { nivel: Nivel; faltan: number } | null;
+  /** El último servicio que cuenta; null si no hay desde dónde calcular. */
+  ultimo: { lectura: number } | null;
+  proximo: { nivel: Nivel; faltan: number; en_lectura: number } | null;
 }
 
 export const NOMBRE_DE_NIVEL: Record<Nivel, string> = {
@@ -109,3 +114,41 @@ const NOVEDAD_EDITAR = "mantenimiento-planes-editar-2026-11";
 export const editarPlanesEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_EDITAR);
 export const marcarEditarPlanesVisto = () =>
   marcarNovedadVista(Date.now(), undefined, NOVEDAD_EDITAR);
+
+/** Lo que devuelve el resumen del preventivo (GET /preventivo). */
+export interface ResumenPreventivo {
+  meta: number;
+  cumplimiento: number | null;
+  totales: Record<EstadoPreventivo, number> & { sin_plan: number };
+  niveles: { nivel: number; al_dia: number; proximo: number; vencido: number }[];
+  equipos: EquipoConPlan[];
+}
+
+/** El color suave de la etiqueta de cada nivel en las tarjetas del resumen. */
+export const TONO_DE_NIVEL: Record<Nivel, string> = {
+  1: "bg-[#ecf9c4] text-[#4d7c0f]",
+  2: "bg-blue-100 text-blue-700",
+  3: "bg-purple-100 text-purple-700",
+};
+export const BARRA_DE_ESTADO: Record<EstadoPreventivo, string> = {
+  vencido: "bg-red-600",
+  proximo: "bg-amber-600",
+  al_dia: "bg-[#7cb518]",
+  sin_datos: "bg-slate-300",
+};
+
+const URGENCIA: Record<EstadoPreventivo, number> = {
+  vencido: 0,
+  proximo: 1,
+  al_dia: 2,
+  sin_datos: 3,
+};
+/** Primero lo vencido, luego lo próximo, lo que está al día y al final lo que no tiene datos. */
+export const ordenarPorUrgencia = (equipos: EquipoConPlan[]) =>
+  [...equipos].sort((a, b) => URGENCIA[a.estado] - URGENCIA[b.estado]);
+
+const NOVEDAD_REGISTRAR = "mantenimiento-registrar-servicio-2026-11";
+export const registrarServicioEsNuevo = () =>
+  novedadVigente(Date.now(), undefined, NOVEDAD_REGISTRAR);
+export const marcarRegistrarServicioVisto = () =>
+  marcarNovedadVista(Date.now(), undefined, NOVEDAD_REGISTRAR);
