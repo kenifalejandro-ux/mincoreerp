@@ -272,7 +272,7 @@ test("la cabecera, las etiquetas y los botones dicen lo que corresponde", async 
   // Se abre en Resumen, como la maqueta.
   await expect(pestana(page, "Resumen")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("button", { name: /^Nuevo plan/ })).toHaveCount(0);
-  await expect(pestana(page, "Calendario")).toBeDisabled();
+  await expect(pestana(page, "Calendario")).toBeEnabled();
   await expect
     .soft(page.getByRole("heading", { level: 1 }), "título en Resumen")
     .not.toContainText("Planes");

@@ -141,7 +141,7 @@ test("vacía avisa qué falta y con un plan muestra la regla, los niveles y qui�
   await expect(page.getByText("Crea uno con «Nuevo plan»")).toBeVisible();
   await expect(lista(page)).toHaveCount(0);
   await expect(sinPlan(page)).toHaveCount(0);
-  await expect(page.getByRole("tab", { name: /^Calendario/ })).toBeDisabled();
+  await expect(page.getByRole("tab", { name: /^Calendario/ })).toBeEnabled();
   await expect(page.getByRole("tab", { name: /^Resumen/ })).toBeEnabled();
 
   await equipo(page, { placa_codigo: "H-9", tipo: "Horno" });

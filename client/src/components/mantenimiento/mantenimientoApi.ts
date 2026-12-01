@@ -1,6 +1,7 @@
 // client/src/components/mantenimiento/mantenimientoApi.ts
 //
 // Lectura del ecosistema «Gestión de mantenimiento» (/api/erp/mantenimiento).
+import type { CalendarioPreventivo } from "./calendarioPreventivo";
 import type {
   ChecklistsDeHoy,
   DetalleDeChecklist,
@@ -330,6 +331,11 @@ export async function estadoDelIperc(id: number): Promise<string | null> {
 export const listarPlanes = () => conSenal("ver los planes", () => leer<ListaDePlanes>("/planes"));
 export const resumenPreventivo = () =>
   conSenal("ver los planes", () => leer<ResumenPreventivo>("/preventivo"));
+/** El calendario de un rango de días («AAAA-MM-DD»): lo programado y lo que falta programar. */
+export const calendarioPreventivo = (desde: string, hasta: string) =>
+  conSenal("ver el calendario", () =>
+    leer<CalendarioPreventivo>(`/preventivo/calendario?desde=${desde}&hasta=${hasta}`)
+  );
 /** Solo con señal: un servicio anotado no queda en la cola del equipo. */
 export const registrarServicio = (cuerpo: unknown) =>
   conSenal("registrar el servicio", () =>

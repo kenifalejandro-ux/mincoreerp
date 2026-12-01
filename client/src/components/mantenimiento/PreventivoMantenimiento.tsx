@@ -2,13 +2,15 @@
 //
 // «Mantenimiento preventivo» dentro del ecosistema, como la maqueta: Resumen (cumplimiento y próximo servicio de
 // cada equipo, con «Registrar servicio») y Planes (uno por tipo de equipo; admin y operador los crean, editan y
-// quitan). Calendario sale con «Pronto». Es propio de Mantenimiento: no necesita ningún otro módulo. Se lee y se
+// quitan) y Calendario (lo programado y lo que vence, solo lectura por ahora). Es propio de Mantenimiento: no necesita ningún otro módulo. Se lee y se
 // guarda con señal.
 import { Plus } from "lucide-react";
 import { useCallback, useEffect, useRef, useState, type ComponentProps } from "react";
 
 import AnotarLectura from "./AnotarLectura";
 import AnularRegistro from "./AnularRegistro";
+import { calendarioEsNuevo, marcarCalendarioVisto } from "./calendarioPreventivo";
+import CalendarioPreventivoView from "./CalendarioPreventivo";
 import DetalleDelPlan from "./DetalleDelPlan";
 import FormularioPlan from "./FormularioPlan";
 import { anularLectura, anularServicio, listarPlanes, resumenPreventivo } from "./mantenimientoApi";
@@ -42,10 +44,25 @@ import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 const PESTANA =
   "flex min-h-[44px] items-center gap-1 whitespace-nowrap px-1 text-xs font-semibold sm:gap-2 sm:px-3 sm:text-sm";
 
+const NOMBRE_DE_PESTANA = { resumen: "Resumen", calendario: "Calendario", planes: "Planes" };
+const TITULO = {
+  resumen: "Mantenimiento preventivo",
+  calendario: "Calendario del preventivo",
+  planes: "Planes MP1 · MP2 · MP3",
+};
+const SUBTITULO = {
+  resumen:
+    "Servicios MP1, MP2 y MP3 por horas de motor o kilómetros: cumplimiento y estado de cada equipo.",
+  calendario:
+    "Los servicios programados y los que vencen pronto, semana por semana. Toca uno para ver el equipo.",
+  planes:
+    "Elige un tipo de equipo para ver cada cuánto le toca servicio. Toca un nivel para ver sus tareas y repuestos.",
+};
+
 export default function PreventivoMantenimiento() {
   const [datos, setDatos] = useState<(ListaDePlanes & { equipos: EquipoConPlan[] }) | null>(null);
   const [resumen, setResumen] = useState<ResumenPreventivo | null>(null);
-  const [pestana, setPestana] = useState<"resumen" | "planes">("resumen");
+  const [pestana, setPestana] = useState<"resumen" | "calendario" | "planes">("resumen");
   const [registrando, setRegistrando] = useState<EquipoConPlan | null>(null);
   // El equipo cuyo panel está abierto: se guarda el id para pintar siempre lo último del servidor.
   const [viendo, setViendo] = useState<number | null>(null);
@@ -101,6 +118,13 @@ export default function PreventivoMantenimiento() {
     setFormulario(con);
   };
 
+  const abrirPanelDeEquipo = (equipoId: number) => {
+    marcarPanelDeEquipoVisto();
+    marcarHistorialVisto();
+    marcarLecturasVisto();
+    setViendo(equipoId);
+  };
+
   const plan = datos?.planes.find((p) => p.id === elegido) ?? datos?.planes[0];
   const suyos = datos?.equipos.filter((e) => e.plan_id === plan?.id) ?? [];
   const visto = datos?.equipos.find((e) => e.equipo_id === viendo);
@@ -110,15 +134,9 @@ export default function PreventivoMantenimiento() {
     <div className="space-y-4">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className={antetitulo}>Preventivo / {pestana === "resumen" ? "Resumen" : "Planes"}</p>
-          <h1 className="text-2xl font-semibold text-slate-900">
-            {pestana === "resumen" ? "Mantenimiento preventivo" : "Planes MP1 · MP2 · MP3"}
-          </h1>
-          <p className="text-sm text-slate-600">
-            {pestana === "resumen"
-              ? "Servicios MP1, MP2 y MP3 por horas de motor o kilómetros: cumplimiento y estado de cada equipo."
-              : "Elige un tipo de equipo para ver cada cuánto le toca servicio. Toca un nivel para ver sus tareas y repuestos."}
-          </p>
+          <p className={antetitulo}>Preventivo / {NOMBRE_DE_PESTANA[pestana]}</p>
+          <h1 className="text-2xl font-semibold text-slate-900">{TITULO[pestana]}</h1>
+          <p className="text-sm text-slate-600">{SUBTITULO[pestana]}</p>
         </div>
         {puede && pestana === "planes" && (
           <button
@@ -154,14 +172,19 @@ export default function PreventivoMantenimiento() {
         <button
           type="button"
           role="tab"
-          aria-selected={false}
-          disabled
-          className={`${PESTANA} text-slate-400`}
+          aria-selected={pestana === "calendario"}
+          onClick={() => {
+            marcarCalendarioVisto();
+            setPestana("calendario");
+          }}
+          className={`${PESTANA} ${pestana === "calendario" ? "-mb-px border-b-2 border-[#BADC1E] text-slate-900" : "text-slate-500 hover:text-slate-800"}`}
         >
           Calendario
-          <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold text-slate-600 sm:px-2">
-            Pronto
-          </span>
+          {calendarioEsNuevo() && (
+            <span className="rounded-full bg-[#BADC1E] px-1.5 py-0.5 text-[10px] font-extrabold text-[#0A1014] sm:px-2">
+              Nuevo
+            </span>
+          )}
         </button>
         <button
           type="button"
@@ -201,6 +224,14 @@ export default function PreventivoMantenimiento() {
       )}
       {!datos && !error && <p className="text-sm text-slate-500">Cargando…</p>}
 
+      {pestana === "calendario" && (
+        <CalendarioPreventivoView
+          version={resumen}
+          puedeAbrir={(id) => datos?.equipos.some((e) => e.equipo_id === id) ?? false}
+          onAbrirEquipo={abrirPanelDeEquipo}
+        />
+      )}
+
       {pestana === "planes" && datos && !plan && (
         <section className={`${caja} p-8 text-center`}>
           <h2 className="font-semibold text-slate-900">Todavía no hay planes</h2>
@@ -219,12 +250,7 @@ export default function PreventivoMantenimiento() {
           resumen={resumen}
           puedeRegistrar={puede}
           onRegistrar={(e) => setRegistrando({ ...e })}
-          onAbrir={(e) => {
-            marcarPanelDeEquipoVisto();
-            marcarHistorialVisto();
-            marcarLecturasVisto();
-            setViendo(e.equipo_id);
-          }}
+          onAbrir={(e) => abrirPanelDeEquipo(e.equipo_id)}
           onVerPlanes={() => setPestana("planes")}
         />
       )}
@@ -314,7 +340,7 @@ export default function PreventivoMantenimiento() {
           onEditar={puede ? () => abrirFormulario({ editar: plan.id }) : undefined}
         />
       )}
-      {pestana === "resumen" && visto && planDelVisto && (
+      {pestana !== "planes" && visto && planDelVisto && (
         <PanelDeEquipo
           equipo={visto}
           plan={planDelVisto}
