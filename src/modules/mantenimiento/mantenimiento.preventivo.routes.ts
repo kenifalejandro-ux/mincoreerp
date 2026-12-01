@@ -6,7 +6,7 @@
 import { Router, type Request, type Response } from "express";
 
 import { withTenant } from "../../server/config/database";
-import { validate } from "../../server/middleware/validate";
+import { validate, validateQuery } from "../../server/middleware/validate";
 import type { RegistrarLecturaInput } from "../../server/schemas/equipos.schema";
 import {
   anularServicioSchema,
@@ -15,6 +15,13 @@ import {
   type AnularServicioInput,
   type RegistrarServicioInput,
 } from "../../server/schemas/mantenimientoServicios.schema";
+import {
+  filtrosDelCalendarioSchema,
+  programarServicioSchema,
+  type FiltrosDelCalendarioInput,
+  type ProgramarServicioInput,
+} from "../../server/schemas/mantenimientoProgramacion.schema";
+import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
@@ -22,6 +29,7 @@ import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { getTenantId } from "../../server/shared/utils/request";
 import { anularLectura } from "../equipos/equipos.lecturas";
+import { calendarioPreventivo, programarServicio } from "./mantenimiento.programacion";
 import {
   anularServicio,
   exigirLecturaSinServicio,
@@ -57,6 +65,46 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
     res.json(await withTenant(tenantId, (client) => resumenPreventivo(client, tenantId)));
+  })
+);
+
+router.get(
+  "/calendario",
+  validateQuery(filtrosDelCalendarioSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const { desde, hasta } = req.validatedQuery as FiltrosDelCalendarioInput;
+    res.json(
+      await withTenant(tenantId, (client) => calendarioPreventivo(client, tenantId, desde, hasta))
+    );
+  })
+);
+
+router.post(
+  "/programaciones",
+  escribe,
+  validate(programarServicioSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const data = req.validatedBody as ProgramarServicioInput;
+    const { fila, creado } = await withTenant(tenantId, (client) =>
+      programarServicio(client, tenantId, req.usuario!.id, data)
+    );
+    if (creado) {
+      await auditar(req, "mantenimiento.servicio_programar", {
+        programacionId: fila.id,
+        ordenTrabajoId: fila.orden_trabajo_id,
+        equipoId: data.equipo_id,
+        nivel: fila.nivel,
+        fecha: data.fecha,
+      });
+      // La orden nace aquí: las listas de Órdenes de trabajo abiertas la ven sin recargar.
+      await publicarEventoTenant(tenantId, "ordenes_trabajo.creada", {
+        ordenTrabajoId: fila.orden_trabajo_id,
+        equipoId: data.equipo_id,
+      });
+    }
+    res.status(creado ? 201 : 200).json(fila ?? { ok: true });
   })
 );
 
