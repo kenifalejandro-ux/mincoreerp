@@ -4,7 +4,7 @@
  */
 import { randomBytes, randomUUID } from "node:crypto";
 
-import { expect, type Page } from "@playwright/test";
+import { expect, type Page, type Route } from "@playwright/test";
 
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./empresaSola";
 
@@ -131,4 +131,19 @@ export function vigilar(page: Page) {
     if (r.url().includes("/api/erp/") && r.status() >= 400) fallos.push(`${r.status()} ${r.url()}`);
   });
   return fallos;
+}
+
+/** Retiene las respuestas que calcen (todas, o solo la primera; de un método o de cualquiera) hasta llamar a lo
+ *  que devuelve. */
+export async function retener(page: Page, url: RegExp, soloLaPrimera = false, metodo?: string) {
+  let soltar = () => {};
+  const espera = new Promise<void>((r) => (soltar = r));
+  let vistas = 0;
+  await page.route(url, async (r: Route) => {
+    if (metodo && r.request().method() !== metodo) return r.fallback();
+    if (soloLaPrimera && vistas++ > 0) return r.continue();
+    await espera;
+    await r.continue();
+  });
+  return soltar;
 }

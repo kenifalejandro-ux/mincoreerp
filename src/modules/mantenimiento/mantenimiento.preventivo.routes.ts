@@ -21,10 +21,11 @@ import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { getTenantId } from "../../server/shared/utils/request";
-import { anularLectura, listarLecturas } from "../equipos/equipos.lecturas";
+import { anularLectura } from "../equipos/equipos.lecturas";
 import {
   anularServicio,
   exigirLecturaSinServicio,
+  lecturasDeEquipo,
   registrarLecturaDeMantenimiento,
   registrarServicio,
   resumenPreventivo,
@@ -115,7 +116,7 @@ router.get(
     const equipoId = equipoDe(req);
     res.json({
       lecturas: await withTenant(tenantId, (client) =>
-        listarLecturas(client, tenantId, equipoId, 50)
+        lecturasDeEquipo(client, tenantId, equipoId)
       ),
     });
   })

@@ -41,6 +41,7 @@ import {
   pasoMarcado,
   pestana,
   plan,
+  retener,
   porNivel,
   registrarEnPanel,
   RESUMEN,
@@ -340,6 +341,9 @@ test("Lectura ve el resumen sin poder registrar ni pedir nada que se le niegue",
       placa === "VENCIDO" ? /MP1.*a 1,000 h/ : "Todavía no hay servicios registrados"
     );
     await expect(historial.getByRole("button", { name: /^Anular/ })).toHaveCount(0);
+    const lecturas = parte(page, "Lecturas del medidor");
+    await expect(lecturas.getByRole("listitem").first()).toBeVisible();
+    await expect(lecturas.getByRole("button")).toHaveCount(0);
     await page.keyboard.press("Escape");
     await expect(panel(page)).toHaveCount(0);
   }
@@ -720,4 +724,41 @@ test("el panel cabe en celular, tablet y laptop con textos largos", async ({ pag
     await page.keyboard.press("Escape");
     await expect(panel(page)).toHaveCount(0);
   }
+});
+
+test("el servicio guarda la hora que muestra, y una respuesta tardía no cierra otro registro", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await crearEmpresaSola(request, "mantenimiento", "pm-hora-tardia");
+  await alEcosistema(page, empresa, async () => {
+    await sembrar(page);
+  });
+  await aResumen(page);
+  const antesDeAbrir = Date.now();
+  await boton(page, "VENCIDO").click();
+  await expect(formulario(page)).toBeVisible();
+  const yaAbierto = Date.now();
+  await page.waitForTimeout(2_000);
+  const soltar = await retener(page, SERVICIOS, true, "POST");
+  const pedido = page.waitForRequest((r) => r.method() === "POST" && SERVICIOS.test(r.url()));
+  await enviar(page).click();
+  const enviado = Date.parse((await pedido).postDataJSON().hecho_en);
+  expect.soft(enviado, "la hora es la de abrir").toBeGreaterThanOrEqual(antesDeAbrir);
+  expect.soft(enviado, "no la de pulsar «Registrar»").toBeLessThanOrEqual(yaAbierto);
+
+  // Se cierra mientras guarda y se vuelve a abrir en el mismo equipo.
+  await page.keyboard.press("Escape");
+  await boton(page, "VENCIDO").click();
+  await lecturaEscrita(page).fill("1450");
+  const llego = page.waitForResponse(
+    (r) => r.request().method() === "POST" && SERVICIOS.test(r.url())
+  );
+  soltar();
+  await llego;
+  await expect(fila(page, "VENCIDO")).toContainText("Al día");
+  await expect
+    .soft(lecturaEscrita(page), "el segundo registro sigue abierto con lo escrito")
+    .toHaveValue("1450", { timeout: 3_000 });
 });

@@ -478,6 +478,50 @@ describe("Preventivo: servicios, lecturas y resumen", () => {
     expect((await anular(s.id, admin, "Mal\u0000anotado")).status).toBe(200);
   });
 
+  it("cada lectura dice si la dejó un servicio vigente, y de qué nivel", async () => {
+    const e = await equipoConPlan({ lectura: 2000 });
+    const otro = await equipoConPlan();
+    await registrar(otro.id);
+    await registrar(e.id);
+    const segundo = await registrar(e.id, {
+      nivel: 2,
+      lectura: 1250,
+      hecho_en: "2026-02-10T12:00:00Z",
+    });
+    const ver = async (id = e.id) => {
+      const r = await admin.get(urlLecturas(id));
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      return r.body.lecturas.map(
+        (l: { valor: number; servicio_nivel: number | null; anulada_en: string | null }) => [
+          l.valor,
+          l.servicio_nivel,
+          l.anulada_en !== null,
+        ]
+      );
+    };
+    expect(await ver()).toEqual([
+      [2000, null, false],
+      [1250, 2, false],
+      [1000, 1, false],
+    ]);
+    // Las del otro equipo no se mezclan.
+    expect(await ver(otro.id)).toEqual([[1000, 1, false]]);
+    expect((await anular(segundo.id)).status).toBe(200);
+    // Anulado el servicio, su lectura queda anulada y ya no cuelga de él.
+    expect(await ver()).toEqual([
+      [2000, null, false],
+      [1250, null, true],
+      [1000, 1, false],
+    ]);
+    // Sin ninguna lectura vigente, el equipo marca 0.
+    const motivo = { motivo: "Mal anotada" };
+    const suelta = (await lecturas(e.id)).find((l) => l.valor === 2000)!;
+    expect(
+      (await admin.patch(`${urlLecturas(e.id)}/${suelta.id}/anular`).send(motivo)).status
+    ).toBe(200);
+    expect((await fila(e.id)).lectura).toBe(1000);
+  });
+
   it("anular una lectura con un motivo raro no da error de servidor", async () => {
     const e = await equipoConPlan();
     const l = await admin.post(urlLecturas(e.id)).send({ valor: 10 });

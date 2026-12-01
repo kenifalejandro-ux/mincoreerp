@@ -216,3 +216,23 @@ const NOVEDAD_HISTORIAL = "mantenimiento-historial-servicios-2026-12";
 export const historialEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_HISTORIAL);
 export const marcarHistorialVisto = () =>
   marcarNovedadVista(Date.now(), undefined, NOVEDAD_HISTORIAL);
+
+/** Una lectura del medidor como la devuelve GET /preventivo/equipos/:id/lecturas. */
+export interface LecturaDelEquipo {
+  id: number;
+  tipo: Medida;
+  valor: number;
+  leido_en: string;
+  origen: "manual" | "checklist";
+  registrado_por: string | null;
+  anulada_en: string | null;
+  motivo_anulacion: string | null;
+  anulada_por_nombre: string | null;
+  /** La dejó un servicio vigente de ese nivel: se anula desde el servicio. */
+  servicio_nivel: Nivel | null;
+}
+
+const NOVEDAD_LECTURAS = "mantenimiento-lecturas-2026-12";
+export const lecturasEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_LECTURAS);
+export const marcarLecturasVisto = () =>
+  marcarNovedadVista(Date.now(), undefined, NOVEDAD_LECTURAS);
