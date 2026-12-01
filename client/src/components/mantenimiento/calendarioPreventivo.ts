@@ -1,0 +1,179 @@
+// client/src/components/mantenimiento/calendarioPreventivo.ts
+//
+// El calendario del preventivo (M10) sin React: las fechas, las cinco semanas y qué se dibuja en cada día. Todas las
+// fechas son «AAAA-MM-DD» y se calculan en UTC para que la zona horaria del equipo no corra un día. El «hoy» es el
+// de Lima, el mismo que usa el servidor.
+import type { EstadoPreventivo, Medida, Nivel } from "./planesPreventivo";
+import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
+
+export interface ProgramadoDelCalendario {
+  id: number;
+  orden_trabajo_id: number;
+  equipo_id: number;
+  placa_codigo: string;
+  tipo: string;
+  nivel: Nivel;
+  paso: number;
+  /** null si alguien le quitó la fecha a la orden. */
+  fecha: string | null;
+  hora: string;
+  lugar: string;
+  duracion_horas: number;
+  orden_estado: string;
+  asignado_a: string | null;
+  mecanico: string | null;
+  /** Abierta y con una fecha que ya pasó. */
+  atrasado: boolean;
+}
+
+export interface PorProgramar {
+  equipo_id: number;
+  placa_codigo: string;
+  tipo: string;
+  area: string | null;
+  estado: EstadoPreventivo;
+  nivel: Nivel;
+  paso: number;
+  medida: Medida;
+  lectura: number;
+  en_lectura: number;
+  faltan: number;
+  dias_estimados: number;
+  fecha_estimada: string;
+}
+
+/** Lo que devuelve GET /preventivo/calendario. */
+export interface CalendarioPreventivo {
+  hoy: string;
+  desde: string;
+  hasta: string;
+  /** La empresa tiene Órdenes de trabajo: sin ellas el calendario se ve pero no se programa. */
+  puede_programar: boolean;
+  programados: ProgramadoDelCalendario[];
+  por_programar: PorProgramar[];
+}
+
+export const SEMANAS = 5;
+const DIA_MS = 86_400_000;
+/** Cuántas semanas salta cada flecha. */
+export const SALTO_DE_SEMANAS = 4;
+
+/** El día de hoy en Lima, como lo cuenta el servidor. */
+export const hoyEnLima = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+
+const msDe = (fecha: string) => Date.parse(`${fecha}T00:00:00Z`);
+
+export const sumarDias = (fecha: string, dias: number) =>
+  new Date(msDe(fecha) + dias * DIA_MS).toISOString().slice(0, 10);
+
+/** 0 = lunes … 6 = domingo. */
+export const diaDeLaSemana = (fecha: string) => (new Date(msDe(fecha)).getUTCDay() + 6) % 7;
+
+export const lunesDe = (fecha: string) => sumarDias(fecha, -diaDeLaSemana(fecha));
+
+/** Los 35 días que se dibujan: desde el lunes de la semana de hoy, corridos `desplazamiento` semanas. */
+export function diasDelCalendario(hoy: string, desplazamiento: number) {
+  const primero = sumarDias(lunesDe(hoy), desplazamiento * 7);
+  return Array.from({ length: SEMANAS * 7 }, (_, i) => sumarDias(primero, i));
+}
+
+export const rangoDelCalendario = (dias: string[]) => ({
+  desde: dias[0],
+  hasta: dias[dias.length - 1],
+});
+
+const corto = (fecha: string, conAnio = false) =>
+  new Date(msDe(fecha)).toLocaleDateString("es-PE", {
+    day: "numeric",
+    month: "short",
+    ...(conAnio ? { year: "numeric" } : {}),
+    timeZone: "UTC",
+  });
+
+/** «30 nov – 3 ene 2027». */
+export const textoDelRango = (desde: string, hasta: string) =>
+  `${corto(desde)} – ${corto(hasta, true)}`;
+
+/** «1 dic»: el rótulo de una celda; el número solo cuando no es el primer día del mes ni de la primera celda. */
+export const rotuloDelDia = (fecha: string, primera: boolean) => {
+  const dia = Number(fecha.slice(8));
+  return dia === 1 || primera ? corto(fecha) : String(dia);
+};
+
+export const nombreDelDia = (fecha: string) =>
+  new Date(msDe(fecha)).toLocaleDateString("es-PE", { weekday: "short", timeZone: "UTC" });
+
+export type TipoDeEvento = "programado" | "atrasado" | "vencido" | "estimado";
+
+export interface EventoDelCalendario {
+  clave: string;
+  tipo: TipoDeEvento;
+  equipo_id: number;
+  /** Lo que dice la etiqueta. */
+  texto: string;
+  /** Lo que dice al dejar el puntero encima. */
+  detalle: string;
+}
+
+const ORDEN: Record<TipoDeEvento, number> = { atrasado: 0, programado: 1, vencido: 2, estimado: 3 };
+
+/** Qué cae en cada día. Lo vencido y lo atrasado se muestran HOY (no tienen un día mejor); lo que no tiene fecha
+ *  no se dibuja y se cuenta aparte. Los eventos de fuera de las cinco semanas se descartan. */
+export function eventosPorDia(c: CalendarioPreventivo, dias: string[]) {
+  const visibles = new Set(dias);
+  const porDia = new Map<string, EventoDelCalendario[]>();
+  let sinFecha = 0;
+  const poner = (fecha: string, e: EventoDelCalendario) => {
+    if (!visibles.has(fecha)) return;
+    porDia.set(fecha, [...(porDia.get(fecha) ?? []), e]);
+  };
+
+  for (const p of c.programados) {
+    if (p.fecha === null) {
+      sinFecha++;
+      continue;
+    }
+    const donde = [p.mecanico ?? "sin mecánico", p.lugar, `${p.duracion_horas} h`].join(" · ");
+    poner(p.atrasado ? c.hoy : p.fecha, {
+      clave: `p${p.id}`,
+      tipo: p.atrasado ? "atrasado" : "programado",
+      equipo_id: p.equipo_id,
+      texto: `${p.placa_codigo} · MP${p.nivel} · ${p.hora}`,
+      detalle: p.atrasado
+        ? `Programado para el ${corto(p.fecha)} y sigue abierto · ${donde}`
+        : `${p.hora} · ${donde}`,
+    });
+  }
+  for (const x of c.por_programar) {
+    if (x.estado === "vencido") {
+      poner(c.hoy, {
+        clave: `v${x.equipo_id}`,
+        tipo: "vencido",
+        equipo_id: x.equipo_id,
+        texto: `${x.placa_codigo} · MP${x.nivel} vencido`,
+        detalle: "Sin programar",
+      });
+    } else {
+      poner(x.fecha_estimada, {
+        clave: `e${x.equipo_id}`,
+        tipo: "estimado",
+        equipo_id: x.equipo_id,
+        texto: `${x.placa_codigo} · MP${x.nivel} · vence`,
+        detalle: "Vence aproximadamente este día, sin programar",
+      });
+    }
+  }
+  for (const [dia, lista] of porDia) {
+    porDia.set(
+      dia,
+      [...lista].sort(
+        (a, b) => ORDEN[a.tipo] - ORDEN[b.tipo] || a.texto.localeCompare(b.texto, "es")
+      )
+    );
+  }
+  return { porDia, sinFecha };
+}
+
+const NOVEDAD = "mantenimiento-preventivo-calendario-2026-12";
+export const calendarioEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD);
+export const marcarCalendarioVisto = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD);
