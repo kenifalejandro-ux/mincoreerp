@@ -28,7 +28,9 @@
  * (combustible_despachos.equipo_id, Fase B, migrations/0062) e `iperc`
  * antes que `ordenes_trabajo` (FK a ambos), `ordenes_trabajo` antes que
  * `repuestos` (repuestos_movimientos.orden_trabajo_id) y antes que
- * `documentos` (documentos.orden_trabajo_id). `repuestos` se movió de la
+ * `documentos` (documentos.orden_trabajo_id). `mantenimiento` va DESPUÉS de
+ * `ordenes_trabajo` porque sus servicios programados apuntan a una orden
+ * (mantenimiento_programaciones.orden_trabajo_id, 0213). `repuestos` se movió de la
  * posición 1 a después de `ordenes_trabajo`, y `equipos` de después de
  * `combustible` a antes, cada uno en el PR que agregó el vínculo que lo
  * exigía -- nada más depende de que estén temprano, así que no rompió nada.
@@ -241,80 +243,6 @@ export const MODULOS: ModuloDefinicion[] = [
     // Sin ON DELETE desde `tenants` (0063): el vaciado de una empresa la borra explícitamente. La ficha, los
     // contactos y las cuentas cascadean desde ella.
     raices: ["combustible_grifos"],
-  },
-  {
-    // Ecosistema «Gestión de mantenimiento». Es un módulo PROPIO y autónomo: no exige ningún otro y es
-    // DUEÑO de lo que guarda (los equipos que la empresa mantiene y sus áreas). Con solo este módulo la
-    // empresa registra, importa y ve sus equipos. Checklists, Órdenes de trabajo, Almacén, IPERC y Flota
-    // lo enriquecen cuando existen (`opcionales`); sin ellos esa parte se omite, sin 403 ni pantalla rota.
-    id: "mantenimiento",
-    label: "Gestión de mantenimiento",
-    icono: "🛠️",
-    version: "v1",
-    router: mantenimientoRoutes,
-    opcionales: ["checklists", "ordenes_trabajo", "repuestos", "iperc", "flota"],
-    tablas: [
-      { nombre: "mantenimiento_areas", pk: "serial", fks: { creado_por: "usuarios" } },
-      // Lo propio de Mantenimiento sobre cada equipo (área y propiedad). El equipo en sí es del maestro
-      // (`equipos`, tabla base): esta tabla cuelga de él y la base no se entera de ella.
-      {
-        nombre: "mantenimiento_equipo_datos",
-        pk: "serial",
-        fks: {
-          equipo_id: "equipos",
-          area_id: "mantenimiento_areas",
-          actualizado_por: "usuarios",
-        },
-      },
-      // Reglas y metas de la empresa (0205): una fila, o ninguna si nunca guardó.
-      { nombre: "mantenimiento_config", pk: "serial", fks: { actualizado_por: "usuarios" } },
-      // Planes de mantenimiento preventivo (0211): uno por tipo de equipo.
-      {
-        nombre: "mantenimiento_planes",
-        pk: "serial",
-        fks: { creado_por: "usuarios", actualizado_por: "usuarios" },
-      },
-      // Servicios de preventivo realizados (0212). El equipo y su lectura son de las tablas base.
-      {
-        nombre: "mantenimiento_servicios",
-        pk: "serial",
-        fks: {
-          equipo_id: "equipos",
-          lectura_id: "equipo_lecturas",
-          creado_por: "usuarios",
-          anulado_por: "usuarios",
-        },
-      },
-    ],
-    // Los datos apuntan al área con ON DELETE SET NULL (no cascadea): las dos se vacían explícitamente, y la
-    // configuración, que no cuelga de ninguna, también.
-    raices: [
-      "mantenimiento_areas",
-      "mantenimiento_equipo_datos",
-      "mantenimiento_config",
-      "mantenimiento_planes",
-      "mantenimiento_servicios",
-    ],
-    // Los equipos que se registran desde aquí cuentan contra el tope de unidades de la empresa, igual que los
-    // de «Registro de unidades»: es la misma tabla. Recurso propio (no el de Flota) para que cada puerta mida con
-    // su límite. Sin `cuota` base a propósito: áreas y demás POST no crecen ese recurso. `/equipos/bulk` cuenta
-    // una unidad por cada fila del archivo.
-    cuotasPorRuta: [
-      {
-        ruta: "/equipos",
-        metodo: "POST",
-        recurso: "mantenimiento_equipos",
-        tabla: "equipos",
-        porDefecto: 2_000,
-      },
-      {
-        ruta: "/equipos/bulk",
-        metodo: "POST",
-        recurso: "mantenimiento_equipos",
-        tabla: "equipos",
-        porDefecto: 2_000,
-      },
-    ],
   },
   {
     id: "combustible",
@@ -1129,6 +1057,92 @@ export const MODULOS: ModuloDefinicion[] = [
     // fix_race_condition_iperc_estado). `PUT /:id` tampoco: sobreescribe
     // campos existentes, mismo riesgo que tenía Combustible antes de 0045.
     offline: { escrituras: [{ metodo: "POST", ruta: "/" }] },
+  },
+  {
+    // Ecosistema «Gestión de mantenimiento». Es un módulo PROPIO y autónomo: no exige ningún otro y es
+    // DUEÑO de lo que guarda (los equipos que la empresa mantiene y sus áreas). Con solo este módulo la
+    // empresa registra, importa y ve sus equipos. Checklists, Órdenes de trabajo, Almacén, IPERC y Flota
+    // lo enriquecen cuando existen (`opcionales`); sin ellos esa parte se omite, sin 403 ni pantalla rota.
+    id: "mantenimiento",
+    label: "Gestión de mantenimiento",
+    icono: "🛠️",
+    version: "v1",
+    router: mantenimientoRoutes,
+    opcionales: ["checklists", "ordenes_trabajo", "repuestos", "iperc", "flota"],
+    tablas: [
+      { nombre: "mantenimiento_areas", pk: "serial", fks: { creado_por: "usuarios" } },
+      // Lo propio de Mantenimiento sobre cada equipo (área y propiedad). El equipo en sí es del maestro
+      // (`equipos`, tabla base): esta tabla cuelga de él y la base no se entera de ella.
+      {
+        nombre: "mantenimiento_equipo_datos",
+        pk: "serial",
+        fks: {
+          equipo_id: "equipos",
+          area_id: "mantenimiento_areas",
+          actualizado_por: "usuarios",
+        },
+      },
+      // Reglas y metas de la empresa (0205): una fila, o ninguna si nunca guardó.
+      { nombre: "mantenimiento_config", pk: "serial", fks: { actualizado_por: "usuarios" } },
+      // Planes de mantenimiento preventivo (0211): uno por tipo de equipo.
+      {
+        nombre: "mantenimiento_planes",
+        pk: "serial",
+        fks: { creado_por: "usuarios", actualizado_por: "usuarios" },
+      },
+      // Servicios de preventivo realizados (0212). El equipo y su lectura son de las tablas base.
+      {
+        nombre: "mantenimiento_servicios",
+        pk: "serial",
+        fks: {
+          equipo_id: "equipos",
+          lectura_id: "equipo_lecturas",
+          creado_por: "usuarios",
+          anulado_por: "usuarios",
+        },
+      },
+      // Servicios programados (0213): cuelgan de una orden de trabajo (deuda declarada: la orden es de
+      // Órdenes de trabajo; sin ese módulo no se programa y la tabla queda vacía).
+      {
+        nombre: "mantenimiento_programaciones",
+        pk: "serial",
+        fks: {
+          equipo_id: "equipos",
+          orden_trabajo_id: "ordenes_trabajo",
+          creado_por: "usuarios",
+        },
+      },
+    ],
+    // Los datos apuntan al área con ON DELETE SET NULL (no cascadea): las dos se vacían explícitamente, y la
+    // configuración, que no cuelga de ninguna, también.
+    raices: [
+      "mantenimiento_areas",
+      "mantenimiento_equipo_datos",
+      "mantenimiento_config",
+      "mantenimiento_planes",
+      "mantenimiento_servicios",
+      "mantenimiento_programaciones",
+    ],
+    // Los equipos que se registran desde aquí cuentan contra el tope de unidades de la empresa, igual que los
+    // de «Registro de unidades»: es la misma tabla. Recurso propio (no el de Flota) para que cada puerta mida con
+    // su límite. Sin `cuota` base a propósito: áreas y demás POST no crecen ese recurso. `/equipos/bulk` cuenta
+    // una unidad por cada fila del archivo.
+    cuotasPorRuta: [
+      {
+        ruta: "/equipos",
+        metodo: "POST",
+        recurso: "mantenimiento_equipos",
+        tabla: "equipos",
+        porDefecto: 2_000,
+      },
+      {
+        ruta: "/equipos/bulk",
+        metodo: "POST",
+        recurso: "mantenimiento_equipos",
+        tabla: "equipos",
+        porDefecto: 2_000,
+      },
+    ],
   },
   {
     id: "repuestos",

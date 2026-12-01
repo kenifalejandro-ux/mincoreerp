@@ -24,8 +24,8 @@ import { MantenimientoService } from "./mantenimiento.service";
 
 const service = new MantenimientoService();
 
-type Medida = "horometro" | "odometro";
-const ETIQUETA_MEDIDA = { horometro: "horas", odometro: "km" } as const;
+export type Medida = "horometro" | "odometro";
+export const ETIQUETA_MEDIDA = { horometro: "horas", odometro: "km" } as const;
 
 const COLUMNAS_SERVICIO = `s.id::int AS id, s.equipo_id, s.nivel, s.paso, s.medida,
   s.lectura::float8 AS lectura, s.hecho_en, s.observacion, s.creado_en,
@@ -79,7 +79,7 @@ export async function lecturasDeEquipo(client: PoolClient, tenantId: string, equ
 }
 
 /** El último servicio que cuenta de cada equipo en cada medida (si le cambian el medidor, lo anterior no cuenta). */
-async function ultimosServicios(client: PoolClient, tenantId: string, equipoId?: number) {
+export async function ultimosServicios(client: PoolClient, tenantId: string, equipoId?: number) {
   const r = await client.query<
     ServicioPrevio & { id: number; equipo_id: number; medida: Medida; hecho_en: Date }
   >(
@@ -94,7 +94,7 @@ async function ultimosServicios(client: PoolClient, tenantId: string, equipoId?:
 }
 
 /** Qué plan le toca a cada equipo activo (por su tipo, con la misma limpieza que al guardar el plan). */
-async function planDeCadaEquipo(client: PoolClient, tenantId: string) {
+export async function planDeCadaEquipo(client: PoolClient, tenantId: string) {
   const r = await client.query<{ equipo_id: number; plan_id: number }>(
     `SELECT e.id::int AS equipo_id, p.id::int AS plan_id
        FROM equipos e
@@ -163,7 +163,7 @@ export async function resumenPreventivo(client: PoolClient, tenantId: string) {
 }
 
 /** Bloquea el equipo (misma fuerza que las lecturas): dos registros del mismo equipo hacen cola. */
-async function bloquearEquipo(client: PoolClient, tenantId: string, id: number) {
+export async function bloquearEquipo(client: PoolClient, tenantId: string, id: number) {
   const r = await client.query(
     `SELECT 1 FROM equipos WHERE tenant_id = $1 AND id = $2 AND activo FOR NO KEY UPDATE`,
     [tenantId, id]

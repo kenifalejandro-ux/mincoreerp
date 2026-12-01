@@ -60,3 +60,12 @@ export function cumplimiento(estados: EstadoPreventivo[]) {
   // Hacia abajo: con un vencido nunca se muestra 100 %.
   return Math.floor((aTiempo * 100) / conDatos.length);
 }
+
+/** Cuánto se supone que se usa un equipo por día, para estimar cuándo vence su próximo servicio: 10 horas, o
+ *  150 km. Es una suposición (como en la maqueta), no un dato de la empresa. */
+export const USO_DIARIO = { horometro: 10, odometro: 150 } as const;
+
+/** Días hasta el vencimiento al ritmo supuesto; 0 si ya venció. */
+export function diasEstimados(faltan: number, medida: keyof typeof USO_DIARIO) {
+  return faltan > 0 ? Math.ceil(faltan / USO_DIARIO[medida]) : 0;
+}
