@@ -7,6 +7,7 @@
  * 3. Lo que se escribe es lo que se guarda: la hora de «ahora» y los miles con coma.
  * 4. No se ofrece lo que siempre va a fallar.
  * 5. Lectura mira; en celular y laptop chica todo cabe.
+ * 6. El panel de un equipo: lo que le toca, teclado, registrar desde ahí, no mostrar datos atrasados y caber.
  *
  * Cada test crea su propia empresa (no hay API para borrarlas: la base de los e2e es efímera en CI).
  */
@@ -41,6 +42,21 @@ const enviar = (page: Page) =>
   formulario(page).getByRole("button", { name: /^Registrar servicio|^Registrando/ });
 const lecturaEscrita = (page: Page) => formulario(page).getByLabel(/^Lectura del medidor/);
 const cuando = (page: Page) => formulario(page).getByLabel("Cuándo se hizo");
+const panel = (page: Page) => page.getByRole("dialog", { name: "Servicio de preventivo" });
+const parte = (page: Page, nombre: string) => panel(page).getByRole("region", { name: nombre });
+const aviso = (page: Page) => parte(page, "Aviso");
+const verEquipo = (page: Page, placa: string) =>
+  page.getByRole("button", { name: `Ver el preventivo de ${placa}`, exact: true });
+const registrarEnPanel = (page: Page) =>
+  panel(page).getByRole("button", { name: /^Registrar servicio/ });
+/** La posición del ciclo marcada como la que toca (empieza en 0); -1 si ninguna. */
+const pasoMarcado = (page: Page) =>
+  parte(page, "Ciclo del plan")
+    .getByRole("listitem")
+    .evaluateAll((li) => li.findIndex((x) => x.querySelector('[aria-current="step"]')));
+const focoEnElPanel = (page: Page) =>
+  panel(page).evaluate((el) => el.contains(document.activeElement));
+const RESUMEN = /\/api\/erp\/mantenimiento\/preventivo$/;
 const marca = () => randomBytes(2).toString("hex").toUpperCase();
 const dni = () => `93${randomBytes(3).readUIntBE(0, 3).toString().padStart(6, "0").slice(0, 6)}`;
 
@@ -351,7 +367,7 @@ test("la cabecera, las etiquetas y los botones dicen lo que corresponde", async 
   await expect.soft(boton(page, "AL-DIA"), "lo nuevo lleva «Nuevo»").toContainText("Nuevo");
   // Un equipo que mide distinto que el plan no puede registrar: no se le ofrece.
   await expect(fila(page, "EN-KM")).toContainText("El equipo mide en km");
-  await expect(fila(page, "AL-DIA").getByRole("button")).toBeVisible();
+  await expect(boton(page, "AL-DIA")).toBeVisible();
   await expect
     .soft(fila(page, "EN-KM"), "el motivo nombra la medida del plan")
     .toContainText("y el plan en h");
@@ -402,6 +418,14 @@ test("Lectura ve el resumen sin poder registrar ni pedir nada que se le niegue",
   await expect(lista(page).locator("tbody tr")).toHaveCount(4);
   await expect(lista(page).getByRole("columnheader", { name: "Acción" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: /Registrar servicio/ })).toHaveCount(0);
+  // Abre el panel de un equipo, también sin poder registrar.
+  for (const placa of ["VENCIDO", "NUEVO"]) {
+    await verEquipo(page, placa).click();
+    await expect(aviso(page)).toBeVisible();
+    await expect(panel(page).getByRole("button", { name: /Registrar/ })).toHaveCount(0);
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
+  }
   expect(fallos, "peticiones rechazadas").toEqual([]);
 });
 
@@ -463,5 +487,320 @@ test("en celular y laptop chica el resumen y el formulario caben", async ({ page
     expect.soft(enForm, `${ancho}: formulario`).toBe(0);
     await expect(enviar(page)).toBeInViewport();
     await formulario(page).getByRole("button", { name: "Cancelar" }).click();
+  }
+});
+
+test("tocar un equipo abre su panel con lo que le toca, según su estado", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(240_000);
+  const empresa = await crearEmpresaSola(request, "mantenimiento", "pm-panel");
+  await alEcosistema(page, empresa, async () => {
+    await sembrar(page);
+    await equipo(page, {
+      placa_codigo: "EN-KM",
+      tipo: "Volquete",
+      medidor: "odometro",
+      lectura: 10,
+    });
+    // Su último servicio fue el MP2 (posición 1): toca el segundo MP1 del ciclo, no el primero.
+    const rep = await equipo(page, { placa_codigo: "REPITE", tipo: "Volquete", lectura: 1000 });
+    await crear(page, "/preventivo/servicios", {
+      cliente_uuid: randomUUID(),
+      equipo_id: rep,
+      nivel: 2,
+      paso: 1,
+      lectura: 1000,
+      hecho_en: "2026-01-10T12:00:00Z",
+    });
+  });
+  await aResumen(page);
+  const fallos = vigilar(page);
+
+  // Con el ratón vale cualquier parte de la fila.
+  await fila(page, "VENCIDO").locator("td").nth(1).click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("VENCIDO · MP2");
+  await expect(panel(page)).toContainText("Volquete · plan cada 250 horas");
+  await expect(aviso(page)).toContainText("MP2 vencido: pasó 150 h");
+  await expect(registrarEnPanel(page)).toBeVisible();
+  await expect(parte(page, "Lectura actual")).toContainText(/1,400 h.*Último MP: 1,000/);
+  await expect(parte(page, "Próximo servicio")).toContainText("MP2 a 1,250 h");
+  await expect(parte(page, "Ciclo del plan").getByRole("listitem")).toHaveText([
+    /MP1/,
+    /MP2/,
+    /MP1/,
+    /MP3/,
+  ]);
+  expect(await pasoMarcado(page)).toBe(1);
+  await expect(parte(page, "Tareas del servicio")).toContainText(/incluye todo el MP1.*b/);
+  await expect(parte(page, "Kit del servicio")).toContainText("Sin kit definido");
+  await page.getByRole("button", { name: "Cerrar el panel" }).click();
+  await expect(panel(page)).toHaveCount(0);
+
+  await verEquipo(page, "PROXIMO").click();
+  await expect(aviso(page)).toContainText("MP2 próximo: faltan 20 h");
+  await expect(panel(page)).toContainText("alquilada");
+  await expect(registrarEnPanel(page)).toBeVisible();
+  await page.keyboard.press("Escape");
+
+  // Al día, como en la maqueta, el aviso no ofrece registrar.
+  await verEquipo(page, "AL-DIA").click();
+  await expect(aviso(page)).toContainText("Faltan 150 h para el MP2");
+  await expect(registrarEnPanel(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await verEquipo(page, "REPITE").click();
+  expect(await pasoMarcado(page), "solo el segundo MP1").toBe(2);
+  await expect(parte(page, "Ciclo del plan").locator('[aria-current="step"]')).toHaveCount(1);
+  await expect(parte(page, "Tareas del servicio")).not.toContainText("incluye todo");
+  await page.keyboard.press("Escape");
+
+  await verEquipo(page, "NUEVO").click();
+  await expect(panel(page).getByRole("heading", { level: 2 })).toHaveText("NUEVO");
+  await expect(aviso(page)).toContainText("Sin un servicio registrado");
+  await expect(registrarEnPanel(page)).toBeVisible();
+  await expect(parte(page, "Próximo servicio")).toContainText("—");
+  expect(await pasoMarcado(page)).toBe(-1);
+  await expect(parte(page, "Tareas del servicio")).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await verEquipo(page, "EN-KM").click();
+  await expect(aviso(page)).toContainText("El equipo mide en km y el plan en h");
+  await expect(parte(page, "Lectura actual")).toContainText("10 km");
+  await expect(registrarEnPanel(page)).toHaveCount(0);
+  // Pulsar fuera (la sombra, entre el menú y el panel) lo cierra.
+  await page.mouse.click((await menu(page).boundingBox())!.width + 10, 400);
+  await expect(panel(page)).toHaveCount(0);
+  expect(fallos, "peticiones rechazadas").toEqual([]);
+});
+
+test("el panel se usa con teclado y el formulario de encima se cierra primero", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await crearEmpresaSola(request, "mantenimiento", "pm-panel-teclado");
+  await alEcosistema(page, empresa, async () => {
+    await sembrar(page);
+  });
+  await aResumen(page);
+
+  // El botón de la fila abre solo el formulario, con ratón y con teclado.
+  await boton(page, "VENCIDO").click();
+  await expect(formulario(page)).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await boton(page, "VENCIDO").press("Enter");
+  await expect(formulario(page)).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await verEquipo(page, "VENCIDO").press("Enter");
+  await expect(panel(page)).toBeFocused();
+  for (let i = 0; i < 8; i++) {
+    await page.keyboard.press(i % 3 === 2 ? "Shift+Tab" : "Tab");
+    expect(await focoEnElPanel(page), `Tab ${i} dentro del panel`).toBe(true);
+  }
+  await registrarEnPanel(page).press("Enter");
+  await expect(formulario(page)).toBeVisible();
+  for (let i = 0; i < 10; i++) {
+    await page.keyboard.press("Tab");
+    expect(
+      await formulario(page).evaluate((f) => f.contains(document.activeElement)),
+      `Tab ${i} dentro del formulario`
+    ).toBe(true);
+  }
+  await page.keyboard.press("Escape");
+  await expect(formulario(page)).toHaveCount(0);
+  await expect(panel(page)).toBeVisible();
+  await expect(registrarEnPanel(page)).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(panel(page)).toHaveCount(0);
+  await expect(verEquipo(page, "VENCIDO")).toBeFocused();
+});
+
+test("registrar desde el panel lo actualiza, no se duplica y sin señal no pierde nada", async ({
+  page,
+  request,
+  context,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await crearEmpresaSola(request, "mantenimiento", "pm-panel-registrar");
+  let ids = { alDia: 0, proximo: 0, vencido: 0, nuevo: 0 };
+  await alEcosistema(page, empresa, async () => {
+    ids = await sembrar(page);
+  });
+  await aResumen(page);
+
+  await verEquipo(page, "VENCIDO").click();
+  await registrarEnPanel(page).click();
+  await expect(formulario(page).getByLabel("Nivel que se hizo")).toHaveValue("2");
+  await enviar(page).dblclick();
+  await expect(formulario(page)).toHaveCount(0);
+  await expect(aviso(page)).toContainText("Faltan 250 h para el MP1");
+  await expect(parte(page, "Lectura actual")).toContainText("Último MP: 1,400");
+  expect(await pasoMarcado(page)).toBe(2);
+  expect(await serviciosDe(page, ids.vencido)).toHaveLength(2);
+  // El botón que abrió el formulario ya no está: el foco no debe caer a la página de atrás.
+  await expect
+    .configure({ soft: true })
+    .poll(() => focoEnElPanel(page), { message: "el foco sigue en el panel", timeout: 5_000 })
+    .toBe(true);
+  await page.keyboard.press("Escape");
+  await expect(fila(page, "VENCIDO")).toContainText("Al día");
+
+  await verEquipo(page, "NUEVO").click();
+  await context.setOffline(true);
+  await registrarEnPanel(page).click();
+  await lecturaEscrita(page).fill("75");
+  await enviar(page).click();
+  await expect(formulario(page).getByRole("alert")).toBeVisible();
+  await expect(lecturaEscrita(page)).toHaveValue("75");
+  await expect(panel(page)).toBeVisible();
+  await context.setOffline(false);
+  await enviar(page).click();
+  await expect(formulario(page)).toHaveCount(0);
+  await expect(aviso(page)).toContainText("Faltan 250 h para el MP2");
+  expect(await serviciosDe(page, ids.nuevo)).toHaveLength(1);
+});
+
+test("el panel no deja creer que está al día lo que ya cambió", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const empresa = await crearEmpresaSola(request, "mantenimiento", "pm-panel-atrasado");
+  let ids = { alDia: 0, proximo: 0, vencido: 0, nuevo: 0 };
+  await alEcosistema(page, empresa, async () => {
+    ids = await sembrar(page);
+    await equipo(page, { placa_codigo: "OTRO", tipo: "Volquete", lectura: 60 });
+  });
+  await aResumen(page);
+
+  // Se guarda, pero no se puede volver a leer: se avisa y se puede reintentar.
+  await verEquipo(page, "VENCIDO").click();
+  await page.route(RESUMEN, (r) => r.abort());
+  await registrarEnPanel(page).click();
+  await enviar(page).click();
+  await expect(formulario(page)).toHaveCount(0);
+  await expect(panel(page).getByRole("alert")).toContainText("puede estar atrasado");
+  await expect(registrarEnPanel(page), "sobre datos atrasados no se registra").toHaveCount(0);
+  await page.unroute(RESUMEN);
+  await panel(page).getByRole("button", { name: "Reintentar" }).click();
+  await expect(panel(page).getByRole("alert")).toHaveCount(0);
+  await expect(aviso(page)).toContainText("Al día");
+  await expect.poll(() => focoEnElPanel(page), "tras reintentar").toBe(true);
+  await page.keyboard.press("Escape");
+
+  // Con la red lenta, mientras se vuelve a leer no se ofrece registrar otra vez lo recién guardado.
+  await verEquipo(page, "PROXIMO").click();
+  let soltar = () => {};
+  const espera = new Promise<void>((r) => (soltar = r));
+  await page.route(RESUMEN, async (r) => {
+    await espera;
+    await r.continue();
+  });
+  await registrarEnPanel(page).click();
+  await enviar(page).click();
+  await expect(formulario(page)).toHaveCount(0);
+  await expect
+    .soft(registrarEnPanel(page), "ofrece registrar sobre datos viejos")
+    .toHaveCount(0, { timeout: 2_000 });
+  await expect(aviso(page).getByRole("status")).toHaveText("Actualizando…");
+  soltar();
+  await expect(aviso(page)).toContainText("Al día");
+  await expect(aviso(page).getByRole("status")).toHaveCount(0);
+  await page.unroute(RESUMEN);
+  await page.keyboard.press("Escape");
+
+  // Otra persona registra el mismo servicio mientras el panel está abierto.
+  await verEquipo(page, "NUEVO").click();
+  await crear(page, "/preventivo/servicios", {
+    cliente_uuid: randomUUID(),
+    equipo_id: ids.nuevo,
+    nivel: 1,
+    lectura: 50,
+    hecho_en: new Date().toISOString(),
+  });
+  await registrarEnPanel(page).click();
+  await enviar(page).click();
+  await expect(formulario(page).getByRole("alert")).toContainText("ya está registrado");
+  await formulario(page).getByRole("button", { name: "Cancelar" }).click();
+  await expect
+    .soft(aviso(page), "tras el rechazo, el panel se pone al día")
+    .toContainText("Al día", { timeout: 5_000 });
+  await expect.poll(() => focoEnElPanel(page), "tras cancelar el rechazo").toBe(true);
+  await page.keyboard.press("Escape");
+
+  // Otra persona quita el plan mientras el panel está abierto.
+  await verEquipo(page, "OTRO").click();
+  const { planes } = await (await page.request.get(`${API}/planes`)).json();
+  const quitado = await page.request.delete(`${API}/planes/${planes[0].id}`);
+  expect(quitado.status(), await quitado.text()).toBe(200);
+  await registrarEnPanel(page).click();
+  await enviar(page).click();
+  await expect(formulario(page).getByRole("alert")).toContainText("no hay un plan");
+  await formulario(page).getByRole("button", { name: "Cancelar" }).click();
+  await expect
+    .soft(panel(page), "sin plan, el panel deja de mostrarlo")
+    .toHaveCount(0, { timeout: 5_000 });
+  // Al volver a crear el plan, el panel no se abre solo.
+  await plan(page, "Volquete");
+  await aResumen(page);
+  await expect(fila(page, "OTRO")).toBeVisible();
+  await expect(panel(page)).toHaveCount(0);
+});
+
+test("el panel cabe en celular, tablet y laptop con textos largos", async ({ page, request }) => {
+  test.setTimeout(240_000);
+  const placa = "W".repeat(40);
+  const tipo = "T".repeat(40);
+  const empresa = await crearEmpresaSola(request, "mantenimiento", "pm-panel-medidas");
+  await alEcosistema(page, empresa, async () => {
+    const id = await equipo(page, { placa_codigo: placa, tipo, lectura: 9_999_000 });
+    await plan(page, tipo, {
+      ciclo: [1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 3],
+      niveles: {
+        "1": { tareas: ["a".repeat(80), "Revisión"], repuestos: ["r".repeat(60), "Filtro"] },
+        "2": { tareas: ["b"] },
+        "3": { tareas: ["c"] },
+      },
+    });
+    await servicio(page, id, 9_000_000);
+  });
+  for (const [ancho, alto] of [
+    [360, 640],
+    [393, 851],
+    [768, 1024],
+    [1024, 600],
+    [1366, 768],
+    [1920, 1080],
+  ]) {
+    await page.setViewportSize({ width: 1366, height: 900 });
+    await aResumen(page);
+    await page.setViewportSize({ width: ancho, height: alto });
+    await verEquipo(page, placa).click();
+    await expect(registrarEnPanel(page)).toBeVisible();
+    const medidas = await panel(page).evaluate((hoja) => {
+      const marco = hoja.lastElementChild as HTMLElement;
+      const limite = marco.getBoundingClientRect().right + 1;
+      return {
+        sobra: marco.scrollWidth - marco.clientWidth,
+        fuera: [...marco.querySelectorAll<HTMLElement>("*")].filter(
+          (el) => el.getBoundingClientRect().right > limite
+        ).length,
+        bajos: [...hoja.querySelectorAll<HTMLElement>("button")]
+          .filter((b) => b.textContent?.includes("Registrar"))
+          .map((b) => b.getBoundingClientRect().height),
+      };
+    });
+    expect.soft(medidas.sobra, `${ancho}: panel con desplazamiento lateral`).toBe(0);
+    expect.soft(medidas.fuera, `${ancho}: piezas fuera del panel`).toBe(0);
+    if (ancho < 640) {
+      expect.soft(Math.min(...medidas.bajos), `${ancho}: botón táctil`).toBeGreaterThanOrEqual(44);
+    }
+    await expect(page.getByRole("button", { name: "Cerrar el panel" })).toBeInViewport();
+    await parte(page, "Kit del servicio").scrollIntoViewIfNeeded();
+    await expect(parte(page, "Kit del servicio")).toBeInViewport();
+    await page.keyboard.press("Escape");
+    await expect(panel(page)).toHaveCount(0);
   }
 });

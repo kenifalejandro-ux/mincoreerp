@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import DetalleDelPlan from "./DetalleDelPlan";
 import FormularioPlan from "./FormularioPlan";
 import { listarPlanes, resumenPreventivo } from "./mantenimientoApi";
+import PanelDeEquipo from "./PanelDeEquipo";
 import PanelDeNivel from "./PanelDeNivel";
 import {
   antetitulo,
@@ -17,6 +18,7 @@ import {
   cantidad,
   editarPlanesEsNuevo,
   marcarEditarPlanesVisto,
+  marcarPanelDeEquipoVisto,
   numero,
   preventivoEsNuevo,
   unidadDe,
@@ -40,7 +42,10 @@ export default function PreventivoMantenimiento() {
   const [resumen, setResumen] = useState<ResumenPreventivo | null>(null);
   const [pestana, setPestana] = useState<"resumen" | "planes">("resumen");
   const [registrando, setRegistrando] = useState<EquipoConPlan | null>(null);
+  // El equipo cuyo panel está abierto: se guarda el id para pintar siempre lo último del servidor.
+  const [viendo, setViendo] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [actualizando, setActualizando] = useState(false);
   const [elegido, setElegido] = useState<number | null>(null);
   const [nivel, setNivel] = useState<Nivel | null>(null);
 
@@ -49,6 +54,7 @@ export default function PreventivoMantenimiento() {
   const cargar = useCallback(() => {
     const esta = ++ultima.current;
     setError(null);
+    setActualizando(true);
     Promise.all([listarPlanes(), resumenPreventivo()])
       .then(([lista, resumen]) => {
         if (esta === ultima.current) {
@@ -58,6 +64,9 @@ export default function PreventivoMantenimiento() {
       })
       .catch((e: unknown) => {
         if (esta === ultima.current) setError(e instanceof Error ? e.message : "Error");
+      })
+      .finally(() => {
+        if (esta === ultima.current) setActualizando(false);
       });
   }, []);
   useEffect(() => {
@@ -81,6 +90,8 @@ export default function PreventivoMantenimiento() {
 
   const plan = datos?.planes.find((p) => p.id === elegido) ?? datos?.planes[0];
   const suyos = datos?.equipos.filter((e) => e.plan_id === plan?.id) ?? [];
+  const visto = datos?.equipos.find((e) => e.equipo_id === viendo);
+  const planDelVisto = datos?.planes.find((p) => p.id === visto?.plan_id);
 
   return (
     <div className="space-y-4">
@@ -195,6 +206,10 @@ export default function PreventivoMantenimiento() {
           resumen={resumen}
           puedeRegistrar={puede}
           onRegistrar={(e) => setRegistrando(e)}
+          onAbrir={(e) => {
+            marcarPanelDeEquipoVisto();
+            setViendo(e.equipo_id);
+          }}
           onVerPlanes={() => setPestana("planes")}
         />
       )}
@@ -284,6 +299,19 @@ export default function PreventivoMantenimiento() {
           onEditar={puede ? () => abrirFormulario({ editar: plan.id }) : undefined}
         />
       )}
+      {pestana === "resumen" && visto && planDelVisto && (
+        <PanelDeEquipo
+          equipo={visto}
+          plan={planDelVisto}
+          actualizando={actualizando}
+          conFormulario={registrando !== null}
+          // Si no se pudo volver a leer, lo que se ve puede estar atrasado.
+          desactualizado={error !== null}
+          onReintentar={cargar}
+          onRegistrar={puede ? () => setRegistrando(visto) : undefined}
+          onCerrar={() => setViendo(null)}
+        />
+      )}
       {registrando && datos && (
         <RegistrarServicio
           equipo={registrando}
@@ -295,7 +323,12 @@ export default function PreventivoMantenimiento() {
             setRegistrando(null);
             cargar();
           }}
-          onCerrar={() => setRegistrando(null)}
+          onRechazado={cargar}
+          onCerrar={() => {
+            setRegistrando(null);
+            // El equipo salió de la lista (le quitaron el plan): su panel no debe reabrirse solo más tarde.
+            if (!visto) setViendo(null);
+          }}
         />
       )}
       {datos && formulario && (

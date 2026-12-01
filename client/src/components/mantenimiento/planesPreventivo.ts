@@ -39,7 +39,8 @@ export interface EquipoConPlan {
   motivo: "medidor_distinto" | "sin_servicio" | null;
   /** El último servicio que cuenta; null si no hay desde dónde calcular. */
   ultimo: { lectura: number } | null;
-  proximo: { nivel: Nivel; faltan: number; en_lectura: number } | null;
+  /** Lo que toca; `paso` es su posición en el ciclo (empieza en 0). */
+  proximo: { nivel: Nivel; paso: number; faltan: number; en_lectura: number } | null;
 }
 
 export const NOMBRE_DE_NIVEL: Record<Nivel, string> = {
@@ -152,3 +153,35 @@ export const registrarServicioEsNuevo = () =>
   novedadVigente(Date.now(), undefined, NOVEDAD_REGISTRAR);
 export const marcarRegistrarServicioVisto = () =>
   marcarNovedadVista(Date.now(), undefined, NOVEDAD_REGISTRAR);
+
+const NOVEDAD_PANEL = "mantenimiento-panel-equipo-2026-11";
+export const panelDeEquipoEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_PANEL);
+export const marcarPanelDeEquipoVisto = () =>
+  marcarNovedadVista(Date.now(), undefined, NOVEDAD_PANEL);
+
+/** El aviso de arriba del panel de un equipo: qué le pasa y qué conviene hacer. */
+export function avisoDelEquipo(e: EquipoConPlan) {
+  if (!e.proximo) {
+    return e.motivo === "medidor_distinto"
+      ? { titulo: "No se puede calcular", detalle: `${textoDeFaltan(e, e.medida)}.` }
+      : {
+          titulo: "Sin un servicio registrado",
+          detalle: "Registra el último que se le hizo para saber cuándo toca el siguiente.",
+        };
+  }
+  const servicio = `MP${e.proximo.nivel}`;
+  if (e.estado === "al_dia") {
+    const falta = `${numero(e.proximo.faltan)} ${unidadDe(e.medida)}`;
+    return { titulo: "Al día", detalle: `Faltan ${falta} para el ${servicio}` };
+  }
+  const falta = textoDeFaltan(e, e.medida);
+  return e.estado === "vencido"
+    ? {
+        titulo: `${servicio} vencido: ${falta}`,
+        detalle: "Cuando se haga, regístralo con la lectura del medidor.",
+      }
+    : {
+        titulo: `${servicio} próximo: ${falta.replace(/^en /, "faltan ")}`,
+        detalle: "Conviene programarlo antes de que venza.",
+      };
+}

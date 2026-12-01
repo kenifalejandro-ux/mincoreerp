@@ -1,15 +1,14 @@
 // client/src/components/mantenimiento/ResumenPreventivo.tsx
 //
 // Resumen del preventivo, como la maqueta: el cumplimiento contra la meta, una tarjeta por nivel y el próximo
-// servicio de cada equipo (tabla en pantallas anchas, tarjetas en las demás). Desde aquí se registra un servicio
-// (admin y operador). Lo que la maqueta muestra de calendario, órdenes y repuestos llega en otra entrega.
+// servicio de cada equipo (tabla en pantallas anchas, tarjetas en las demás). Tocar un equipo abre su panel;
+// admin y operador registran servicios. Lo que la maqueta muestra de calendario y órdenes llega en otra entrega.
 import { ChevronRight, Clock } from "lucide-react";
+import type { MouseEvent } from "react";
 
-import { ChipDeEstado } from "./PiezasDePreventivo";
+import { AvanceDelServicio, ChipDeEstado } from "./PiezasDePreventivo";
 import {
   antetitulo,
-  avanceDelIntervalo,
-  BARRA_DE_ESTADO,
   caja,
   cantidad,
   FONDO_DE_NIVEL,
@@ -17,6 +16,7 @@ import {
   NOMBRE_DE_NIVEL,
   numero,
   ordenarPorUrgencia,
+  panelDeEquipoEsNuevo,
   registrarServicioEsNuevo,
   TONO_DE_NIVEL,
   textoDeFaltan,
@@ -158,21 +158,6 @@ function datosDeFila(e: EquipoConPlan) {
   };
 }
 
-function Avance({ equipo }: { equipo: EquipoConPlan }) {
-  if (!equipo.proximo || !equipo.ultimo) return null;
-  const intervalo = equipo.proximo.en_lectura - equipo.ultimo.lectura;
-  return (
-    <div aria-hidden className="h-1.5 overflow-hidden rounded-full bg-slate-100">
-      <div
-        className={`h-full rounded-full ${BARRA_DE_ESTADO[equipo.estado]}`}
-        style={{
-          width: `${avanceDelIntervalo(equipo.proximo.faltan, intervalo)}%`,
-        }}
-      />
-    </div>
-  );
-}
-
 const iniciales =
   "grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-slate-100 text-[10px] font-extrabold text-lime-700";
 
@@ -180,12 +165,15 @@ export default function ResumenPreventivoView({
   resumen,
   puedeRegistrar,
   onRegistrar,
+  onAbrir,
   onVerPlanes,
 }: {
   resumen: ResumenPreventivo;
   /** Admin y operador; Lectura solo mira. */
   puedeRegistrar: boolean;
   onRegistrar: (equipo: EquipoConPlan) => void;
+  /** Abre el panel del equipo; también para Lectura. */
+  onAbrir: (equipo: EquipoConPlan) => void;
   onVerPlanes: () => void;
 }) {
   const equipos = ordenarPorUrgencia(resumen.equipos);
@@ -195,7 +183,9 @@ export default function ResumenPreventivoView({
     e.motivo !== "medidor_distinto" && (
       <button
         type="button"
-        onClick={() => {
+        onClick={(ev) => {
+          // En la fila, el botón no debe abrir además el panel.
+          ev.stopPropagation();
           marcarRegistrarServicioVisto();
           onRegistrar(e);
         }}
@@ -211,13 +201,30 @@ export default function ResumenPreventivoView({
         <ChevronRight size={14} />
       </button>
     );
+  // El nombre del equipo es el botón que abre su panel (con teclado); con el ratón vale toda la fila.
+  const abrir = (e: EquipoConPlan) => ({
+    type: "button" as const,
+    "aria-label": `Ver el preventivo de ${e.placa_codigo}`,
+    onClick: (ev: MouseEvent) => {
+      ev.stopPropagation();
+      onAbrir(e);
+    },
+  });
   return (
     <div className="space-y-4">
       <Cumplimiento resumen={resumen} />
       <PorNivel resumen={resumen} />
       <section aria-label="Equipos con plan" className="pt-1">
         <p className={antetitulo}>Todos los equipos</p>
-        <h2 className="mb-2.5 font-semibold text-slate-900">Próximo servicio de cada equipo</h2>
+        <h2 className="font-semibold text-slate-900">Próximo servicio de cada equipo</h2>
+        <p className="mb-2.5 flex flex-wrap items-center gap-2 text-xs text-slate-500">
+          Toca un equipo para ver su servicio
+          {equipos.length > 0 && panelDeEquipoEsNuevo() && (
+            <span className="rounded-full bg-[#BADC1E] px-1.5 py-0.5 text-[10px] font-extrabold text-[#0A1014]">
+              Nuevo
+            </span>
+          )}
+        </p>
 
         {equipos.length === 0 ? (
           <div className={`${caja} p-8 text-center`}>
@@ -252,9 +259,13 @@ export default function ResumenPreventivoView({
                   {equipos.map((e) => {
                     const d = datosDeFila(e);
                     return (
-                      <tr key={e.equipo_id} className="border-b border-slate-100 last:border-0">
+                      <tr
+                        key={e.equipo_id}
+                        onClick={() => onAbrir(e)}
+                        className="cursor-pointer border-b border-slate-100 last:border-0 hover:bg-slate-50"
+                      >
                         <td className="px-3.5 py-2.5">
-                          <span className="flex items-center gap-3">
+                          <button {...abrir(e)} className="flex items-center gap-3 text-left">
                             <span className={iniciales}>{d.iniciales}</span>
                             <span className="min-w-0 max-w-[220px]">
                               <b className="block break-all text-slate-900">{e.placa_codigo}</b>
@@ -262,7 +273,7 @@ export default function ResumenPreventivoView({
                                 {d.detalle}
                               </small>
                             </span>
-                          </span>
+                          </button>
                         </td>
                         <td className="whitespace-nowrap px-3.5 py-2.5 font-bold text-slate-900">
                           {d.lectura}
@@ -281,7 +292,7 @@ export default function ResumenPreventivoView({
                               {d.faltan}
                             </td>
                             <td className="w-[130px] px-3.5 py-2.5">
-                              <Avance equipo={e} />
+                              <AvanceDelServicio equipo={e} />
                             </td>
                           </>
                         ) : (
@@ -307,17 +318,21 @@ export default function ResumenPreventivoView({
               {equipos.map((e) => {
                 const d = datosDeFila(e);
                 return (
-                  <li key={e.equipo_id} className="space-y-2 p-3.5">
-                    <div className="flex items-start gap-3">
+                  <li
+                    key={e.equipo_id}
+                    onClick={() => onAbrir(e)}
+                    className="cursor-pointer space-y-2 p-3.5"
+                  >
+                    <button {...abrir(e)} className="flex w-full items-start gap-3 text-left">
                       <span className={iniciales}>{d.iniciales}</span>
-                      <div className="min-w-0 flex-1">
+                      <span className="min-w-0 flex-1">
                         <b className="block break-all text-sm text-slate-900">{e.placa_codigo}</b>
                         <small className="block break-words text-[11px] text-slate-500">
                           {d.detalle} · {d.lectura}
                         </small>
-                      </div>
+                      </span>
                       <ChipDeEstado estado={e.estado} />
-                    </div>
+                    </button>
                     <p className="text-xs text-slate-700">
                       {e.proximo && (
                         <b className="text-slate-900">
@@ -328,7 +343,7 @@ export default function ResumenPreventivoView({
                         {d.faltan}
                       </span>
                     </p>
-                    <Avance equipo={e} />
+                    <AvanceDelServicio equipo={e} />
                     {accion(e)}
                   </li>
                 );

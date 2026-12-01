@@ -26,6 +26,7 @@ export default function RegistrarServicio({
   unidad,
   niveles,
   onGuardado,
+  onRechazado,
   onCerrar,
 }: {
   equipo: EquipoConPlan;
@@ -34,10 +35,14 @@ export default function RegistrarServicio({
   /** Los niveles que el ciclo usa (MP1, MP2, MP3). */
   niveles: Nivel[];
   onGuardado: () => void;
+  /** El servidor no aceptó: lo de atrás se relee (otra persona pudo cambiarlo). */
+  onRechazado: () => void;
   onCerrar: () => void;
 }) {
   const [form, setForm] = useState<FormularioDeServicio>(() => formularioDelServicio(equipo));
   const [error, setError] = useState<string | null>(null);
+  // Los de cuando se abrió: no se vacían si al releer el plan ya no está.
+  const [opciones] = useState(niveles);
   const [guardando, setGuardando] = useState(false);
   const enviando = useRef(false);
   // Fijo al abrir: un reenvío del mismo formulario es el mismo servicio para el servidor.
@@ -77,6 +82,8 @@ export default function RegistrarServicio({
       onGuardado();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo registrar el servicio.");
+      // Sin señal no hay nada que releer.
+      if (!(err instanceof Error && err.cause instanceof TypeError)) onRechazado();
     } finally {
       enviando.current = false;
       setGuardando(false);
@@ -127,7 +134,7 @@ export default function RegistrarServicio({
                 onChange={(e) => cambiar("nivel", Number(e.target.value) as Nivel)}
                 className={campo}
               >
-                {niveles.map((n) => (
+                {opciones.map((n) => (
                   <option key={n} value={n}>
                     MP{n}
                   </option>
