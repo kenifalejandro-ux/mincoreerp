@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { registrarServicio } from "./mantenimientoApi";
 import { ChipDeNivel } from "./PiezasDePreventivo";
 import {
+  fechaYHora,
   historialEsNuevo,
   numero,
   unidadDe,
@@ -19,9 +20,11 @@ import {
 } from "./planesPreventivo";
 import {
   cuerpoDelServicio,
+  formularioDeOrden,
   formularioDelServicio,
   problemaDelServicio,
   type FormularioDeServicio,
+  type ServicioInicial,
 } from "./serviciosFormulario";
 import { useFocoDentro } from "./useFocoDentro";
 
@@ -33,6 +36,7 @@ export default function RegistrarServicio({
   equipo,
   unidad,
   plan,
+  inicial,
   onGuardado,
   onRechazado,
   onCerrar,
@@ -42,12 +46,20 @@ export default function RegistrarServicio({
   unidad: "horometro" | "odometro";
   /** El plan del equipo: de su ciclo salen los niveles y las posiciones. */
   plan?: PlanPreventivo;
+  /** Viene de una orden de preventivo completada: abre con su nivel, su posición y la hora en que se cerró. */
+  inicial?: ServicioInicial;
   onGuardado: () => void;
   /** El servidor no aceptó: lo de atrás se relee (otra persona pudo cambiarlo). */
   onRechazado: () => void;
   onCerrar: () => void;
 }) {
-  const [form, setForm] = useState<FormularioDeServicio>(() => formularioDelServicio(equipo));
+  // Con una orden completada abre con su nivel y su posición; si el plan ya no usa ese nivel, abre como siempre.
+  const [apertura] = useState(() =>
+    inicial
+      ? formularioDeOrden(equipo, inicial, plan?.ciclo ?? [], fechaYHora(inicial.hechoEn))
+      : { form: formularioDelServicio(equipo), desdeOrden: false }
+  );
+  const [form, setForm] = useState<FormularioDeServicio>(apertura.form);
   const [error, setError] = useState<string | null>(null);
   // El de cuando se abrió: las listas no se vacían si al releer el plan ya no está.
   const [delPlan] = useState(plan);
@@ -211,6 +223,13 @@ export default function RegistrarServicio({
               />
             </label>
           </div>
+          {apertura.desdeOrden && inicial && (
+            <p className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">
+              Viene de la orden de trabajo que se cerró el {fechaYHora(inicial.hechoEn)}. Se
+              registra con la hora de ahora: cámbiala en «Cuándo se hizo» si fue antes. Revisa la
+              lectura del medidor y confirma.
+            </p>
+          )}
           <p className="flex items-center gap-2 text-xs text-slate-500">
             Se registra como <ChipDeNivel nivel={form.nivel} /> y la lectura queda en el historial
             del equipo.

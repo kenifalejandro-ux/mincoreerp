@@ -9,6 +9,7 @@ import {
   diaDeLaSemana,
   diasDelCalendario,
   eventosPorDia,
+  filasDePreparacion,
   hoyEnLima,
   lunesDe,
   nombreDelDia,
@@ -146,6 +147,7 @@ const calendario = (extra: Partial<CalendarioPreventivo> = {}): CalendarioPreven
   puede_programar: true,
   programados: [],
   por_programar: [],
+  por_registrar: [],
   ...extra,
 });
 const DIAS = diasDelCalendario("2026-12-01", 0);
@@ -245,5 +247,95 @@ describe("Calendario: qué cae en cada día", () => {
     const { porDia, sinFecha } = eventosPorDia(calendario(), DIAS);
     expect(porDia.size).toBe(0);
     expect(sinFecha).toBe(0);
+  });
+});
+
+describe("Próximos 7 días: la preparación", () => {
+  const HOY = "2026-12-01";
+
+  it("un servicio programado con mecánico está listo; sin él, con restricción", () => {
+    const filas = filasDePreparacion(
+      calendario({
+        programados: [
+          prog({ id: 1, equipo_id: 1, placa_codigo: "A", asignado_a: "u", mecanico: "Pepe" }),
+          prog({ id: 2, equipo_id: 2, placa_codigo: "B", asignado_a: null, mecanico: null }),
+        ],
+      }),
+      HOY
+    );
+    expect(filas.map((f) => [f.placa_codigo, f.estado, f.detalle])).toEqual([
+      ["A", "listo", "Pepe"],
+      ["B", "restriccion", "falta mecánico"],
+    ]);
+  });
+
+  it("mira desde hoy hasta 7 días después, ni uno más", () => {
+    const filas = filasDePreparacion(
+      calendario({
+        programados: [
+          prog({ id: 1, fecha: "2026-12-08", placa_codigo: "EN-EL-LIMITE" }),
+          prog({ id: 2, fecha: "2026-12-09", placa_codigo: "UN-DIA-DESPUES" }),
+        ],
+        por_programar: [
+          por({ equipo_id: 5, placa_codigo: "ESTIMADO-8", fecha_estimada: "2026-12-08" }),
+          por({ equipo_id: 6, placa_codigo: "ESTIMADO-9", fecha_estimada: "2026-12-09" }),
+        ],
+      }),
+      HOY
+    );
+    expect(filas.map((f) => f.placa_codigo).sort()).toEqual(["ESTIMADO-8", "EN-EL-LIMITE"].sort());
+  });
+
+  it("lo vencido y lo atrasado cuentan desde hoy, y lo atrasado va primero", () => {
+    const filas = filasDePreparacion(
+      calendario({
+        programados: [
+          prog({ id: 1, fecha: "2026-10-01", atrasado: true, placa_codigo: "ATRASADO" }),
+        ],
+        por_programar: [
+          por({ equipo_id: 9, placa_codigo: "VENCIDO", estado: "vencido", faltan: -5 }),
+        ],
+      }),
+      HOY
+    );
+    expect(filas.map((f) => [f.placa_codigo, f.estado, f.fecha])).toEqual([
+      ["ATRASADO", "atrasado", HOY],
+      ["VENCIDO", "vencido", HOY],
+    ]);
+  });
+
+  it("ordena por día y hora; lo que no tiene hora va al final del día", () => {
+    const filas = filasDePreparacion(
+      calendario({
+        programados: [
+          prog({ id: 1, fecha: "2026-12-03", hora: "15:00", placa_codigo: "TARDE" }),
+          prog({ id: 2, fecha: "2026-12-03", hora: "07:00", placa_codigo: "TEMPRANO" }),
+        ],
+        por_programar: [
+          por({ equipo_id: 3, placa_codigo: "SIN-HORA", fecha_estimada: "2026-12-03" }),
+        ],
+      }),
+      HOY
+    );
+    expect(filas.map((f) => f.placa_codigo)).toEqual(["TEMPRANO", "TARDE", "SIN-HORA"]);
+  });
+
+  it("una orden sin fecha no entra; un equipo cuya orden ya se completó no sale como vencido", () => {
+    const base = calendario({
+      programados: [prog({ fecha: null })],
+      por_programar: [por({ equipo_id: 7, placa_codigo: "ESPERA", estado: "vencido", faltan: -1 })],
+      por_registrar: [
+        {
+          orden_trabajo_id: 1,
+          equipo_id: 7,
+          placa_codigo: "ESPERA",
+          nivel: 2,
+          paso: 1,
+          cerrada_en: "2026-12-01T15:00:00Z",
+        },
+      ],
+    });
+    expect(filasDePreparacion(base, HOY)).toEqual([]);
+    expect(eventosPorDia(base, diasDelCalendario(HOY, 0)).porDia.size).toBe(0);
   });
 });

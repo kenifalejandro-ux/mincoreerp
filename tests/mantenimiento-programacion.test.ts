@@ -237,12 +237,83 @@ describe("Preventivo: calendario y programación (M10)", () => {
     const eq = await equipoListo(adminSinOt);
     const c = await calendario(adminSinOt);
     expect(c.status).toBe(200);
-    expect(c.body).toMatchObject({ puede_programar: false, programados: [] });
+    expect(c.body).toMatchObject({ puede_programar: false, programados: [], por_registrar: [] });
     expect(c.body.por_programar.some((x: { equipo_id: number }) => x.equipo_id === eq.id)).toBe(
       true
     );
     const r = await adminSinOt.post(`${P}/programaciones`).send(cuerpo(eq.id));
     expect(r.status).toBe(409);
+  });
+
+  it("una orden completada sin servicio registrado queda «por registrar» hasta que se registra", async () => {
+    const eq = await equipoListo(admin);
+    const p = await admin.post(`${P}/programaciones`).send(cuerpo(eq.id));
+    const porRegistrar = async () =>
+      ((await calendario(admin)).body.por_registrar as { equipo_id: number }[]).filter(
+        (x) => x.equipo_id === eq.id
+      );
+    // Programada y abierta: todavía no.
+    expect(await porRegistrar()).toEqual([]);
+    for (const estado of ["en_progreso", "completada"]) {
+      const r = await admin.patch(`${ordenes}/${p.body.orden_trabajo_id}/estado`).send({ estado });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+    }
+    const [fila] = await porRegistrar();
+    expect(fila).toMatchObject({
+      orden_trabajo_id: p.body.orden_trabajo_id,
+      placa_codigo: eq.placa,
+      nivel: 2,
+      paso: 1,
+    });
+    expect(
+      Date.now() - new Date((fila as unknown as { cerrada_en: string }).cerrada_en).getTime()
+    ).toBeLessThan(60_000);
+    // Registrar el servicio, con la hora en que se cerró la orden, la saca.
+    const hecho = await admin.post(`${P}/servicios`).send({
+      cliente_uuid: randomUUID(),
+      equipo_id: eq.id,
+      nivel: 2,
+      lectura: 1250,
+      hecho_en: (fila as unknown as { cerrada_en: string }).cerrada_en,
+    });
+    expect(hecho.status, JSON.stringify(hecho.body)).toBe(201);
+    expect(await porRegistrar()).toEqual([]);
+    // Si ese servicio se anula, la orden vuelve a estar sin servicio.
+    const anulado = await admin
+      .patch(`${P}/servicios/${hecho.body.id}/anular`)
+      .send({ motivo: "Mal dato" });
+    expect(anulado.status).toBe(200);
+    expect(await porRegistrar()).toHaveLength(1);
+  });
+
+  it("una orden cancelada no queda por registrar, y de varias solo sale la más reciente por equipo", async () => {
+    const eq = await equipoListo(admin);
+    const primera = await admin.post(`${P}/programaciones`).send(cuerpo(eq.id));
+    const cancelar = await admin
+      .patch(`${ordenes}/${primera.body.orden_trabajo_id}/estado`)
+      .send({ estado: "cancelada" });
+    expect(cancelar.status).toBe(200);
+    const lista = async () =>
+      (
+        (await calendario(admin)).body.por_registrar as {
+          equipo_id: number;
+          orden_trabajo_id: number;
+        }[]
+      ).filter((x) => x.equipo_id === eq.id);
+    expect(await lista()).toEqual([]);
+    const completar = async (orden: number) => {
+      for (const estado of ["en_progreso", "completada"]) {
+        const r = await admin.patch(`${ordenes}/${orden}/estado`).send({ estado });
+        expect(r.status).toBe(200);
+      }
+    };
+    const segunda = await admin.post(`${P}/programaciones`).send(cuerpo(eq.id));
+    await completar(segunda.body.orden_trabajo_id);
+    const tercera = await admin.post(`${P}/programaciones`).send(cuerpo(eq.id));
+    await completar(tercera.body.orden_trabajo_id);
+    const filas = await lista();
+    expect(filas).toHaveLength(1);
+    expect(filas[0].orden_trabajo_id).toBe(tercera.body.orden_trabajo_id);
   });
 
   it("las unidades alquiladas no salen en «por programar»", async () => {
@@ -570,5 +641,154 @@ describe("Preventivo: calendario y programación (M10)", () => {
         fecha: dia(3),
       },
     ]);
+  });
+
+  // ── QA del PR 4: «por registrar» ────────────────────────────────────────
+
+  const completar = async (orden: number, ag: Agente = admin) => {
+    for (const estado of ["en_progreso", "completada"]) {
+      const r = await ag.patch(`${ordenes}/${orden}/estado`).send({ estado });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+    }
+  };
+  type Pendiente = { equipo_id: number; orden_trabajo_id: number; cerrada_en: string };
+  const pendientes = async (ag: Agente = admin) =>
+    (await calendario(ag)).body.por_registrar as Pendiente[];
+  const de = async (equipoId: number, ag: Agente = admin) =>
+    (await pendientes(ag)).find((x) => x.equipo_id === equipoId);
+  const registrar = (equipo_id: number, extra: object = {}, ag: Agente = admin) =>
+    ag.post(`${P}/servicios`).send({
+      cliente_uuid: randomUUID(),
+      equipo_id,
+      nivel: 2,
+      lectura: 1250,
+      hecho_en: new Date().toISOString(),
+      ...extra,
+    });
+  /** Un equipo con una orden de preventivo ya completada. */
+  const conOrdenCompletada = async (ag: Agente = admin, extra: object = {}) => {
+    const eq = await equipoListo(ag, extra);
+    const p = await ag.post(`${P}/programaciones`).send(cuerpo(eq.id));
+    expect(p.status, JSON.stringify(p.body)).toBe(201);
+    await completar(p.body.orden_trabajo_id, ag);
+    return { eq, orden: p.body.orden_trabajo_id as number, creada: p.body };
+  };
+
+  it("un servicio de OTRO nivel también da la orden por registrada, y uno anterior a la programación no", async () => {
+    const { eq } = await conOrdenCompletada();
+    expect(await de(eq.id)).toBeDefined();
+    // Anterior a la programación (hecho antes de que existiera la orden): la orden sigue esperando.
+    const viejo = await registrar(eq.id, { lectura: 1000, hecho_en: "2026-01-20T12:00:00Z" });
+    expect(viejo.status, JSON.stringify(viejo.body)).toBe(201);
+    expect(await de(eq.id)).toBeDefined();
+    // Uno de hoy, aunque sea de otro nivel, la da por atendida.
+    const hoy = await registrar(eq.id, { nivel: 1, lectura: 1250 });
+    expect(hoy.status, JSON.stringify(hoy.body)).toBe(201);
+    expect(await de(eq.id)).toBeUndefined();
+  });
+
+  it("si la lectura del servicio se anula desde Flota, la orden vuelve a esperar su servicio", async () => {
+    const { eq } = await conOrdenCompletada();
+    const s = await registrar(eq.id);
+    expect(s.status).toBe(201);
+    expect(await de(eq.id)).toBeUndefined();
+    await withTenant(a.tenant.id, (cl) =>
+      cl.query(
+        `UPDATE equipo_lecturas SET anulada_en = now(), motivo_anulacion = 'Mal dato'
+          WHERE tenant_id = $1 AND id = (SELECT lectura_id FROM mantenimiento_servicios WHERE id = $2)`,
+        [a.tenant.id, s.body.id]
+      )
+    );
+    expect(await de(eq.id)).toBeDefined();
+  });
+
+  it("un equipo quitado, una orden eliminada y otra empresa no aparecen", async () => {
+    const quitado = await conOrdenCompletada();
+    const borrada = await conOrdenCompletada();
+    const viva = await conOrdenCompletada();
+    expect(
+      (await admin.patch(`${R}/equipos/${quitado.eq.id}/quitar`).send({ motivo: "Baja" })).status
+    ).toBe(200);
+    expect((await admin.delete(`${ordenes}/${borrada.orden}`)).status).toBe(200);
+    const ids = (await pendientes()).map((x) => x.equipo_id);
+    expect(ids).toContain(viva.eq.id);
+    expect(ids).not.toContain(quitado.eq.id);
+    expect(ids).not.toContain(borrada.eq.id);
+    // Otra empresa, con las mismas rutas, no ve nada de esta.
+    expect((await pendientes(adminSinOt)).map((x) => x.equipo_id)).not.toContain(viva.eq.id);
+  });
+
+  it("varios equipos con orden completada salen cada uno una vez, con sus datos", async () => {
+    const uno = await conOrdenCompletada();
+    const dos = await conOrdenCompletada();
+    const lista = await pendientes();
+    for (const { eq, orden } of [uno, dos]) {
+      const filas = lista.filter((x) => x.equipo_id === eq.id);
+      expect(filas).toHaveLength(1);
+      expect(filas[0].orden_trabajo_id).toBe(orden);
+    }
+  });
+
+  it("si corrigen la hora de cierre hacia atrás, registrar el servicio con esa hora funciona y lo resuelve", async () => {
+    const { eq, orden } = await conOrdenCompletada();
+    const haceTresDias = new Date(Date.now() - 3 * 86_400_000).toISOString();
+    const put = await admin.put(`${ordenes}/${orden}`).send({
+      titulo: "MP2 corregido",
+      tipo: "preventivo",
+      prioridad: "media",
+      inicio_en: new Date(Date.now() - 3 * 86_400_000 - 3_600_000).toISOString(),
+      fecha_cierre: haceTresDias,
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    const fila = await de(eq.id);
+    expect(fila).toBeDefined();
+    expect(new Date(fila!.cerrada_en).toISOString()).toBe(haceTresDias);
+    // El formulario del cliente abre con esa hora: tiene que poder guardarse.
+    const r = await registrar(eq.id, { lectura: 1230, hecho_en: fila!.cerrada_en });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(await de(eq.id)).toBeUndefined();
+  });
+
+  it("el perfil Lectura ve lo que espera registro, y registrar le da 403", async () => {
+    const { eq } = await conOrdenCompletada();
+    const lectura = await persona(a, admin, "lectura");
+    expect((await de(eq.id, lectura.sesion))?.equipo_id).toBe(eq.id);
+    expect((await registrar(eq.id, {}, lectura.sesion)).status).toBe(403);
+  });
+
+  it("con muchas órdenes completadas el calendario sigue respondiendo rápido y sin pasar del tope", async () => {
+    const c = await nueva(["mantenimiento", "ordenes_trabajo"]);
+    const ag = await entrar(c);
+    const eq = await equipoListo(ag);
+    const primera = await ag.post(`${P}/programaciones`).send(cuerpo(eq.id));
+    await completar(primera.body.orden_trabajo_id, ag);
+    // Muchos equipos con su orden completada, creados por SQL (por API serían cientos de llamadas).
+    await withTenant(c.tenant.id, async (cl) => {
+      await cl.query(
+        `INSERT INTO equipos (tenant_id, placa_codigo, tipo, tipo_medidor, activo)
+         SELECT $1, 'MASIVO-' || g, 'Masivo', 'horometro', true FROM generate_series(1, 600) g`,
+        [c.tenant.id]
+      );
+      await cl.query(
+        `INSERT INTO ordenes_trabajo (tenant_id, equipo_id, titulo, tipo, estado, creado_por, fecha_cierre)
+         SELECT $1, e.id, 'MP masivo', 'preventivo', 'completada',
+                (SELECT id FROM usuarios WHERE tenant_id = $1 LIMIT 1), now()
+           FROM equipos e WHERE e.tenant_id = $1 AND e.tipo = 'Masivo'`,
+        [c.tenant.id]
+      );
+      await cl.query(
+        `INSERT INTO mantenimiento_programaciones
+           (tenant_id, equipo_id, orden_trabajo_id, nivel, paso, hora, lugar, duracion_horas)
+         SELECT $1, o.equipo_id, o.id, 1, 0, '07:00', 'Taller', 4
+           FROM ordenes_trabajo o WHERE o.tenant_id = $1 AND o.titulo = 'MP masivo'`,
+        [c.tenant.id]
+      );
+    });
+    const inicio = Date.now();
+    const r = await calendario(ag);
+    expect(r.status).toBe(200);
+    expect(Date.now() - inicio).toBeLessThan(3_000);
+    expect(r.body.por_registrar.length).toBeLessThanOrEqual(500);
+    expect(r.body.por_registrar.length).toBeGreaterThan(100);
   });
 });

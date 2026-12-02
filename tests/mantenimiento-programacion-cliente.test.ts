@@ -14,6 +14,10 @@ import {
   type PorProgramar,
 } from "../client/src/components/mantenimiento/calendarioPreventivo";
 import {
+  formularioDeOrden,
+  type ServicioInicial,
+} from "../client/src/components/mantenimiento/serviciosFormulario";
+import {
   cuerpoDeProgramacion,
   formularioDeProgramacion,
   MAX_DIAS_ADELANTE,
@@ -225,5 +229,66 @@ describe("El aviso de que se programó", () => {
     expect(desplazamientoParaVer(hoy, "2026-11-01")).toBe(0);
     // Lo que no se ve ahora, sí se ve después de correr.
     expect(diasDelCalendario(hoy, 0)).not.toContain("2027-01-20");
+  });
+});
+
+describe("Registrar servicio desde una orden completada", () => {
+  const AHORA = new Date("2026-12-01T20:00:00Z");
+  const orden: ServicioInicial = { nivel: 2, paso: 1, hechoEn: "2026-12-01T15:00:00Z" };
+  const eq = {
+    equipo_id: 7,
+    placa_codigo: "V-7",
+    tipo: "Volquete",
+    plan_id: 1,
+    medida: "horometro" as const,
+    medidor_del_equipo: "horometro" as const,
+    lectura: 1240,
+    propiedad: "propia" as const,
+    estado: "vencido" as const,
+    motivo: null,
+    ultimo: { lectura: 1000 },
+    proximo: { nivel: 2 as const, paso: 1, faltan: -10, en_lectura: 1250 },
+  };
+
+  it("abre con el nivel y la posición de la orden, la lectura actual y la hora de AHORA", () => {
+    const { form, desdeOrden } = formularioDeOrden(
+      eq,
+      orden,
+      [1, 2, 1, 3],
+      "01/12/2026, 10:00",
+      AHORA
+    );
+    expect(desdeOrden).toBe(true);
+    expect(form).toMatchObject({
+      nivel: 2,
+      paso: 1,
+      lectura: "1240",
+      abierto: AHORA.toISOString(),
+    });
+    // No usa la hora de cierre: con ella se rechazaría si hay lecturas posteriores mayores.
+    expect(form.abierto).not.toBe(orden.hechoEn);
+    expect(form.observacion).toBe("Orden de trabajo cerrada el 01/12/2026, 10:00");
+  });
+
+  it("si el plan ya no usa el nivel de la orden, abre como siempre y no dice que viene de ella", () => {
+    const { form, desdeOrden } = formularioDeOrden(eq, orden, [1], "x", AHORA);
+    expect(desdeOrden).toBe(false);
+    expect(form).toMatchObject({ nivel: 2, paso: null, observacion: "" });
+  });
+
+  it("si la posición ya no es de ese nivel, la deja a decisión del servidor", () => {
+    const { form, desdeOrden } = formularioDeOrden(eq, orden, [2, 1, 2], "x", AHORA);
+    expect(desdeOrden).toBe(true);
+    expect(form.paso).toBeNull();
+    expect(form.nivel).toBe(2);
+  });
+
+  it("una posición que sí coincide se conserva, también si el nivel se repite en el ciclo", () => {
+    expect(
+      formularioDeOrden(eq, { ...orden, nivel: 1, paso: 2 }, [1, 2, 1, 3], "x", AHORA).form
+    ).toMatchObject({
+      nivel: 1,
+      paso: 2,
+    });
   });
 });

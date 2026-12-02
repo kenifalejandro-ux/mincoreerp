@@ -16,6 +16,7 @@ import { OrdenesTrabajoRepository } from "../ordenes_trabajo/ordenes_trabajo.rep
 import { calcularProximo, diasEstimados, pasoDelNivel } from "./mantenimiento.calculo";
 import {
   bloquearEquipo,
+  CUENTA,
   ETIQUETA_MEDIDA,
   planDeCadaEquipo,
   resumenPreventivo,
@@ -96,6 +97,8 @@ export async function calendarioPreventivo(
     for (const o of otros.rows) yaProgramados.add(o.equipo_id);
   }
 
+  const porRegistrar = puedeProgramar ? await ordenesSinServicio(client, tenantId) : [];
+
   const resumen = await resumenPreventivo(client, tenantId);
   const porProgramar = resumen.equipos.flatMap((f) => {
     // Las unidades alquiladas las mantiene su propietario.
@@ -132,7 +135,39 @@ export async function calendarioPreventivo(
       atrasado: p.fecha !== null && p.fecha < hoy && p.fecha < desde,
     })),
     por_programar: porProgramar,
+    por_registrar: porRegistrar,
   };
+}
+
+/** Las órdenes de preventivo ya completadas cuyo servicio nadie registró, la más reciente de cada equipo. Un servicio
+ *  registrado con una hora desde que se programó (o desde que se cerró la orden, si se corrigió hacia atrás) ya lo
+ *  da por hecho: no hace falta un vínculo, y registrar el servicio a mano también lo resuelve. Las canceladas no
+ *  cuentan: ahí no se hizo nada. */
+async function ordenesSinServicio(client: PoolClient, tenantId: string) {
+  const r = await client.query(
+    `SELECT DISTINCT ON (p.equipo_id)
+            p.orden_trabajo_id, p.equipo_id, e.placa_codigo, p.nivel, p.paso,
+            o.fecha_cierre AS cerrada_en
+       FROM mantenimiento_programaciones p
+       JOIN ordenes_trabajo o ON o.tenant_id = p.tenant_id AND o.id = p.orden_trabajo_id
+       JOIN equipos e ON e.tenant_id = p.tenant_id AND e.id = p.equipo_id AND e.activo
+      WHERE p.tenant_id = $1 AND o.estado = 'completada' AND o.fecha_cierre IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM mantenimiento_servicios s
+           WHERE s.tenant_id = p.tenant_id AND s.equipo_id = p.equipo_id AND ${CUENTA}
+             AND s.hecho_en >= LEAST(p.creado_en, o.fecha_cierre))
+      ORDER BY p.equipo_id, o.fecha_cierre DESC, p.id DESC
+      LIMIT ${MAX_FILAS}`,
+    [tenantId]
+  );
+  return r.rows as {
+    orden_trabajo_id: number;
+    equipo_id: number;
+    placa_codigo: string;
+    nivel: number;
+    paso: number;
+    cerrada_en: Date;
+  }[];
 }
 
 /** Programa un MP: crea la orden de trabajo preventiva (con las tareas del plan hasta ese nivel) y guarda la

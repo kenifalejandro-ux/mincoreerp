@@ -50,6 +50,42 @@ export function formularioDelServicio(
   };
 }
 
+/** Lo que una orden de preventivo completada le da al formulario de «Registrar servicio». */
+export interface ServicioInicial {
+  nivel: Nivel;
+  /** Posición en el ciclo con la que se programó. */
+  paso: number;
+  /** Cuándo se cerró la orden (ISO). */
+  hechoEn: string;
+}
+
+/** El formulario de un servicio que viene de una orden completada: su nivel y su posición del ciclo, y en la
+ *  observación cuándo se cerró. La hora es la de AHORA, no la del cierre: la lectura que se propone es la actual del
+ *  equipo, y con una hora pasada se rechaza si después de cerrar la orden se anotaron lecturas mayores. Quien sepa la
+ *  hora exacta la cambia. `desdeOrden` es false si el plan ya no usa ese nivel: entonces abre como siempre y no
+ *  debe decir que viene de la orden. */
+export function formularioDeOrden(
+  equipo: EquipoConPlan,
+  inicial: ServicioInicial,
+  ciclo: number[],
+  textoDelCierre: string,
+  ahora = new Date()
+): { form: FormularioDeServicio; desdeOrden: boolean } {
+  if (!ciclo.includes(inicial.nivel)) {
+    return { form: formularioDelServicio(equipo, ahora), desdeOrden: false };
+  }
+  return {
+    form: {
+      ...formularioDelServicio(equipo, ahora),
+      nivel: inicial.nivel,
+      // Si el plan cambió, esa posición puede ya no ser de ese nivel: la decide el servidor.
+      paso: ciclo[inicial.paso] === inicial.nivel ? inicial.paso : null,
+      observacion: `Orden de trabajo cerrada el ${textoDelCierre}`,
+    },
+    desdeOrden: true,
+  };
+}
+
 const LECTURA_MAXIMA = 9_999_999;
 /** Como la pantalla muestra los números: miles con coma (opcional) y decimales con punto. */
 const NUMERO_ESCRITO = /^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/;

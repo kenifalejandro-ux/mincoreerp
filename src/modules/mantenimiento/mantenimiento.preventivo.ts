@@ -39,7 +39,7 @@ const DESDE_SERVICIO = `FROM mantenimiento_servicios s
 
 /** Un servicio cuenta si no está anulado y su lectura tampoco (se puede anular desde la ficha de la unidad en
  *  Flota): con el dato declarado erróneo no se calcula nada. */
-const CUENTA = `s.anulado_en IS NULL AND NOT EXISTS (
+export const CUENTA = `s.anulado_en IS NULL AND NOT EXISTS (
   SELECT 1 FROM equipo_lecturas l
    WHERE l.tenant_id = s.tenant_id AND l.id = s.lectura_id AND l.anulada_en IS NOT NULL)`;
 
