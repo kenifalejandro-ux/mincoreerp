@@ -396,7 +396,9 @@ test("con IPERC se ve si está autorizado y un checklist abre su orden", async (
   await expect(fila).toContainText("Sin autorizar");
   await verOrden(page, conIperc).click();
   await expect(panel(page)).toContainText("IPERC recomendado");
-  await expect(panel(page).getByRole("region", { name: "Repuestos" })).toContainText("Pronto");
+  await expect(panel(page).getByRole("region", { name: "Repuestos" })).toContainText(
+    "Todavía no se anotó ningún repuesto"
+  );
   await panel(page).getByRole("button", { name: "Cerrar el panel" }).click();
   const aprobado = await page.request.patch(`/api/erp/iperc/${iperc}/estado`, {
     data: { estado: "aprobado" },
@@ -486,7 +488,8 @@ test("sin IPERC ni Almacén no aparecen; sin Órdenes de trabajo no hay pantalla
   await verOrden(page, id).click();
   await expect(panel(page)).toContainText("Cómo avanza");
   await expect(panel(page)).not.toContainText("IPERC");
-  await expect(panel(page).getByRole("region", { name: "Repuestos" })).toHaveCount(0);
+  // Sin Almacén los repuestos se anotan escritos: la sección sale igual.
+  await expect(panel(page).getByRole("region", { name: "Repuestos" })).toBeVisible();
   expect(fallos).toEqual([]);
 
   const sola = await crearEmpresaSola(request, "mantenimiento", "ot-sin");

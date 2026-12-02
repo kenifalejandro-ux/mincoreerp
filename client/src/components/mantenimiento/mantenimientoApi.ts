@@ -23,6 +23,12 @@ import type {
   ResumenPreventivo,
   ServicioRegistrado,
 } from "./planesPreventivo";
+import type {
+  LineaDeRepuesto,
+  RepuestosDeLaOrden,
+  ResultadoDelCatalogo,
+  ResumenDeRepuestos,
+} from "./repuestosDeOrden";
 import { apiFetch } from "../../services/apiClient";
 
 export interface EquipoMantenimiento {
@@ -296,20 +302,42 @@ export const asignarMecanico = (id: number, asignadoA: string | null) =>
       body: JSON.stringify({ asignado_a: asignadoA }),
     })
   );
-/** Solo con señal: iniciar, completar y cancelar no quedan en la cola del equipo. */
+/** Solo con señal: iniciar, completar y cancelar no quedan en la cola del equipo. Al cerrar, dice qué pasó con los
+ *  repuestos de la orden. */
 export async function cambiarEstadoDeOrden(
   id: number,
   estado: "en_progreso" | "completada" | "cancelada",
   observaciones_cierre?: string
 ) {
-  await conSenal("cambiar el estado de la orden", () =>
-    pedirOrdenes<{ id: number }>(`/${id}/estado`, {
+  const r = await conSenal("cambiar el estado de la orden", () =>
+    pedirOrdenes<{ id: number; repuestos?: ResumenDeRepuestos | null }>(`/${id}/estado`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ estado, observaciones_cierre }),
     })
   );
+  return { repuestos: r.repuestos ?? null };
 }
+/** Los repuestos de una orden, con señal. */
+export const repuestosDeOrden = (id: number) =>
+  conSenal("ver los repuestos", () => pedirOrdenes<RepuestosDeLaOrden>(`/${id}/repuestos`));
+export const buscarEnElCatalogo = (q: string) =>
+  conSenal("buscar el repuesto", () =>
+    pedirOrdenes<ResultadoDelCatalogo>(`/repuestos/catalogo?q=${encodeURIComponent(q)}`)
+  );
+/** Solo con señal: anotar un repuesto no queda en la cola del equipo. */
+export const anotarRepuestoDeOrden = (id: number, cuerpo: unknown) =>
+  conSenal("anotar el repuesto", () =>
+    pedirOrdenes<LineaDeRepuesto>(`/${id}/repuestos`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpo),
+    })
+  );
+export const quitarRepuestoDeOrden = (id: number, lineaId: number) =>
+  conSenal("quitar el repuesto", () =>
+    pedirOrdenes<{ ok: true }>(`/${id}/repuestos/${lineaId}`, { method: "DELETE" })
+  );
 export const darConformidad = (id: number) =>
   conSenal("dar la conformidad", () =>
     pedirOrdenes<{ id: number }>(`/${id}/conformidad`, { method: "PATCH" })

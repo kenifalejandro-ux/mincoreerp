@@ -29,6 +29,8 @@ import {
   unidadDeLaOrden,
   type DetalleDeOrdenEnOficina,
 } from "./ordenesMantenimiento";
+import RepuestosDeLaOrden from "./RepuestosDeLaOrden";
+import { textoDelCierre } from "./repuestosDeOrden";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
@@ -89,7 +91,6 @@ export default function PanelDeOrden({
   const { usuario } = useAuth();
   const puedeEscribir = usePuedeEscribir("ordenes_trabajo");
   const conIperc = tieneModulo(usuario, "iperc");
-  const conRepuestos = tieneModulo(usuario, "repuestos");
   const [datos, setDatos] = useState<{
     orden: DetalleDeOrdenEnOficina;
     iperc: string | null;
@@ -100,6 +101,8 @@ export default function PanelDeOrden({
     null
   );
   const [errorDeAccion, setErrorDeAccion] = useState<string | null>(null);
+  // Qué pasó con los repuestos al cerrar la orden: se dice una vez, en su sección.
+  const [avisoDeRepuestos, setAvisoDeRepuestos] = useState<string | null>(null);
   const [actuando, setActuando] = useState(false);
 
   // Solo vale la última lectura pedida.
@@ -364,16 +367,14 @@ export default function PanelDeOrden({
                 </p>
               </section>
 
-              {conRepuestos && (
-                <section aria-label="Repuestos" className={`${caja} p-5`}>
-                  <h3 className="font-semibold text-slate-900">
-                    Repuestos{" "}
-                    <span className="ml-1 rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-500">
-                      Pronto
-                    </span>
-                  </h3>
-                </section>
-              )}
+              <RepuestosDeLaOrden
+                ordenId={id}
+                abierta={abierta}
+                puedeEscribir={puedeEscribir}
+                version={datos}
+                aviso={avisoDeRepuestos}
+                onRelerOrden={cambiado}
+              />
 
               {o.observaciones_cierre && (
                 <section aria-label="Cierre" className={`${caja} p-5`}>
@@ -435,8 +436,9 @@ export default function PanelDeOrden({
           estado={ventana}
           onCerrar={cerrarVentana}
           onRechazo={cambiado}
-          onCambiado={() => {
+          onCambiado={(repuestos) => {
             setVentana(null);
+            setAvisoDeRepuestos(textoDelCierre(repuestos));
             salioBien();
           }}
         />
