@@ -19,6 +19,7 @@ import {
   type Vecinos,
 } from "./ordenes_trabajo.consulta";
 import { OrdenesTrabajoRepository } from "./ordenes_trabajo.repository";
+import { cerrarRepuestosDeLaOrden } from "./ordenes_trabajo.repuestos";
 import { cambiarTareas } from "./ordenes_trabajo.tareas";
 
 export const OrdenesTrabajoService = {
@@ -79,13 +80,30 @@ export const OrdenesTrabajoService = {
     return OrdenesTrabajoRepository.actualizar(client, tenantId, id, data);
   },
 
-  cambiarEstado(
+  /** Cambia el estado y, si la orden se cierra, aplica sus repuestos (en la misma transacción). */
+  async cambiarEstado(
     client: PoolClient,
     tenantId: string,
     id: number,
-    data: CambiarEstadoOrdenTrabajoInput
+    data: CambiarEstadoOrdenTrabajoInput,
+    usuarioId: string
   ) {
-    return OrdenesTrabajoRepository.cambiarEstado(client, tenantId, id, data);
+    const resultado = await OrdenesTrabajoRepository.cambiarEstado(client, tenantId, id, data);
+    if (!resultado.ok || (data.estado !== "completada" && data.estado !== "cancelada")) {
+      return { ...resultado, repuestos: null };
+    }
+    const cerradaEn = resultado.fila.fecha_cierre
+      ? new Date(resultado.fila.fecha_cierre)
+      : new Date();
+    const repuestos = await cerrarRepuestosDeLaOrden(
+      client,
+      tenantId,
+      usuarioId,
+      id,
+      data.estado,
+      cerradaEn
+    );
+    return { ...resultado, repuestos };
   },
 
   cambiarTareas(client: PoolClient, tenantId: string, id: number, data: CambiarTareasInput) {

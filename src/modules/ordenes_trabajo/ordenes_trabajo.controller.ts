@@ -293,7 +293,7 @@ export const OrdenesTrabajoController = {
       const data = req.validatedBody as CambiarEstadoOrdenTrabajoInput;
       const { estado } = data;
       const resultado = await withTenant(tenantId, (client) =>
-        OrdenesTrabajoService.cambiarEstado(client, tenantId, id, data)
+        OrdenesTrabajoService.cambiarEstado(client, tenantId, id, data, req.usuario!.id)
       );
       if (!resultado.ok) {
         if (resultado.motivo === "no_encontrado") {
@@ -317,6 +317,17 @@ export const OrdenesTrabajoController = {
           estado,
           inicioAnotado: data.inicio_en,
           cierreAnotado: data.fecha_cierre,
+          // Qué pasó con los repuestos al cerrar (solo cantidades, nunca nombres).
+          ...(resultado.repuestos
+            ? {
+                repuestos: {
+                  descontados: resultado.repuestos.descontados,
+                  sinStock: resultado.repuestos.sin_stock,
+                  anuladas: resultado.repuestos.anuladas,
+                  error: resultado.repuestos.error,
+                },
+              }
+            : {}),
         },
         contexto: contextoAuditoriaModulo(req),
       });
@@ -324,7 +335,14 @@ export const OrdenesTrabajoController = {
         ordenTrabajoId: id,
         estado,
       });
-      res.json(resultado.fila);
+      // Las pantallas de Almacén se enteran de que cambió su stock.
+      for (const repuestoId of resultado.repuestos?.tocados ?? []) {
+        await publicarEventoTenant(tenantId, "repuestos.actualizado", { repuestoId });
+      }
+      const { tocados: _tocados, ...repuestos } = resultado.repuestos ?? {
+        tocados: [],
+      };
+      res.json({ ...resultado.fila, repuestos: resultado.repuestos ? repuestos : null });
     } catch (err) {
       if (err instanceof HorasInvalidasError) {
         res.status(400).json({ message: err.message });
