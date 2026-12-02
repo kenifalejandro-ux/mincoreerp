@@ -6,6 +6,7 @@
 import type { PoolClient } from "pg";
 
 import type { AnotarRepuestoInput } from "../../server/schemas/ordenes_trabajo.schema";
+import { logger } from "../../server/config/logger";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { huellaDeRegistro, idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
@@ -195,4 +196,160 @@ export async function buscarEnElCatalogo(client: PoolClient, tenantId: string, q
     params
   );
   return { disponible: true, items: r.rows };
+}
+
+/** Lo que pasó con los repuestos al cerrar una orden. */
+export interface ResumenDeRepuestos {
+  /** Líneas que sacaron stock. */
+  descontados: number;
+  /** Líneas del catálogo que se usaron sin tener stock: quedan pendientes de conciliar (la orden se cerró igual). */
+  sin_stock: number;
+  /** Líneas de texto libre (no tocan el stock). */
+  texto_libre: number;
+  /** Líneas que quedaron sin precio (ni escrito ni en el catálogo). */
+  sin_precio: number;
+  /** Líneas anuladas por cancelar la orden. */
+  anuladas: number;
+  /** Algo falló al aplicar los repuestos: la orden se cerró igual y las líneas quedaron como estaban. */
+  error: boolean;
+  /** Los repuestos cuyo stock cambió, para avisar a las pantallas de Almacén. */
+  tocados: number[];
+}
+const VACIO: ResumenDeRepuestos = {
+  descontados: 0,
+  sin_stock: 0,
+  texto_libre: 0,
+  sin_precio: 0,
+  anuladas: 0,
+  error: false,
+  tocados: [],
+};
+
+/** Al CERRAR una orden:
+ *  - cancelada: las líneas se anulan y no se toca el stock;
+ *  - completada: cada línea del catálogo saca su cantidad del stock si hay (entera: sin stock suficiente no se saca
+ *    nada); si no hay, o el repuesto ya no existe, queda «sin stock» y la orden se cierra igual. A cada línea se le
+ *    fija el precio de ESE día: el escrito a mano manda (también un 0), si no el del catálogo, y un 0 del catálogo
+ *    cuenta como «sin precio». Sin Almacén no se lee nada: lo del catálogo queda «sin stock».
+ *  Corre en la MISMA transacción que el cierre y NO puede trabarlo: si algo falla, se deshace solo esto y se avisa.
+ *  Los repuestos se recorren por orden de id: dos órdenes que se cierran a la vez con los mismos repuestos no se
+ *  esperan en círculo. */
+export async function cerrarRepuestosDeLaOrden(
+  client: PoolClient,
+  tenantId: string,
+  usuarioId: string,
+  ordenId: number,
+  estado: "completada" | "cancelada",
+  cerradaEn: Date
+): Promise<ResumenDeRepuestos> {
+  await client.query("SAVEPOINT cierre_de_repuestos");
+  try {
+    const resumen = await aplicarCierre(client, tenantId, usuarioId, ordenId, estado, cerradaEn);
+    await client.query("RELEASE SAVEPOINT cierre_de_repuestos");
+    return resumen;
+  } catch (err) {
+    await client.query("ROLLBACK TO SAVEPOINT cierre_de_repuestos");
+    logger.error(
+      { err, tenantId, ordenId },
+      "No se pudieron aplicar los repuestos al cerrar la orden"
+    );
+    return { ...VACIO, error: true };
+  }
+}
+
+async function aplicarCierre(
+  client: PoolClient,
+  tenantId: string,
+  usuarioId: string,
+  ordenId: number,
+  estado: "completada" | "cancelada",
+  cerradaEn: Date
+): Promise<ResumenDeRepuestos> {
+  if (estado === "cancelada") {
+    const r = await client.query(
+      `UPDATE orden_trabajo_repuestos SET estado = 'anulado'
+        WHERE tenant_id = $1 AND orden_trabajo_id = $2 AND estado IN ('anotado', 'texto_libre')`,
+      [tenantId, ordenId]
+    );
+    return { ...VACIO, anuladas: r.rowCount ?? 0 };
+  }
+
+  const lineas = await client.query<{
+    id: number;
+    repuesto_id: number | null;
+    cantidad: number;
+    precio_unitario: string | null;
+    estado: string;
+  }>(
+    `SELECT id::int AS id, repuesto_id, cantidad, precio_unitario, estado
+       FROM orden_trabajo_repuestos
+      WHERE tenant_id = $1 AND orden_trabajo_id = $2 AND estado IN ('anotado', 'texto_libre')
+      ORDER BY repuesto_id NULLS LAST, id
+      FOR UPDATE`,
+    [tenantId, ordenId]
+  );
+  const conAlmacen = await empresaTieneModulo(client, tenantId, "repuestos");
+  const resumen: ResumenDeRepuestos = { ...VACIO, tocados: [] };
+
+  for (const l of lineas.rows) {
+    const escrito = l.precio_unitario === null ? null : Number(l.precio_unitario);
+    if (l.repuesto_id === null) {
+      resumen.texto_libre++;
+      if (escrito === null) resumen.sin_precio++;
+      continue;
+    }
+
+    let nuevoEstado: "descontado" | "sin_stock" = "sin_stock";
+    let movimientoId: number | null = null;
+    let delCatalogo: number | null = null;
+    if (conAlmacen) {
+      const parte = await client.query<{ precio: string }>(
+        `SELECT precio FROM repuestos WHERE tenant_id = $1 AND id = $2`,
+        [tenantId, l.repuesto_id]
+      );
+      if (parte.rows[0]) {
+        // 0 en el catálogo es «no tiene precio», no «gratis».
+        delCatalogo = Number(parte.rows[0].precio) > 0 ? Number(parte.rows[0].precio) : null;
+        const sale = await client.query(
+          `UPDATE repuestos SET stock = stock - $3
+            WHERE tenant_id = $1 AND id = $2 AND stock >= $3
+            RETURNING id`,
+          [tenantId, l.repuesto_id, l.cantidad]
+        );
+        if (sale.rows[0]) {
+          const mov = await client.query<{ id: number }>(
+            `INSERT INTO repuestos_movimientos
+               (tenant_id, repuesto_id, tipo, cantidad, motivo, registrado_en, usuario_id, origen, metadata,
+                estado, orden_trabajo_id)
+             VALUES ($1, $2, 'salida', $3, $4, $5, $6, 'orden_trabajo', $7, 'aplicado', $8)
+             RETURNING id::int AS id`,
+            [
+              tenantId,
+              l.repuesto_id,
+              l.cantidad,
+              `Orden de trabajo #${ordenId}`,
+              cerradaEn,
+              usuarioId,
+              JSON.stringify({ linea_id: l.id }),
+              ordenId,
+            ]
+          );
+          nuevoEstado = "descontado";
+          movimientoId = mov.rows[0].id;
+          resumen.tocados.push(l.repuesto_id);
+        }
+      }
+    }
+
+    const precio = escrito ?? delCatalogo;
+    await client.query(
+      `UPDATE orden_trabajo_repuestos
+          SET estado = $3, movimiento_id = $4, precio_unitario = $5
+        WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, l.id, nuevoEstado, movimientoId, precio]
+    );
+    resumen[nuevoEstado === "descontado" ? "descontados" : "sin_stock"]++;
+    if (precio === null) resumen.sin_precio++;
+  }
+  return resumen;
 }
