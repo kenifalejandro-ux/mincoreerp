@@ -14,6 +14,7 @@ import {
   filtrosDeOrdenesSchema,
 } from "../../server/schemas/ordenes_trabajo.schema";
 import { OrdenesTrabajoController } from "./ordenes_trabajo.controller";
+import repuestosRouter from "./ordenes_trabajo.repuestos.routes";
 import { listarUnidadesParaElegir } from "../equipos/unidadesParaElegir";
 
 const router = Router();
@@ -46,6 +47,8 @@ router.get(
   requireRole("admin"),
   asyncHandler(OrdenesTrabajoController.getQuienesConforman)
 );
+// Los repuestos usados en una orden (E5-11): antes de «/:id».
+router.use(repuestosRouter);
 router.get("/:id", asyncHandler(OrdenesTrabajoController.getById));
 
 router.post(

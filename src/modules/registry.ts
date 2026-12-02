@@ -1018,7 +1018,7 @@ export const MODULOS: ModuloDefinicion[] = [
     // La orden puede asociar una evaluación de riesgo (sin FK real, se valida en la app).
     // La unidad (`equipo_id`) es opcional (admite NULL, migración 0190): sin un módulo que mantenga
     // unidades (Flota o Mantenimiento) la orden se identifica por `activo_texto` y no se lee `equipos`.
-    opcionales: ["iperc", "flota", "mantenimiento"],
+    opcionales: ["iperc", "flota", "mantenimiento", "repuestos"],
     tablas: [
       {
         nombre: "ordenes_trabajo",
@@ -1167,6 +1167,19 @@ export const MODULOS: ModuloDefinicion[] = [
           repuesto_id: "repuestos",
           usuario_id: "usuarios",
           orden_trabajo_id: "ordenes_trabajo",
+        },
+      },
+      // Los repuestos usados en cada orden de trabajo (0214). El dato es de la ORDEN (se anota aunque la empresa no
+      // tenga Almacén, en texto libre) pero se declara aquí por el orden del respaldo: apunta al catálogo y a sus
+      // movimientos, que se restauran después de las órdenes, y así el clonado remapea esos ids (deuda declarada).
+      {
+        nombre: "orden_trabajo_repuestos",
+        pk: "serial",
+        fks: {
+          orden_trabajo_id: "ordenes_trabajo",
+          repuesto_id: "repuestos",
+          movimiento_id: "repuestos_movimientos",
+          creado_por: "usuarios",
         },
       },
     ],

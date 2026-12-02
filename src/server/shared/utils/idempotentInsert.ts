@@ -85,6 +85,10 @@ export interface OpcionesIdempotentes<T> {
    *  ajeno como si fuera un reintento. Sin huella, o con la clave vieja sin huella, no se
    *  compara. */
   huella?: string;
+  /** Una clave que ya existe SIN huella (la dejó otro tipo de registro del mismo módulo, que no manda huella) no es
+   *  un reintento de esto: 409 en vez de devolver una fila que no es de aquí. Para los registros que se suman a un
+   *  módulo que ya usaba claves sin huella. */
+  huellaObligatoria?: boolean;
   /** Recupera una fila ya creada, para responder igual que la primera vez
    *  ante un reintento. Devuelve null si esa fila ya no existe. */
   recuperar: (filaId: number) => Promise<T | null>;
@@ -96,6 +100,7 @@ export async function idempotentInsert<T>({
   modulo,
   clienteUuid,
   huella,
+  huellaObligatoria,
   insertar,
   recuperar,
 }: OpcionesIdempotentes<T>): Promise<ResultadoIdempotente<T>> {
@@ -120,7 +125,7 @@ export async function idempotentInsert<T>({
       [tenantId, modulo, clienteUuid]
     );
     const guardada = existente.rows[0]?.huella;
-    if (huella && guardada && guardada !== huella) {
+    if (huella && (guardada ? guardada !== huella : huellaObligatoria)) {
       throw new AppError(
         409,
         "Este código ya se usó para otro registro distinto, así que este no se guardó. " +
