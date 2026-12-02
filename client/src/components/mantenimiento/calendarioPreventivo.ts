@@ -3,7 +3,13 @@
 // El calendario del preventivo (M10) sin React: las fechas, las cinco semanas y qué se dibuja en cada día. Todas las
 // fechas son «AAAA-MM-DD» y se calculan en UTC para que la zona horaria del equipo no corra un día. El «hoy» es el
 // de Lima, el mismo que usa el servidor.
-import type { EstadoPreventivo, Medida, Nivel } from "./planesPreventivo";
+import {
+  numero,
+  unidadDe,
+  type EstadoPreventivo,
+  type Medida,
+  type Nivel,
+} from "./planesPreventivo";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 
 export interface ProgramadoDelCalendario {
@@ -177,3 +183,44 @@ export function eventosPorDia(c: CalendarioPreventivo, dias: string[]) {
 const NOVEDAD = "mantenimiento-preventivo-calendario-2026-12";
 export const calendarioEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD);
 export const marcarCalendarioVisto = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD);
+
+const NOVEDAD_PROGRAMAR = "mantenimiento-preventivo-programar-2026-12";
+export const programarEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_PROGRAMAR);
+export const marcarProgramarVisto = () =>
+  marcarNovedadVista(Date.now(), undefined, NOVEDAD_PROGRAMAR);
+
+/** «dd/mm» de una fecha «AAAA-MM-DD». */
+export const diaYMes = (fecha: string) => `${fecha.slice(8)}/${fecha.slice(5, 7)}`;
+
+/** Cuándo le toca a un equipo sin programar: «vencido: pasó 90 h», «toca ahora» o «vence aprox. el 03/12 · en
+ *  2 días». */
+export function textoDeVencimiento(x: PorProgramar) {
+  const un = unidadDe(x.medida);
+  // Justo en la lectura del servicio (faltan 0) ya venció, pero no se pasó: «-0» no es un número que se lea.
+  if (x.faltan === 0) return x.estado === "vencido" ? "vencido: toca ahora" : "toca ahora";
+  if (x.estado === "vencido") return `vencido: pasó ${numero(-x.faltan)} ${un}`;
+  const dias = x.dias_estimados;
+  return `vence aprox. el ${diaYMes(x.fecha_estimada)} · en ${dias} ${dias === 1 ? "día" : "días"}`;
+}
+
+/** Lo que devuelve el servidor al programar. Un reintento que ya se había guardado responde sin los datos. */
+export interface ServicioProgramado {
+  id?: number;
+  orden_trabajo_id?: number;
+  placa_codigo?: string;
+  nivel?: number;
+  fecha?: string | null;
+  hora?: string;
+}
+
+/** El aviso de que se programó: dice qué, cuándo y a qué hora, para que se sepa aunque el día no se vea. */
+export function textoDeProgramado(p: ServicioProgramado | null) {
+  if (!p?.placa_codigo || !p.fecha || !p.hora) return "Servicio programado.";
+  return `Servicio programado: ${p.placa_codigo} · MP${p.nivel} el ${diaYMes(p.fecha)} a las ${p.hora}.`;
+}
+
+/** Cuántas semanas hay que correr el calendario para que `fecha` salga en la primera fila; 0 si es hoy o ya pasó. */
+export function desplazamientoParaVer(hoy: string, fecha: string) {
+  const semanas = Math.floor((msDe(fecha) - msDe(lunesDe(hoy))) / (7 * DIA_MS));
+  return Math.max(0, semanas);
+}
