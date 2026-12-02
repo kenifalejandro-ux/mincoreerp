@@ -11,6 +11,7 @@ import {
   desplazamientoParaVer,
   diasDelCalendario,
   eventosPorDia,
+  filasDePreparacion,
   hoyEnLima,
   marcarProgramarVisto,
   nombreDelDia,
@@ -24,13 +25,16 @@ import {
   type CalendarioPreventivo,
   type EventoDelCalendario,
   type PorProgramar,
+  type PorRegistrar,
   type ServicioProgramado,
   type TipoDeEvento,
 } from "./calendarioPreventivo";
 import ListaPorProgramar from "./ListaPorProgramar";
 import { calendarioPreventivo } from "./mantenimientoApi";
 import { antetitulo, caja } from "./planesPreventivo";
+import PreparacionDeServicios from "./PreparacionDeServicios";
 import ProgramarServicio from "./ProgramarServicio";
+import ServiciosPorRegistrar from "./ServiciosPorRegistrar";
 
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 /** Cuántas etiquetas caben en una celda antes del «+N más». */
@@ -89,6 +93,8 @@ interface Props {
   onAbrirEquipo: (equipoId: number) => void;
   /** La persona puede escribir (admin u operador con el módulo en «operar»). */
   puede: boolean;
+  /** Registrar el servicio de una orden de preventivo ya completada (abre el formulario con lo que ella decía). */
+  onRegistrar: (r: PorRegistrar) => void;
 }
 
 /** Lo que abre la ventana de programar: qué se tocó y los equipos que se podían programar en ese momento. */
@@ -102,6 +108,7 @@ export default function CalendarioPreventivoView({
   puedeAbrir,
   onAbrirEquipo,
   puede,
+  onRegistrar,
 }: Props) {
   // El día de hoy se fija al abrir: cambiarlo a medianoche movería la cuadrícula bajo los pies de quien la mira.
   const [hoy] = useState(hoyEnLima);
@@ -118,6 +125,7 @@ export default function CalendarioPreventivoView({
   // Tras programar, la fila o el «+» que abrió la ventana puede desaparecer al releer: el foco no debe caer al cuerpo.
   const recuperarFoco = useRef<{ datos: CalendarioPreventivo | null } | null>(null);
   const botonProgramar = useRef<HTMLButtonElement>(null);
+  const tituloDelRango = useRef<HTMLHeadingElement>(null);
 
   const dias = useMemo(() => diasDelCalendario(hoy, desplazamiento), [hoy, desplazamiento]);
   const { desde, hasta } = rangoDelCalendario(dias);
@@ -155,23 +163,40 @@ export default function CalendarioPreventivoView({
     if (!vigente) return;
     marcarProgramarVisto();
     setHayAviso(false);
-    setProgramando({ inicial, opciones: vigente.por_programar });
+    const esperan = new Set(vigente.por_registrar.map((r) => r.equipo_id));
+    setProgramando({
+      inicial,
+      opciones: vigente.por_programar.filter((x) => !esperan.has(x.equipo_id)),
+    });
   };
   // Si lo que abrió la ventana ya no está (la lista se releyó), el foco no cae a la página de atrás.
   useEffect(() => {
     if (programando === null && document.activeElement === document.body) {
-      botonProgramar.current?.focus();
+      (botonProgramar.current ?? tituloDelRango.current)?.focus();
     }
   }, [programando]);
+  // Registrar desde «Por registrar» también hace desaparecer la fila que abrió el formulario al releer.
+  const registrar = (r: PorRegistrar) => {
+    recuperarFoco.current = { datos };
+    onRegistrar(r);
+  };
   useEffect(() => {
     const espera = recuperarFoco.current;
     if (!espera || programando !== null || cargando) return;
     // Solo cuando ya llegó la lectura nueva (la fila que abrió la ventana se quita con ella); si falló, no se espera más.
     if (datos === espera.datos && !error) return;
     recuperarFoco.current = null;
-    if (document.activeElement === document.body) botonProgramar.current?.focus();
+    if (document.activeElement === document.body) {
+      (botonProgramar.current ?? tituloDelRango.current)?.focus();
+    }
   }, [datos, cargando, programando, error]);
   const hayAlgo = porDia.size > 0;
+  // Lo que ya se completó y espera su servicio sale de «Por programar»: ahí sería lo mismo dicho dos veces.
+  const porRegistrar = vigente?.por_registrar ?? [];
+  const esperan = new Set(porRegistrar.map((r) => r.equipo_id));
+  const sinRegistro = (vigente?.por_programar ?? []).filter((x) => !esperan.has(x.equipo_id));
+  // «Próximos 7 días» parte de hoy: con otras semanas a la vista el calendario no trae lo de esta semana.
+  const preparacion = vigente && desplazamiento === 0 ? filasDePreparacion(vigente, hoy) : null;
 
   return (
     <div className="space-y-4">
@@ -187,7 +212,11 @@ export default function CalendarioPreventivoView({
               >
                 <ChevronLeft size={16} />
               </button>
-              <h2 className="min-w-[10.5rem] text-center text-base font-semibold text-slate-900">
+              <h2
+                ref={tituloDelRango}
+                tabIndex={-1}
+                className="min-w-[10.5rem] text-center text-base font-semibold text-slate-900 outline-none"
+              >
                 {textoDelRango(desde, hasta)}
               </h2>
               <button
@@ -425,15 +454,32 @@ export default function CalendarioPreventivoView({
           )}
         </section>
         {vigente && (
-          <ListaPorProgramar
-            pendientes={vigente.por_programar}
-            puedeProgramar={puedeProgramar}
-            puedeAbrir={puedeAbrir}
-            onProgramar={(id) => abrirProgramar({ equipoId: id })}
-            onVer={onAbrirEquipo}
-          />
+          <div className="min-w-0 space-y-4">
+            <ServiciosPorRegistrar
+              pendientes={porRegistrar}
+              puedeRegistrar={puede}
+              puedeAbrir={puedeAbrir}
+              onRegistrar={registrar}
+              onVer={onAbrirEquipo}
+            />
+            <ListaPorProgramar
+              pendientes={sinRegistro}
+              puedeProgramar={puedeProgramar}
+              puedeAbrir={puedeAbrir}
+              onProgramar={(id) => abrirProgramar({ equipoId: id })}
+              onVer={onAbrirEquipo}
+            />
+          </div>
         )}
       </div>
+
+      {preparacion && (
+        <PreparacionDeServicios
+          filas={preparacion}
+          puedeAbrir={puedeAbrir}
+          onAbrirEquipo={onAbrirEquipo}
+        />
+      )}
 
       {vigente && !vigente.puede_programar && (
         <p className="rounded-xl bg-slate-50 p-4 text-sm text-slate-600">

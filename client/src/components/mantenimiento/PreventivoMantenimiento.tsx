@@ -37,6 +37,7 @@ import {
 import QuitarPlan from "./QuitarPlan";
 import RegistrarServicio from "./RegistrarServicio";
 import ResumenPreventivoView from "./ResumenPreventivo";
+import type { ServicioInicial } from "./serviciosFormulario";
 import { useAuth } from "../../context/AuthContext";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 
@@ -64,6 +65,8 @@ export default function PreventivoMantenimiento() {
   const [resumen, setResumen] = useState<ResumenPreventivo | null>(null);
   const [pestana, setPestana] = useState<"resumen" | "calendario" | "planes">("resumen");
   const [registrando, setRegistrando] = useState<EquipoConPlan | null>(null);
+  // Si el registro viene de una orden completada, lo que ella decía; si no, nada.
+  const [inicialDeRegistro, setInicialDeRegistro] = useState<ServicioInicial | null>(null);
   // El equipo cuyo panel está abierto: se guarda el id para pintar siempre lo último del servidor.
   const [viendo, setViendo] = useState<number | null>(null);
   // Lo que se está por anular (un servicio o una lectura) y el equipo al que se le está anotando una lectura.
@@ -118,6 +121,10 @@ export default function PreventivoMantenimiento() {
     setFormulario(con);
   };
 
+  const abrirRegistro = (equipo: EquipoConPlan, inicial?: ServicioInicial) => {
+    setInicialDeRegistro(inicial ?? null);
+    setRegistrando({ ...equipo });
+  };
   const abrirPanelDeEquipo = (equipoId: number) => {
     marcarPanelDeEquipoVisto();
     marcarHistorialVisto();
@@ -230,6 +237,10 @@ export default function PreventivoMantenimiento() {
           puedeAbrir={(id) => datos?.equipos.some((e) => e.equipo_id === id) ?? false}
           onAbrirEquipo={abrirPanelDeEquipo}
           puede={puede}
+          onRegistrar={(r) => {
+            const e = datos?.equipos.find((x) => x.equipo_id === r.equipo_id);
+            if (e) abrirRegistro(e, { nivel: r.nivel, paso: r.paso, hechoEn: r.cerrada_en });
+          }}
         />
       )}
 
@@ -250,7 +261,7 @@ export default function PreventivoMantenimiento() {
         <ResumenPreventivoView
           resumen={resumen}
           puedeRegistrar={puede}
-          onRegistrar={(e) => setRegistrando({ ...e })}
+          onRegistrar={(e) => abrirRegistro(e)}
           onAbrir={(e) => abrirPanelDeEquipo(e.equipo_id)}
           onVerPlanes={() => setPestana("planes")}
         />
@@ -373,7 +384,7 @@ export default function PreventivoMantenimiento() {
           // Si no se pudo volver a leer, lo que se ve puede estar atrasado.
           desactualizado={error !== null}
           onReintentar={cargar}
-          onRegistrar={puede ? () => setRegistrando({ ...visto }) : undefined}
+          onRegistrar={puede ? () => abrirRegistro(visto) : undefined}
           onCerrar={() => setViendo(null)}
         />
       )}
@@ -381,6 +392,7 @@ export default function PreventivoMantenimiento() {
         <RegistrarServicio
           equipo={registrando}
           unidad={registrando.medidor_del_equipo}
+          inicial={inicialDeRegistro ?? undefined}
           plan={datos.planes.find((x) => x.id === registrando.plan_id)}
           onGuardado={() => {
             setRegistrando((abierta) => (abierta === registrando ? null : abierta));

@@ -48,6 +48,17 @@ export interface PorProgramar {
   fecha_estimada: string;
 }
 
+/** Una orden de preventivo ya completada cuyo servicio nadie registró. */
+export interface PorRegistrar {
+  orden_trabajo_id: number;
+  equipo_id: number;
+  placa_codigo: string;
+  nivel: Nivel;
+  paso: number;
+  /** Cuándo se cerró la orden (ISO). */
+  cerrada_en: string;
+}
+
 /** Lo que devuelve GET /preventivo/calendario. */
 export interface CalendarioPreventivo {
   hoy: string;
@@ -57,6 +68,7 @@ export interface CalendarioPreventivo {
   puede_programar: boolean;
   programados: ProgramadoDelCalendario[];
   por_programar: PorProgramar[];
+  por_registrar: PorRegistrar[];
 }
 
 export const SEMANAS = 5;
@@ -150,7 +162,10 @@ export function eventosPorDia(c: CalendarioPreventivo, dias: string[]) {
         : `${p.hora} · ${donde}`,
     });
   }
+  // Lo que ya se completó y espera su servicio no se vuelve a dibujar como vencido o por vencer.
+  const esperan = new Set(c.por_registrar.map((r) => r.equipo_id));
   for (const x of c.por_programar) {
+    if (esperan.has(x.equipo_id)) continue;
     if (x.estado === "vencido") {
       poner(c.hoy, {
         clave: `v${x.equipo_id}`,
@@ -189,6 +204,10 @@ export const programarEsNuevo = () => novedadVigente(Date.now(), undefined, NOVE
 export const marcarProgramarVisto = () =>
   marcarNovedadVista(Date.now(), undefined, NOVEDAD_PROGRAMAR);
 
+/** El día de Lima («AAAA-MM-DD») de un instante ISO. */
+export const diaDeLima = (iso: string) =>
+  new Date(iso).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+
 /** «dd/mm» de una fecha «AAAA-MM-DD». */
 export const diaYMes = (fecha: string) => `${fecha.slice(8)}/${fecha.slice(5, 7)}`;
 
@@ -223,4 +242,84 @@ export function textoDeProgramado(p: ServicioProgramado | null) {
 export function desplazamientoParaVer(hoy: string, fecha: string) {
   const semanas = Math.floor((msDe(fecha) - msDe(lunesDe(hoy))) / (7 * DIA_MS));
   return Math.max(0, semanas);
+}
+
+const NOVEDAD_PREPARACION = "mantenimiento-preventivo-preparacion-2026-12";
+export const preparacionEsNueva = () => novedadVigente(Date.now(), undefined, NOVEDAD_PREPARACION);
+export const marcarPreparacionVista = () =>
+  marcarNovedadVista(Date.now(), undefined, NOVEDAD_PREPARACION);
+
+/** Cuántos días mira «Próximos 7 días»: hoy y los siete siguientes. */
+export const DIAS_DE_PREPARACION = 7;
+
+export type EstadoDePreparacion =
+  "listo" | "restriccion" | "atrasado" | "vencido" | "sin_programar";
+
+export interface FilaDePreparacion {
+  clave: string;
+  fecha: string;
+  /** null si todavía no hay hora (no está programado). */
+  hora: string | null;
+  equipo_id: number;
+  placa_codigo: string;
+  tipo: string;
+  nivel: Nivel;
+  estado: EstadoDePreparacion;
+  /** Quién lo hace, o por qué falta. */
+  detalle: string;
+}
+
+const ORDEN_DE_PREPARACION: Record<EstadoDePreparacion, number> = {
+  atrasado: 0,
+  restriccion: 1,
+  listo: 1,
+  vencido: 2,
+  sin_programar: 3,
+};
+
+/** Lo que pasa en los próximos 7 días, con qué le falta a cada servicio. «Listo» es un servicio programado con
+ *  mecánico: de los repuestos no se sabe nada todavía. Lo vencido y lo atrasado cuentan desde hoy. */
+export function filasDePreparacion(c: CalendarioPreventivo, hoy: string): FilaDePreparacion[] {
+  const limite = sumarDias(hoy, DIAS_DE_PREPARACION);
+  const filas: FilaDePreparacion[] = [];
+  for (const p of c.programados) {
+    if (p.fecha === null) continue;
+    const atrasado = p.atrasado || p.fecha < hoy;
+    if (!atrasado && p.fecha > limite) continue;
+    filas.push({
+      clave: `p${p.id}`,
+      fecha: atrasado ? hoy : p.fecha,
+      hora: p.hora,
+      equipo_id: p.equipo_id,
+      placa_codigo: p.placa_codigo,
+      tipo: p.tipo,
+      nivel: p.nivel,
+      estado: atrasado ? "atrasado" : p.asignado_a ? "listo" : "restriccion",
+      detalle: p.mecanico ?? "falta mecánico",
+    });
+  }
+  const esperan = new Set(c.por_registrar.map((r) => r.equipo_id));
+  for (const x of c.por_programar) {
+    if (esperan.has(x.equipo_id)) continue;
+    const vencido = x.estado === "vencido";
+    if (!vencido && x.fecha_estimada > limite) continue;
+    filas.push({
+      clave: `${vencido ? "v" : "e"}${x.equipo_id}`,
+      fecha: vencido ? hoy : x.fecha_estimada,
+      hora: null,
+      equipo_id: x.equipo_id,
+      placa_codigo: x.placa_codigo,
+      tipo: x.tipo,
+      nivel: x.nivel,
+      estado: vencido ? "vencido" : "sin_programar",
+      detalle: "sin fecha ni mecánico",
+    });
+  }
+  return filas.sort(
+    (a, b) =>
+      a.fecha.localeCompare(b.fecha) ||
+      ORDEN_DE_PREPARACION[a.estado] - ORDEN_DE_PREPARACION[b.estado] ||
+      (a.hora ?? "99:99").localeCompare(b.hora ?? "99:99") ||
+      a.placa_codigo.localeCompare(b.placa_codigo, "es")
+  );
 }
