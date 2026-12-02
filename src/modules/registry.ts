@@ -1146,7 +1146,8 @@ export const MODULOS: ModuloDefinicion[] = [
   },
   {
     id: "repuestos",
-    label: "Repuestos",
+    // Se muestra como «Almacén»; el id interno sigue siendo `repuestos` (cambiarlo exige migración).
+    label: "Almacén",
     icono: "🔧",
     version: "v1",
     router: repuestosRoutes,
