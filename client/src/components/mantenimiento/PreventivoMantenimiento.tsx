@@ -229,6 +229,7 @@ export default function PreventivoMantenimiento() {
           version={resumen}
           puedeAbrir={(id) => datos?.equipos.some((e) => e.equipo_id === id) ?? false}
           onAbrirEquipo={abrirPanelDeEquipo}
+          puede={puede}
         />
       )}
 

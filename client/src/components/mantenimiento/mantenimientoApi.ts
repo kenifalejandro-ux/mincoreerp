@@ -1,7 +1,7 @@
 // client/src/components/mantenimiento/mantenimientoApi.ts
 //
 // Lectura del ecosistema «Gestión de mantenimiento» (/api/erp/mantenimiento).
-import type { CalendarioPreventivo } from "./calendarioPreventivo";
+import type { CalendarioPreventivo, ServicioProgramado } from "./calendarioPreventivo";
 import type {
   ChecklistsDeHoy,
   DetalleDeChecklist,
@@ -335,6 +335,11 @@ export const resumenPreventivo = () =>
 export const calendarioPreventivo = (desde: string, hasta: string) =>
   conSenal("ver el calendario", () =>
     leer<CalendarioPreventivo>(`/preventivo/calendario?desde=${desde}&hasta=${hasta}`)
+  );
+/** Solo con señal: programar crea una orden de trabajo y no queda en la cola del equipo. */
+export const programarServicio = (cuerpo: unknown) =>
+  conSenal("programar el servicio", () =>
+    escribir<ServicioProgramado>("POST", "/preventivo/programaciones", cuerpo)
   );
 /** Solo con señal: un servicio anotado no queda en la cola del equipo. */
 export const registrarServicio = (cuerpo: unknown) =>
