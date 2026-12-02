@@ -183,6 +183,8 @@ export default function PreventivoMantenimiento() {
           onClick={() => {
             marcarCalendarioVisto();
             setPestana("calendario");
+            // Lo que otra persona cambió (un plan, un equipo) se lee de nuevo al entrar.
+            cargar();
           }}
           className={`${PESTANA} ${pestana === "calendario" ? "-mb-px border-b-2 border-[#BADC1E] text-slate-900" : "text-slate-500 hover:text-slate-800"}`}
         >
@@ -235,7 +237,12 @@ export default function PreventivoMantenimiento() {
         <CalendarioPreventivoView
           version={resumen}
           puedeAbrir={(id) => datos?.equipos.some((e) => e.equipo_id === id) ?? false}
-          onAbrirEquipo={abrirPanelDeEquipo}
+          onAbrirEquipo={(id) => {
+            abrirPanelDeEquipo(id);
+            // El panel se abre con lo que había y se corrige en cuanto llega la lectura nueva.
+            cargar();
+          }}
+          esperar={actualizando}
           puede={puede}
           onRegistrar={(r) => {
             const e = datos?.equipos.find((x) => x.equipo_id === r.equipo_id);
