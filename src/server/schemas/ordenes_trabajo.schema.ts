@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { sanitizeSingleLine } from "./formulario";
+
 // Una hora escrita a mano: puede ser pasada (la oficina la anota después) pero no futura. Cinco minutos
 // de margen por el reloj de un equipo desfasado. El piso atrapa el año mal tecleado (0202), que además
 // de dar una duración absurda rompía la restauración del respaldo.
@@ -123,3 +125,41 @@ export type FiltrosDeOrdenesInput = z.infer<typeof filtrosDeOrdenesSchema>;
 /** Asignar un mecánico, o quitarlo con null. Hay que mandarlo siempre: un cuerpo vacío no desasigna. */
 export const asignarOrdenSchema = z.object({ asignado_a: z.string().uuid().nullable() });
 export type AsignarOrdenInput = z.infer<typeof asignarOrdenSchema>;
+
+/** Un repuesto usado en la orden: del catálogo de Almacén (`repuesto_id`) o en texto libre (`descripcion`), no ambos. */
+export const anotarRepuestoSchema = z
+  .strictObject({
+    /** Lo manda la pantalla al abrir el formulario: un reintento no anota la línea dos veces. */
+    cliente_uuid: z.string().uuid(),
+    repuesto_id: z.number().int().positive().max(2_147_483_647).optional(),
+    descripcion: z
+      .string()
+      .transform(sanitizeSingleLine)
+      .pipe(z.string().min(1, "Escribe qué repuesto es").max(200))
+      .optional(),
+    cantidad: z.number().int().min(1, "La cantidad es de al menos 1").max(100_000),
+    /** Lo escrito a mano manda sobre el del catálogo; sin él, se fija al completar la orden. */
+    precio_unitario: z
+      .number()
+      .min(0, "El precio no puede ser negativo")
+      .max(9_999_999.99)
+      .transform((n) => Math.round(n * 100) / 100)
+      .nullable()
+      .optional(),
+  })
+  .refine((r) => (r.repuesto_id === undefined) !== (r.descripcion === undefined), {
+    message: "Elige un repuesto del catálogo o escribe uno, no los dos ni ninguno",
+    path: ["repuesto_id"],
+  });
+export type AnotarRepuestoInput = z.infer<typeof anotarRepuestoSchema>;
+
+/** El buscador del catálogo dentro de la orden. */
+export const buscarCatalogoSchema = z.strictObject({
+  q: z
+    .string()
+    .transform(sanitizeSingleLine)
+    .pipe(z.string().max(60))
+    .optional()
+    .transform((v) => v ?? ""),
+});
+export type BuscarCatalogoInput = z.infer<typeof buscarCatalogoSchema>;
