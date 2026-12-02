@@ -12,7 +12,6 @@ import {
   diasDelCalendario,
   eventosPorDia,
   filasDePreparacion,
-  hoyEnLima,
   marcarProgramarVisto,
   nombreDelDia,
   programarEsNuevo,
@@ -35,6 +34,7 @@ import { antetitulo, caja } from "./planesPreventivo";
 import PreparacionDeServicios from "./PreparacionDeServicios";
 import ProgramarServicio from "./ProgramarServicio";
 import ServiciosPorRegistrar from "./ServiciosPorRegistrar";
+import { useHoyEnLima } from "./useHoyEnLima";
 
 const DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"];
 /** Cuántas etiquetas caben en una celda antes del «+N más». */
@@ -95,6 +95,8 @@ interface Props {
   puede: boolean;
   /** Registrar el servicio de una orden de preventivo ya completada (abre el formulario con lo que ella decía). */
   onRegistrar: (r: PorRegistrar) => void;
+  /** Se está releyendo el resumen: se espera a que llegue para pedir el calendario una sola vez, con lo nuevo. */
+  esperar: boolean;
 }
 
 /** Lo que abre la ventana de programar: qué se tocó y los equipos que se podían programar en ese momento. */
@@ -109,9 +111,10 @@ export default function CalendarioPreventivoView({
   onAbrirEquipo,
   puede,
   onRegistrar,
+  esperar,
 }: Props) {
-  // El día de hoy se fija al abrir: cambiarlo a medianoche movería la cuadrícula bajo los pies de quien la mira.
-  const [hoy] = useState(hoyEnLima);
+  // «Hoy» se corrige solo al cambiar el día (o al volver a la pantalla después de mucho rato).
+  const hoy = useHoyEnLima();
   const [desplazamiento, setDesplazamiento] = useState(0);
   const [datos, setDatos] = useState<CalendarioPreventivo | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -134,6 +137,7 @@ export default function CalendarioPreventivoView({
   const ultima = useRef(0);
   const [reintento, setReintento] = useState(0);
   useEffect(() => {
+    if (esperar) return;
     const esta = ++ultima.current;
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setCargando(true);
@@ -148,7 +152,9 @@ export default function CalendarioPreventivoView({
       .finally(() => {
         if (esta === ultima.current) setCargando(false);
       });
-  }, [desde, hasta, version, reintento]);
+    // `hoy` también: lo vencido y las fechas estimadas las calcula el servidor contando desde hoy, y al cambiar el día
+    // el rango puede quedar igual (de martes a miércoles) y esos datos serían de ayer.
+  }, [desde, hasta, version, reintento, esperar, hoy]);
 
   // Lo que se tiene es de otro rango mientras llega el nuevo: no se dibuja encima de fechas que no son.
   const vigente = datos && datos.desde === desde && datos.hasta === hasta ? datos : null;
@@ -313,7 +319,7 @@ export default function CalendarioPreventivoView({
               </button>
             </div>
           )}
-          {cargando && !vigente && !error && (
+          {(cargando || esperar) && !vigente && !error && (
             <p className="mt-3 text-sm text-slate-500">Cargando…</p>
           )}
 
@@ -321,7 +327,7 @@ export default function CalendarioPreventivoView({
           <div
             role="grid"
             aria-label="Cinco semanas"
-            aria-busy={cargando}
+            aria-busy={cargando || esperar}
             className="mt-3 hidden space-y-1 md:block"
           >
             {/* Una cuadrícula ARIA se compone de filas: la de los días y una por semana. */}
