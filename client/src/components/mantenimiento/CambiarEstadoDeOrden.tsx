@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { cambiarEstadoDeOrden } from "./mantenimientoApi";
+import type { ResumenDeRepuestos } from "./repuestosDeOrden";
 
 const TEXTOS = {
   completada: {
@@ -30,7 +31,8 @@ export default function CambiarEstadoDeOrden({
   id: number;
   estado: "completada" | "cancelada";
   onCerrar: () => void;
-  onCambiado: () => void;
+  /** Salió bien: con lo que pasó con los repuestos de la orden, si se cerró. */
+  onCambiado: (repuestos: ResumenDeRepuestos | null) => void;
   /** El servidor no aceptó: la orden pudo cambiar y se relee. */
   onRechazo: () => void;
 }) {
@@ -55,7 +57,7 @@ export default function CambiarEstadoDeOrden({
     setGuardando(true);
     setError(null);
     cambiarEstadoDeOrden(id, estado, texto.trim() || undefined)
-      .then(onCambiado)
+      .then((r) => onCambiado(r.repuestos))
       .catch((err: unknown) => {
         setError(err instanceof Error ? err.message : "Error");
         setGuardando(false);
