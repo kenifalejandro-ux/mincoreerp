@@ -53,7 +53,8 @@ export const MODULOS_CLIENTE: ModuloCliente[] = [
   },
   {
     id: "repuestos",
-    label: "Repuestos",
+    // Se muestra como «Almacén»; el id interno sigue siendo `repuestos` (cambiarlo exige migración).
+    label: "Almacén",
     icono: Wrench,
     componente: lazy(() => import("../components/repuestos/RepuestosTable")),
   },
