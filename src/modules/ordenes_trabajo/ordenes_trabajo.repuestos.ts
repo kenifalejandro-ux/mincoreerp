@@ -13,7 +13,6 @@ import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
 
 /** Tope de líneas por orden: una orden con más que esto no es una orden. */
 export const MAX_LINEAS_POR_ORDEN = 100;
-const MAX_CATALOGO = 20;
 
 const COLUMNAS = `r.id::int AS id, r.orden_trabajo_id, r.repuesto_id, r.descripcion, r.cantidad,
   r.precio_unitario::float8 AS precio_unitario, r.estado, r.movimiento_id::int AS movimiento_id,
@@ -155,47 +154,6 @@ export async function quitarRepuesto(
   );
   if (existe.rows[0]) throw new AppError(409, "Ese repuesto ya salió del stock: no se quita");
   throw new AppError(404, "Ese repuesto no está en la orden");
-}
-
-/** El texto escrito sin los comodines de LIKE: se busca lo que se escribió, no un patrón. */
-const literal = (q: string) => q.replace(/[\\%_]/g, (c) => `\\${c}`);
-/** Sin tildes ni mayúsculas, como busca el resto del ERP. */
-const sinTildes = (s: string) =>
-  s
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase();
-/** Lo mismo del lado de la base (sin la extensión unaccent, que no está en todas): las letras con tilde del español. */
-const SQL_SIN_TILDES = (columna: string) =>
-  `translate(lower(${columna}), 'áàäâéèëêíìïîóòöôúùüûñ', 'aaaaeeeeiiiioooouuuun')`;
-/** Hasta cuántas palabras se usan para buscar. */
-const MAX_PALABRAS = 6;
-
-/** Busca en el catálogo de Almacén (hasta 20): cada palabra escrita tiene que estar en el código o en el nombre, en
- *  cualquier orden y sin importar tildes ni mayúsculas. Los que empiezan por lo escrito van primero. Sin Almacén no
- *  hay catálogo: `disponible` es false y no se lee nada. */
-export async function buscarEnElCatalogo(client: PoolClient, tenantId: string, q: string) {
-  if (!(await empresaTieneModulo(client, tenantId, "repuestos"))) {
-    return { disponible: false, items: [] };
-  }
-  // Viene de la consulta de la petición: solo un texto se trabaja (un arreglo o un objeto no es una búsqueda).
-  const escrito = typeof q === "string" ? q : "";
-  const palabras = sinTildes(escrito).split(/\s+/).filter(Boolean).slice(0, MAX_PALABRAS);
-  const texto = SQL_SIN_TILDES("codigo || ' ' || nombre");
-  const params: unknown[] = [tenantId, `${literal(palabras[0] ?? "")}%`];
-  const filtros = palabras.map((p) => {
-    params.push(`%${literal(p)}%`);
-    return `${texto} LIKE $${params.length}`;
-  });
-  const r = await client.query(
-    `SELECT id::int AS id, codigo, nombre, stock, precio::float8 AS precio
-       FROM repuestos
-      WHERE tenant_id = $1 ${filtros.map((f) => `AND ${f}`).join(" ")}
-      ORDER BY (${SQL_SIN_TILDES("nombre")} LIKE $2) DESC, nombre, id
-      LIMIT ${MAX_CATALOGO}`,
-    params
-  );
-  return { disponible: true, items: r.rows };
 }
 
 /** Lo que pasó con los repuestos al cerrar una orden. */

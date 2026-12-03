@@ -22,6 +22,7 @@ import {
   resumenPreventivo,
   ultimosServicios,
 } from "./mantenimiento.preventivo";
+import { revisarRepuestos } from "./mantenimiento.kit";
 import { listarPlanes } from "./mantenimiento.planes";
 import { MantenimientoService } from "./mantenimiento.service";
 
@@ -75,7 +76,7 @@ export async function calendarioPreventivo(
 
   const programados = puedeProgramar
     ? (
-        await client.query<{ equipo_id: number; fecha: string | null }>(
+        await client.query<{ equipo_id: number; nivel: number; fecha: string | null }>(
           `SELECT ${COLUMNAS_PROGRAMACION} ${DESDE_PROGRAMACION}
             WHERE p.tenant_id = $1 AND ${ABIERTA}
               AND (o.fecha_programada IS NULL OR o.fecha_programada <= $2::date)
@@ -125,16 +126,26 @@ export async function calendarioPreventivo(
   });
   porProgramar.sort((a, b) => a.fecha_estimada.localeCompare(b.fecha_estimada));
 
+  // Lo que le falta de repuestos a cada servicio (solo con Almacén y con la regla encendida).
+  const repuestos = await revisarRepuestos(client, tenantId, [...programados, ...porProgramar]);
+
   return {
     hoy,
     desde,
     hasta,
     puede_programar: puedeProgramar,
+    con_almacen: repuestos.con_almacen,
+    /** false: no se miró el stock (sin Almacén o con la regla apagada); no quiere decir «completo». */
+    repuestos_revisados: repuestos.revisados,
     programados: programados.map((p) => ({
       ...p,
       atrasado: p.fecha !== null && p.fecha < hoy && p.fecha < desde,
+      faltan_repuestos: repuestos.faltan(p.equipo_id, p.nivel),
     })),
-    por_programar: porProgramar,
+    por_programar: porProgramar.map((x) => ({
+      ...x,
+      faltan_repuestos: repuestos.faltan(x.equipo_id, x.nivel),
+    })),
     por_registrar: porRegistrar,
   };
 }

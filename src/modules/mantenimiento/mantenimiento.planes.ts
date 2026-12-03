@@ -10,13 +10,24 @@ import type {
   CrearPlanInput,
 } from "../../server/schemas/mantenimientoPlanes.schema";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
+import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
+import { repuestosPorCodigo } from "../repuestos/repuestos.catalogo";
 
 /** Tope por empresa: hay un plan por tipo de equipo; muchos más que esto no son tipos reales. */
 export const MAX_PLANES_POR_EMPRESA = 200;
 
+/** Un repuesto del catálogo de Almacén que lleva el servicio. Se une por código, no por id. */
+export interface ItemDelKit {
+  codigo: string;
+  cantidad: number;
+}
+
 export interface NivelDelPlan {
   tareas: string[];
+  /** Texto sugerido, sin vínculo con Almacén. */
   repuestos: string[];
+  /** El kit del catálogo. Ausente = sin kit (un plan anterior a esto no lo trae). */
+  kit?: ItemDelKit[];
 }
 
 export interface Plan {
@@ -79,6 +90,50 @@ export async function listarPlanes(client: PoolClient, tenantId: string) {
   return { planes: planes.rows, tiposSinPlan: sinPlan.rows };
 }
 
+type Niveles = Plan["niveles"];
+const NIVELES = ["1", "2", "3"] as const;
+
+/** Los niveles tal como se guardan, con el kit decidido:
+ *  - si el nivel no trae kit, se conserva el que ya tenía (una pantalla vieja no lo borra);
+ *  - sin Almacén el kit no se toca: se conserva el que había, venga lo que venga;
+ *  - con Almacén, cada código nuevo tiene que existir en el catálogo (los que ya estaban se dejan aunque el repuesto
+ *    ya no esté: se ve y se quita desde la pantalla, no impide guardar el plan).
+ *  El kit vacío no se guarda: «sin kit» es lo mismo que no tener la clave. */
+async function nivelesConKit(
+  client: PoolClient,
+  tenantId: string,
+  nuevos: Niveles,
+  anteriores: Niveles | null
+): Promise<Niveles> {
+  const conAlmacen = await empresaTieneModulo(client, tenantId, "repuestos");
+  const pedidos = conAlmacen
+    ? NIVELES.flatMap((n) => (nuevos[n]?.kit ?? []).map((i) => i.codigo))
+    : [];
+  const catalogo = await repuestosPorCodigo(client, tenantId, pedidos);
+  const resultado: Niveles = {};
+  for (const n of NIVELES) {
+    const nivel = nuevos[n];
+    if (!nivel) continue;
+    const previo = anteriores?.[n]?.kit ?? [];
+    let kit = nivel.kit ?? previo;
+    if (conAlmacen && nivel.kit) {
+      const conocidos = new Set(previo.map((i) => i.codigo));
+      const ausente = kit.find((i) => !catalogo.has(i.codigo) && !conocidos.has(i.codigo));
+      if (ausente) {
+        throw new AppError(
+          409,
+          `El repuesto «${ausente.codigo}» no está en el catálogo de Almacén`
+        );
+      }
+    } else if (!conAlmacen) {
+      kit = previo;
+    }
+    const { kit: _descartado, ...resto } = nivel;
+    resultado[n] = kit.length > 0 ? { ...resto, kit } : resto;
+  }
+  return resultado;
+}
+
 export async function crearPlan(
   client: PoolClient,
   tenantId: string,
@@ -108,7 +163,7 @@ export async function crearPlan(
       plan.intervalo,
       plan.aviso_antes ?? avisoPorDefecto(plan.intervalo),
       plan.ciclo,
-      JSON.stringify(plan.niveles),
+      JSON.stringify(await nivelesConKit(client, tenantId, plan.niveles, null)),
       usuarioId,
     ]
   );
@@ -123,6 +178,9 @@ export async function actualizarPlan(
   id: number,
   plan: ActualizarPlanInput
 ) {
+  const anterior = await obtenerPlan(client, tenantId, id);
+  if (!anterior) throw new AppError(404, "El plan no existe");
+  const niveles = await nivelesConKit(client, tenantId, plan.niveles, anterior.niveles);
   // La condición sobre `version` va en el mismo UPDATE: dos guardados a la vez no se pisan.
   const r = await client.query(
     `UPDATE mantenimiento_planes
@@ -138,7 +196,7 @@ export async function actualizarPlan(
       plan.intervalo,
       plan.aviso_antes,
       plan.ciclo,
-      JSON.stringify(plan.niveles),
+      JSON.stringify(niveles),
       usuarioId,
     ]
   );

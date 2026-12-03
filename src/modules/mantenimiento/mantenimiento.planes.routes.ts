@@ -5,20 +5,27 @@
 import { Router, type Request, type Response } from "express";
 
 import { withTenant } from "../../server/config/database";
-import { validate } from "../../server/middleware/validate";
+import { validate, validateQuery } from "../../server/middleware/validate";
 import {
   actualizarPlanSchema,
   crearPlanSchema,
   type ActualizarPlanInput,
   type CrearPlanInput,
 } from "../../server/schemas/mantenimientoPlanes.schema";
+import {
+  buscarCatalogoSchema,
+  type BuscarCatalogoInput,
+} from "../../server/schemas/ordenes_trabajo.schema";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { getTenantId } from "../../server/shared/utils/request";
+import { buscarEnElCatalogo } from "../repuestos/repuestos.catalogo";
+import { conKitVisto } from "./mantenimiento.kit";
 import { actualizarPlan, crearPlan, listarPlanes, quitarPlan } from "./mantenimiento.planes";
+import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
 
 const router = Router();
 const escribe = requireRole("admin", "operador");
@@ -55,7 +62,27 @@ router.get(
   "/",
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
-    res.json(await withTenant(tenantId, (client) => listarPlanes(client, tenantId)));
+    res.json(
+      await withTenant(tenantId, async (client) => {
+        const { planes, tiposSinPlan } = await listarPlanes(client, tenantId);
+        return {
+          planes: await conKitVisto(client, tenantId, planes),
+          tiposSinPlan,
+          con_almacen: await empresaTieneModulo(client, tenantId, "repuestos"),
+        };
+      })
+    );
+  })
+);
+
+/** El buscador del catálogo de Almacén para armar el kit. Lo ve quien ve los planes; sin Almacén, `disponible` es false. */
+router.get(
+  "/catalogo",
+  validateQuery(buscarCatalogoSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const { q } = req.validatedQuery as BuscarCatalogoInput;
+    res.json(await withTenant(tenantId, (client) => buscarEnElCatalogo(client, tenantId, q)));
   })
 );
 
@@ -67,7 +94,10 @@ router.post(
     const tenantId = getTenantId(req);
     const data = req.validatedBody as CrearPlanInput;
     const plan = await unoPorTipo(() =>
-      withTenant(tenantId, (client) => crearPlan(client, tenantId, req.usuario!.id, data))
+      withTenant(tenantId, async (client) => {
+        const creado = await crearPlan(client, tenantId, req.usuario!.id, data);
+        return (await conKitVisto(client, tenantId, [creado]))[0];
+      })
     );
     await auditar(req, "mantenimiento.plan_crear", plan.id);
     res.status(201).json(plan);
@@ -83,7 +113,10 @@ router.put(
     const data = req.validatedBody as ActualizarPlanInput;
     const id = idDe(req);
     const plan = await unoPorTipo(() =>
-      withTenant(tenantId, (client) => actualizarPlan(client, tenantId, req.usuario!.id, id, data))
+      withTenant(tenantId, async (client) => {
+        const guardado = await actualizarPlan(client, tenantId, req.usuario!.id, id, data);
+        return (await conKitVisto(client, tenantId, [guardado]))[0];
+      })
     );
     await auditar(req, "mantenimiento.plan_actualizar", plan.id);
     res.json(plan);
