@@ -1,8 +1,9 @@
 // client/src/components/mantenimiento/PreparacionDeServicios.tsx
 //
 // «Próximos 7 días · Preparación de los servicios», como la maqueta: qué pasa esta semana y qué le falta a cada
-// servicio. «Listo» es un servicio programado que ya tiene mecánico; «Con restricción», el que no. De los repuestos
-// no se sabe nada todavía (llegan con Almacén), y la pantalla lo dice. Tocar una fila abre el equipo.
+// servicio. «Listo» es un servicio programado con mecánico y con los repuestos de su kit en stock; «Con restricción»,
+// el que no. Sin Almacén, o con la regla apagada, los repuestos no se revisan y la pantalla lo dice. Tocar una fila
+// abre el equipo.
 import { useEffect } from "react";
 
 import {
@@ -11,6 +12,7 @@ import {
   preparacionEsNueva,
   type EstadoDePreparacion,
   type FilaDePreparacion,
+  type RevisionDeRepuestos,
 } from "./calendarioPreventivo";
 import { ChipDeNivel } from "./PiezasDePreventivo";
 import { antetitulo, caja } from "./planesPreventivo";
@@ -23,12 +25,22 @@ const ESTADO: Record<EstadoDePreparacion, { texto: string; clase: string }> = {
   sin_programar: { texto: "Sin programar", clase: "bg-slate-100 text-slate-600" },
 };
 
+const NOTA: Record<RevisionDeRepuestos, string> = {
+  revisados: "Un servicio «Listo» tiene mecánico asignado y los repuestos de su kit en stock.",
+  sin_almacen:
+    "Un servicio «Listo» tiene mecánico asignado. Sin Almacén no se revisan los repuestos.",
+  regla_apagada:
+    "Un servicio «Listo» tiene mecánico asignado. La alerta de repuestos está apagada en Configuración.",
+};
+
 export default function PreparacionDeServicios({
   filas,
+  revision,
   puedeAbrir,
   onAbrirEquipo,
 }: {
   filas: FilaDePreparacion[];
+  revision: RevisionDeRepuestos;
   puedeAbrir: (equipoId: number) => boolean;
   onAbrirEquipo: (equipoId: number) => void;
 }) {
@@ -36,6 +48,7 @@ export default function PreparacionDeServicios({
   useEffect(() => {
     marcarPreparacionVista();
   }, []);
+  const sinRepuestos = filas.filter((f) => f.faltan_repuestos > 0).length;
   return (
     <section aria-label="Próximos 7 días" className={`${caja} min-w-0 p-4`}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -50,10 +63,18 @@ export default function PreparacionDeServicios({
             )}
           </h2>
         </div>
-        <p className="max-w-md text-xs text-slate-500">
-          Un servicio «Listo» tiene mecánico asignado. Todavía no se revisan los repuestos.
-        </p>
+        <p className="max-w-md text-xs text-slate-500">{NOTA[revision]}</p>
       </div>
+      {sinRepuestos > 0 && (
+        <p
+          role="status"
+          className="mt-3 rounded-lg bg-amber-50 p-3 text-sm font-semibold text-amber-800"
+        >
+          {sinRepuestos === 1
+            ? "1 servicio necesita reservar repuestos."
+            : `${sinRepuestos} servicios necesitan reservar repuestos.`}
+        </p>
+      )}
       {filas.length === 0 ? (
         <p className="mt-3 rounded-lg bg-slate-50 p-3 text-center text-sm text-slate-500">
           Nada para los próximos 7 días

@@ -182,7 +182,7 @@ test("la preparación de la semana: listo, con restricción, atrasado, vencido y
     await expect(filaPrep(page, fuera), fuera).toHaveCount(0);
   }
   await expect(preparacion(page)).toContainText("Nuevo");
-  await expect(preparacion(page)).toContainText("Todavía no se revisan los repuestos");
+  await expect(preparacion(page)).toContainText("Sin Almacén no se revisan los repuestos");
 
   // Tocar una fila abre el equipo.
   await filaPrep(page, "LISTO").getByRole("button").click();

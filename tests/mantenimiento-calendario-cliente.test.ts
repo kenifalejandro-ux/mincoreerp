@@ -122,6 +122,7 @@ const prog = (extra: Partial<ProgramadoDelCalendario> = {}): ProgramadoDelCalend
   asignado_a: null,
   mecanico: null,
   atrasado: false,
+  faltan_repuestos: [],
   ...extra,
 });
 const por = (extra: Partial<PorProgramar> = {}): PorProgramar => ({
@@ -138,6 +139,7 @@ const por = (extra: Partial<PorProgramar> = {}): PorProgramar => ({
   faltan: 20,
   dias_estimados: 2,
   fecha_estimada: "2026-12-03",
+  faltan_repuestos: [],
   ...extra,
 });
 const calendario = (extra: Partial<CalendarioPreventivo> = {}): CalendarioPreventivo => ({
@@ -145,6 +147,8 @@ const calendario = (extra: Partial<CalendarioPreventivo> = {}): CalendarioPreven
   desde: "2026-11-30",
   hasta: "2027-01-03",
   puede_programar: true,
+  con_almacen: false,
+  repuestos_revisados: false,
   programados: [],
   por_programar: [],
   por_registrar: [],

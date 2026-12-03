@@ -81,7 +81,6 @@ function Cumplimiento({ resumen }: { resumen: ResumenPreventivo }) {
           <b className="block text-sm">
             {cantidad(totales.proximo, "servicio próximo", "servicios próximos")}
           </b>
-          <small className="text-[11.5px] text-slate-400">Sin control de repuestos</small>
         </div>
       </div>
     </section>

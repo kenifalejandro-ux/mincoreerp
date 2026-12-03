@@ -12,6 +12,7 @@ import {
   diasDelCalendario,
   eventosPorDia,
   filasDePreparacion,
+  revisionDeRepuestos,
   marcarProgramarVisto,
   nombreDelDia,
   programarEsNuevo,
@@ -482,6 +483,7 @@ export default function CalendarioPreventivoView({
       {preparacion && (
         <PreparacionDeServicios
           filas={preparacion}
+          revision={revisionDeRepuestos(vigente!)}
           puedeAbrir={puedeAbrir}
           onAbrirEquipo={onAbrirEquipo}
         />

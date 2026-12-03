@@ -40,6 +40,7 @@ const equipo = (extra: Partial<PorProgramar> = {}): PorProgramar => ({
   faltan: 20,
   dias_estimados: 2,
   fecha_estimada: "2026-12-03",
+  faltan_repuestos: [],
   ...extra,
 });
 const bueno = (extra: Partial<FormularioDeProgramacion> = {}): FormularioDeProgramacion => ({

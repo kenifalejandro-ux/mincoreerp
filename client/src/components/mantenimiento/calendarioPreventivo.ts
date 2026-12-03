@@ -12,6 +12,14 @@ import {
 } from "./planesPreventivo";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 
+/** Un repuesto del kit del servicio que no alcanza con el stock de hoy. null: ya no está en el catálogo. */
+export interface RepuestoFaltante {
+  codigo: string;
+  nombre: string | null;
+  necesita: number;
+  hay: number | null;
+}
+
 export interface ProgramadoDelCalendario {
   id: number;
   orden_trabajo_id: number;
@@ -30,6 +38,8 @@ export interface ProgramadoDelCalendario {
   mecanico: string | null;
   /** Abierta y con una fecha que ya pasó. */
   atrasado: boolean;
+  /** Lo que no alcanza del kit (vacío si no se revisó o si alcanza). */
+  faltan_repuestos: RepuestoFaltante[];
 }
 
 export interface PorProgramar {
@@ -46,6 +56,8 @@ export interface PorProgramar {
   faltan: number;
   dias_estimados: number;
   fecha_estimada: string;
+  /** Lo que no alcanza del kit (vacío si no se revisó o si alcanza). */
+  faltan_repuestos: RepuestoFaltante[];
 }
 
 /** Una orden de preventivo ya completada cuyo servicio nadie registró. */
@@ -66,6 +78,10 @@ export interface CalendarioPreventivo {
   hasta: string;
   /** La empresa tiene Órdenes de trabajo: sin ellas el calendario se ve pero no se programa. */
   puede_programar: boolean;
+  /** La empresa tiene Almacén. */
+  con_almacen: boolean;
+  /** false: no se miró el stock (sin Almacén o con la regla apagada); no quiere decir «completo». */
+  repuestos_revisados: boolean;
   programados: ProgramadoDelCalendario[];
   por_programar: PorProgramar[];
   por_registrar: PorRegistrar[];
@@ -267,7 +283,26 @@ export interface FilaDePreparacion {
   estado: EstadoDePreparacion;
   /** Quién lo hace, o por qué falta. */
   detalle: string;
+  /** Cuántos repuestos del kit no alcanzan. */
+  faltan_repuestos: number;
 }
+
+/** «FIL-AIR (hay 0, se necesitan 1)», hasta 3 repuestos y «y 2 más». */
+export function textoDeRepuestosFaltantes(faltan: RepuestoFaltante[]) {
+  const cada = (r: RepuestoFaltante) =>
+    r.hay === null
+      ? `${r.codigo} (ya no está en el catálogo)`
+      : `${r.codigo} (hay ${numero(r.hay)}, se necesitan ${numero(r.necesita)})`;
+  const resto = faltan.length - 3;
+  return faltan.slice(0, 3).map(cada).join(", ") + (resto > 0 ? ` y ${resto} más` : "");
+}
+
+/** Cómo está la revisión de repuestos del calendario: de eso depende qué dice la pantalla. */
+export type RevisionDeRepuestos = "revisados" | "sin_almacen" | "regla_apagada";
+export const revisionDeRepuestos = (
+  c: Pick<CalendarioPreventivo, "con_almacen" | "repuestos_revisados">
+): RevisionDeRepuestos =>
+  c.repuestos_revisados ? "revisados" : c.con_almacen ? "regla_apagada" : "sin_almacen";
 
 const ORDEN_DE_PREPARACION: Record<EstadoDePreparacion, number> = {
   atrasado: 0,
@@ -278,7 +313,8 @@ const ORDEN_DE_PREPARACION: Record<EstadoDePreparacion, number> = {
 };
 
 /** Lo que pasa en los próximos 7 días, con qué le falta a cada servicio. «Listo» es un servicio programado con
- *  mecánico: de los repuestos no se sabe nada todavía. Lo vencido y lo atrasado cuentan desde hoy. */
+ *  mecánico y con los repuestos de su kit en stock (si se revisan: sin Almacén o con la regla apagada, solo cuenta
+ *  el mecánico). Lo vencido y lo atrasado cuentan desde hoy. */
 export function filasDePreparacion(c: CalendarioPreventivo, hoy: string): FilaDePreparacion[] {
   const limite = sumarDias(hoy, DIAS_DE_PREPARACION);
   const filas: FilaDePreparacion[] = [];
@@ -286,6 +322,7 @@ export function filasDePreparacion(c: CalendarioPreventivo, hoy: string): FilaDe
     if (p.fecha === null) continue;
     const atrasado = p.atrasado || p.fecha < hoy;
     if (!atrasado && p.fecha > limite) continue;
+    const faltan = p.faltan_repuestos ?? [];
     filas.push({
       clave: `p${p.id}`,
       fecha: atrasado ? hoy : p.fecha,
@@ -294,8 +331,11 @@ export function filasDePreparacion(c: CalendarioPreventivo, hoy: string): FilaDe
       placa_codigo: p.placa_codigo,
       tipo: p.tipo,
       nivel: p.nivel,
-      estado: atrasado ? "atrasado" : p.asignado_a ? "listo" : "restriccion",
-      detalle: p.mecanico ?? "falta mecánico",
+      estado: atrasado ? "atrasado" : p.asignado_a && faltan.length === 0 ? "listo" : "restriccion",
+      detalle:
+        (p.mecanico ?? "falta mecánico") +
+        (faltan.length > 0 ? ` · faltan repuestos: ${textoDeRepuestosFaltantes(faltan)}` : ""),
+      faltan_repuestos: faltan.length,
     });
   }
   const esperan = new Set(c.por_registrar.map((r) => r.equipo_id));
@@ -312,7 +352,12 @@ export function filasDePreparacion(c: CalendarioPreventivo, hoy: string): FilaDe
       tipo: x.tipo,
       nivel: x.nivel,
       estado: vencido ? "vencido" : "sin_programar",
-      detalle: "sin fecha ni mecánico",
+      detalle:
+        "sin fecha ni mecánico" +
+        ((x.faltan_repuestos ?? []).length > 0
+          ? ` · faltan repuestos: ${textoDeRepuestosFaltantes(x.faltan_repuestos)}`
+          : ""),
+      faltan_repuestos: (x.faltan_repuestos ?? []).length,
     });
   }
   return filas.sort(

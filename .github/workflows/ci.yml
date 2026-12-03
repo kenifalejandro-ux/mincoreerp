@@ -238,10 +238,11 @@ jobs:
   # gastan minutos, pero el repo es público y no cuestan.
   e2e-tests:
     runs-on: ubuntu-latest
-    # Un PR normal tarda ~4 min aquí y la corrida de noche (3 navegadores)
-    # bastante menos de 20. Sin tope, un servidor de paquetes colgado dejó este
-    # job 30 min y habría seguido hasta las 6 h.
-    timeout-minutes: 20
+    # La suite completa en Chromium ya tarda ~16 min (más WebKit y la cuarentena),
+    # y con 20 min de tope los PR #635 y #637 se cancelaron con todos los tests
+    # pasando. Sin tope, un servidor de paquetes colgado dejó este job 30 min y
+    # habría seguido hasta las 6 h.
+    timeout-minutes: 30
     # Corre dentro de la imagen oficial de Playwright, que ya trae los 3
     # navegadores y sus librerías de sistema. Antes se instalaban en cada corrida
     # con `playwright install --with-deps`, que baja ~100 paquetes del servidor
