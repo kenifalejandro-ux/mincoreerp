@@ -139,6 +139,7 @@ describe("Mantenimiento: planes del preventivo (M9)", () => {
     await equipo("H-01", "Horno");
     expect(await listar()).toEqual({
       planes: [],
+      con_almacen: false,
       tiposSinPlan: [
         { tipo: "Horno", equipos: 1 },
         { tipo: expect.stringMatching(/^volquete$/i), equipos: 2 },
@@ -364,7 +365,7 @@ describe("Mantenimiento: planes del preventivo (M9)", () => {
   it("otra empresa no ve, no edita ni quita, y puede tener el mismo tipo", async () => {
     const p = await crear();
     const deB = await listar(adminB);
-    expect(deB).toEqual({ planes: [], tiposSinPlan: [] });
+    expect(deB).toEqual({ planes: [], tiposSinPlan: [], con_almacen: false });
     const cuerpo = { ...planDe(), aviso_antes: 5, version: 1 };
     expect((await adminB.put(`${RUTA}/${p.id}`).send(cuerpo)).status).toBe(404);
     expect((await adminB.delete(`${RUTA}/${p.id}`)).status).toBe(404);

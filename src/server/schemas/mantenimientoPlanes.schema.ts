@@ -10,6 +10,10 @@ import { sanitizeSingleLine } from "./formulario";
 export const MAX_INTERVALO = 1_000_000;
 export const MAX_PASOS_DEL_CICLO = 12;
 export const MAX_LINEAS_POR_NIVEL = 40;
+/** Repuestos distintos en el kit de un nivel. */
+export const MAX_REPUESTOS_DEL_KIT = 40;
+/** Lo más que se pide de un mismo repuesto para un servicio (igual que en una orden de trabajo). */
+export const MAX_CANTIDAD_DEL_KIT = 100_000;
 
 /** Una línea limpia: sin caracteres invisibles de control (la base no admite el nulo) y con un solo espacio
  *  entre palabras, así «Volquete  8x4» y «volquete 8x4» son el mismo tipo. */
@@ -21,9 +25,33 @@ const lineas = z
   .array(unaLinea.pipe(z.string().min(1, "Hay una línea vacía").max(160)))
   .max(MAX_LINEAS_POR_NIVEL, `Máximo ${MAX_LINEAS_POR_NIVEL} líneas por nivel`);
 
+/** Un repuesto del catálogo de Almacén y cuántos lleva el servicio. Se une por CÓDIGO (único por empresa) y no por
+ *  id: el plan es un JSON y el respaldo no reasigna ids dentro de él. */
+const itemDelKit = z.strictObject({
+  // Solo se recorta, igual que en el catálogo: juntar los espacios de en medio lo haría distinto del código real.
+  codigo: z
+    .string()
+    .trim()
+    .min(1, "Falta el código del repuesto")
+    .max(50)
+    .refine((v) => !v.includes("\u0000"), "El código no es válido"),
+  cantidad: z
+    .number()
+    .int("La cantidad es un número entero")
+    .min(1, "La cantidad es de al menos 1")
+    .max(MAX_CANTIDAD_DEL_KIT),
+});
+
 const nivel = z.strictObject({
   tareas: lineas.min(1, "Cada nivel del ciclo necesita al menos una tarea"),
+  /** Texto sugerido: no depende de Almacén y no cuenta para la alerta de falta de repuestos. */
   repuestos: lineas.default([]),
+  /** El kit del catálogo. Si no viene, al editar se conserva el que había (una pantalla vieja no lo borra). */
+  kit: z
+    .array(itemDelKit)
+    .max(MAX_REPUESTOS_DEL_KIT, `Máximo ${MAX_REPUESTOS_DEL_KIT} repuestos por nivel`)
+    .refine((k) => new Set(k.map((i) => i.codigo)).size === k.length, "Hay un repuesto repetido")
+    .optional(),
 });
 
 const campos = {

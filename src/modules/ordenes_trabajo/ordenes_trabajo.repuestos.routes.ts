@@ -19,12 +19,8 @@ import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { getTenantId } from "../../server/shared/utils/request";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
-import {
-  anotarRepuesto,
-  buscarEnElCatalogo,
-  quitarRepuesto,
-  repuestosDeLaOrden,
-} from "./ordenes_trabajo.repuestos";
+import { buscarEnElCatalogo } from "../repuestos/repuestos.catalogo";
+import { anotarRepuesto, quitarRepuesto, repuestosDeLaOrden } from "./ordenes_trabajo.repuestos";
 
 const router = Router();
 const escribe = requireRole("admin", "operador");
