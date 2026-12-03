@@ -5,7 +5,11 @@
 // (desde su panel se registra el servicio cuando se hace).
 import { Check, ChevronRight, Clock } from "lucide-react";
 
-import { textoDeVencimiento, type PorProgramar } from "./calendarioPreventivo";
+import {
+  textoDeRepuestosFaltantes,
+  textoDeVencimiento,
+  type PorProgramar,
+} from "./calendarioPreventivo";
 import { ChipDeNivel } from "./PiezasDePreventivo";
 import { antetitulo, caja } from "./planesPreventivo";
 
@@ -61,6 +65,11 @@ export default function ListaPorProgramar({
                     {x.placa_codigo} <ChipDeNivel nivel={x.nivel} />
                   </b>
                   <span className="block text-xs text-slate-600">{textoDeVencimiento(x)}</span>
+                  {(x.faltan_repuestos ?? []).length > 0 && (
+                    <span className="mt-0.5 block break-words text-xs font-semibold text-amber-700">
+                      Faltan repuestos: {textoDeRepuestosFaltantes(x.faltan_repuestos)}
+                    </span>
+                  )}
                 </div>
                 {accion && (
                   <button

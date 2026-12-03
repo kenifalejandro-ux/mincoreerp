@@ -45,8 +45,7 @@ export const REGLAS: Regla[] = [
     clave: "alerta_repuestos",
     titulo: "Alertar cuando falten repuestos para un MP",
     descripcion:
-      "Avisa al planificador si un servicio próximo no tiene todos sus repuestos. Necesita el módulo Almacén.",
-    llegaCon: "Mantenimiento preventivo",
+      "Avisa en el calendario si un servicio próximo no tiene en stock todos los repuestos de su kit. Necesita el módulo Almacén. Si el almacén no cargó su stock, todo kit saldrá como faltante.",
     necesita: [{ id: "repuestos", nombre: "Almacén" }],
   },
   {

@@ -675,7 +675,13 @@ describe("Configuración: reglas y metas", () => {
     );
     const conformidad = REGLAS.find((r) => r.clave === "exige_conformidad")!;
     expect(avisoDeRegla(conformidad, { modulosPermitidos: ["ordenes_trabajo"] })).toBe("");
-    for (const regla of REGLAS.filter((r) => r !== hallazgo && r !== conformidad)) {
+    // La de repuestos ya actúa (M10): solo avisa qué módulo necesita.
+    const repuestos = REGLAS.find((r) => r.clave === "alerta_repuestos")!;
+    expect(avisoDeRegla(repuestos, { modulosPermitidos: ["repuestos"] })).toBe("");
+    expect(avisoDeRegla(repuestos, { modulosPermitidos: [] })).toBe("Necesita el módulo Almacén.");
+    for (const regla of REGLAS.filter(
+      (r) => r !== hallazgo && r !== conformidad && r !== repuestos
+    )) {
       expect(avisoDeRegla(regla, { modulosPermitidos: [] }), regla.clave).toMatch(
         /^Aún no actúa: llega con .+\. Necesita /
       );
