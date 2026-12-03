@@ -8,6 +8,11 @@ import type {
   RegistroDeChecklist,
 } from "./checklistsMantenimiento";
 import type { FilaDeFormato } from "./formatosMantenimiento";
+import {
+  consultaDe,
+  type FiltrosDeIndicadores,
+  type Indicadores,
+} from "./indicadoresMantenimiento";
 import type {
   CifrasDeOrdenes,
   DetalleDeOrdenEnOficina,
@@ -181,6 +186,9 @@ export interface ChecklistsDelCentro {
   no_aptos_hoy: Aviso<ChecklistDelCentro>;
   por_autorizar: Aviso<ChecklistDelCentro>;
 }
+export const indicadoresMantenimiento = (filtros: FiltrosDeIndicadores) =>
+  leer<Indicadores>(`/indicadores${consultaDe(filtros)}`);
+
 export const resumenMantenimiento = () => leer<ResumenMantenimiento>("/resumen");
 
 /** Las unidades de Operaciones sin completar: comparten el maestro de equipos, solo les falta su área y su propiedad. */
