@@ -8,13 +8,14 @@
 //   /mantenimiento/checklists  Checklists (registros)
 //   /mantenimiento/ordenes  Órdenes de trabajo
 //   /mantenimiento/preventivo  Mantenimiento preventivo
+//   /mantenimiento/indicadores  Indicadores
 //   /mantenimiento/configuracion  Configuración
 //
 // Lógica pura, sin React ni `window`. Una dirección que no se entiende se lee como el Centro, nunca rompe.
 // Qué sección puede ver cada persona NO se decide acá: lo decide el ecosistema.
 
 export type SeccionDeRuta =
-  "centro" | "equipos" | "checklists" | "ordenes" | "preventivo" | "configuracion";
+  "centro" | "equipos" | "checklists" | "ordenes" | "preventivo" | "indicadores" | "configuracion";
 
 export interface EstadoDeRuta {
   seccion: SeccionDeRuta;
@@ -29,6 +30,7 @@ const SLUG_DE_SECCION: Record<SeccionDeRuta, string> = {
   checklists: "checklists",
   ordenes: "ordenes",
   preventivo: "preventivo",
+  indicadores: "indicadores",
   configuracion: "configuracion",
 };
 
@@ -38,6 +40,7 @@ const ETIQUETA_DE_SECCION: Record<SeccionDeRuta, string> = {
   checklists: "Checklists",
   ordenes: "Órdenes de trabajo",
   preventivo: "Mantenimiento preventivo",
+  indicadores: "Indicadores",
   configuracion: "Configuración",
 };
 

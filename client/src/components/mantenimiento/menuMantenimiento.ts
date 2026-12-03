@@ -62,7 +62,7 @@ const GRUPOS: GrupoDelMenu[] = [
   {
     etiqueta: "Seguimiento",
     entradas: [
-      { id: "indicadores", label: "Indicadores", icono: "indicadores", pronto: true },
+      { id: "indicadores", label: "Indicadores", icono: "indicadores", pronto: false },
       { id: "historial", label: "Historial", icono: "historial", pronto: true },
     ],
   },
@@ -97,7 +97,15 @@ export function gruposDelMenu(usuario: { modulosPermitidos: string[] } | null | 
 
 /** ¿Esta entrada abre una pantalla? Solo las secciones que existen. */
 export function esSeccion(id: string): id is SeccionDeRuta {
-  return ["centro", "equipos", "checklists", "ordenes", "preventivo", "configuracion"].includes(id);
+  return [
+    "centro",
+    "equipos",
+    "checklists",
+    "ordenes",
+    "preventivo",
+    "indicadores",
+    "configuracion",
+  ].includes(id);
 }
 
 /** La insignia numérica de una entrada, o null si no lleva. Hoy solo Equipos: las unidades de Operaciones por

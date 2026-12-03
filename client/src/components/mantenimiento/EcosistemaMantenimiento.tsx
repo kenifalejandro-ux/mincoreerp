@@ -31,6 +31,8 @@ import type { FiltrosDeRegistros } from "./checklistsMantenimiento";
 import ChecklistsMantenimiento from "./ChecklistsMantenimiento";
 import ConfiguracionMantenimiento from "./ConfiguracionMantenimiento";
 import EquiposMantenimiento from "./EquiposMantenimiento";
+import { indicadoresEsNuevo, marcarIndicadoresVisto } from "./indicadoresMantenimiento";
+import IndicadoresMantenimiento from "./IndicadoresMantenimiento";
 import { resumenMantenimiento, type ResumenMantenimiento } from "./mantenimientoApi";
 import {
   esSeccion,
@@ -293,6 +295,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                       if (e.id === "checklists") marcarChecklistsVisto();
                       if (e.id === "ordenes") marcarOrdenesVisto();
                       if (e.id === "preventivo") marcarPreventivoVisto();
+                      if (e.id === "indicadores") marcarIndicadoresVisto();
                       irA(e.id);
                     }}
                     disabled={e.pronto}
@@ -325,7 +328,8 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                     {((e.id === "centro" && centroEsNuevo()) ||
                       (e.id === "checklists" && checklistsEsNuevo()) ||
                       (e.id === "ordenes" && ordenesEsNuevo()) ||
-                      (e.id === "preventivo" && preventivoEsNuevo())) && (
+                      (e.id === "preventivo" && preventivoEsNuevo()) ||
+                      (e.id === "indicadores" && indicadoresEsNuevo())) && (
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
                           activo ? "bg-[#0A1014] text-[#BADC1E]" : "bg-[#BADC1E] text-[#0A1014]"
@@ -426,6 +430,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
             />
           )}
           {visible === "preventivo" && <PreventivoMantenimiento />}
+          {visible === "indicadores" && <IndicadoresMantenimiento />}
           {visible === "equipos" && (
             <EquiposMantenimiento
               key={entrada.veces}
