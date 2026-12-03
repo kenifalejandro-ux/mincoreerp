@@ -112,9 +112,19 @@ function Niveles({ plan, onAbrir }: { plan: PlanPreventivo; onAbrir: (n: Nivel) 
     incluye: nivelQueIncluye(plan, nivel),
     cuando: vecesEnElCiclo(plan.ciclo, nivel),
     tareas: plan.niveles[`${nivel}`]!.tareas.length,
-    repuestos: plan.niveles[`${nivel}`]!.repuestos.length,
+    repuestos: {
+      sugeridos: plan.niveles[`${nivel}`]!.repuestos.length,
+      kit: plan.niveles[`${nivel}`]!.kit?.length ?? 0,
+    },
   }));
-  const repuestos = (n: number) => (n === 0 ? "—" : cantidad(n, "sugerido", "sugeridos"));
+  /** «2 del catálogo · 1 sugerido»: lo que el nivel pide de Almacén y lo que solo está escrito. */
+  const repuestos = (r: { sugeridos: number; kit: number }) => {
+    const partes = [
+      ...(r.kit > 0 ? [`${numero(r.kit)} del catálogo`] : []),
+      ...(r.sugeridos > 0 ? [cantidad(r.sugeridos, "sugerido", "sugeridos")] : []),
+    ];
+    return partes.length === 0 ? "—" : partes.join(" · ");
+  };
   return (
     <section aria-label="Niveles del plan" className={`${caja} overflow-hidden`}>
       <div className="flex flex-wrap items-end justify-between gap-2 p-5 pb-3">

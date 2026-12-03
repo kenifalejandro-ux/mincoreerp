@@ -2,11 +2,13 @@
 //
 // El panel «Servicio de preventivo» de un equipo, como la maqueta: qué le pasa, su lectura, el próximo servicio,
 // dónde va en el ciclo del plan, qué se hace en ese servicio y, al final, su historial y sus lecturas. Admin y
-// operador registran, anotan lecturas y anulan. No pinta lo que depende de órdenes ni del almacén.
+// operador registran, anotan lecturas y anulan. El kit del catálogo se compara con el stock de Almacén si la empresa lo tiene.
 import { Check, Clock, Info } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import HistorialDeServicios from "./HistorialDeServicios";
+import KitConStock from "./KitConStock";
+import { kitDelServicio } from "./kitDelPlan";
 import LecturasDelEquipo from "./LecturasDelEquipo";
 import { AvanceDelServicio, ChipDeEstado } from "./PiezasDePreventivo";
 import {
@@ -39,6 +41,7 @@ const cifra = "break-words text-base font-bold text-slate-900 sm:text-[19px]";
 export default function PanelDeEquipo({
   equipo,
   plan,
+  conAlmacen,
   actualizando,
   conFormulario,
   desactualizado,
@@ -51,6 +54,8 @@ export default function PanelDeEquipo({
 }: {
   equipo: EquipoConPlan;
   plan: PlanPreventivo;
+  /** La empresa tiene Almacén: el kit se compara con el stock. */
+  conAlmacen: boolean;
   /** Se está volviendo a leer: lo que se ve todavía es lo anterior. */
   actualizando: boolean;
   /** Hay un formulario abierto encima: el foco es suyo. */
@@ -78,6 +83,7 @@ export default function PanelDeEquipo({
     estado !== "al_dia" &&
     equipo.motivo !== "medidor_distinto";
   const detalle = proximo ? plan.niveles[`${proximo.nivel}`] : undefined;
+  const kit = proximo ? kitDelServicio(plan, proximo.nivel) : [];
   const incluye = proximo ? nivelQueIncluye(plan, proximo.nivel) : null;
   // Si el control que tenía el foco desaparece (al guardar o reintentar), vuelve al panel y no a la página de atrás.
   const contenido = useRef<HTMLDivElement>(null);
@@ -242,6 +248,16 @@ export default function PanelDeEquipo({
             <section aria-label="Kit del servicio" className={`${caja} min-w-0 p-5`}>
               <p className={antetitulo}>Repuestos</p>
               <h3 className="font-semibold text-slate-900">Kit del servicio</h3>
+              {kit.length > 0 && (
+                <>
+                  {incluye && (
+                    <p className="mt-1 text-xs text-slate-500">
+                      Suma lo del MP{incluye}: el servicio lleva todo el kit hasta este nivel.
+                    </p>
+                  )}
+                  <KitConStock items={kit} conAlmacen={conAlmacen} />
+                </>
+              )}
               {detalle?.repuestos.length ? (
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {detalle.repuestos.map((r, i) => (
@@ -254,7 +270,7 @@ export default function PanelDeEquipo({
                   ))}
                 </ul>
               ) : (
-                <p className="mt-3 text-sm text-slate-500">Sin kit definido.</p>
+                kit.length === 0 && <p className="mt-3 text-sm text-slate-500">Sin kit definido.</p>
               )}
             </section>
           </div>

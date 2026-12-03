@@ -1,9 +1,10 @@
 // client/src/components/mantenimiento/PanelDeNivel.tsx
 //
 // El panel de un nivel del plan, como la maqueta: qué se hace, el kit sugerido y los equipos que usan el plan.
-// Solo lectura. Los repuestos son texto del plan: no se revisa stock.
+// Solo lectura. El kit del catálogo se muestra con el stock de hoy; los repuestos en texto son solo sugeridos.
 import { Check, Pencil, Settings, Tractor } from "lucide-react";
 
+import KitConStock from "./KitConStock";
 import { ChipDeNivel } from "./PiezasDePreventivo";
 import {
   antetitulo,
@@ -25,12 +26,15 @@ export default function PanelDeNivel({
   plan,
   nivel,
   equipos,
+  conAlmacen,
   onCerrar,
   onEditar,
 }: {
   plan: PlanPreventivo;
   nivel: Nivel;
   equipos: EquipoConPlan[];
+  /** La empresa tiene Almacén: el kit se compara con el stock. */
+  conAlmacen: boolean;
   onCerrar: () => void;
   /** Solo para quien puede escribir. */
   onEditar?: () => void;
@@ -38,6 +42,7 @@ export default function PanelDeNivel({
   const detalle = plan.niveles[`${nivel}`];
   const incluye = nivelQueIncluye(plan, nivel);
   if (!detalle) return null;
+  const kit = detalle.kit ?? [];
   return (
     <PanelDeDetalle etiqueta="Detalle del nivel" titulo="Nivel del plan" onCerrar={onCerrar}>
       <div className="space-y-4">
@@ -105,9 +110,10 @@ export default function PanelDeNivel({
             <section className={`${caja} p-5`}>
               <p className={antetitulo}>Repuestos</p>
               <h3 className="font-semibold text-slate-900">Kit sugerido del servicio</h3>
-              {detalle.repuestos.length === 0 ? (
+              {kit.length > 0 && <KitConStock items={kit} conAlmacen={conAlmacen} />}
+              {detalle.repuestos.length === 0 && kit.length === 0 ? (
                 <p className="mt-3 text-sm text-slate-500">Este nivel no tiene repuestos.</p>
-              ) : (
+              ) : detalle.repuestos.length === 0 ? null : (
                 <ul className="mt-3 flex flex-wrap gap-2">
                   {detalle.repuestos.map((r, i) => (
                     <li

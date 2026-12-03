@@ -8,6 +8,22 @@ export type Nivel = 1 | 2 | 3;
 export type Medida = "horometro" | "odometro";
 export type EstadoPreventivo = "vencido" | "proximo" | "al_dia" | "sin_datos";
 
+/** Un repuesto del catálogo de Almacén que lleva el servicio, visto con el catálogo de hoy. `repuesto` es null si ya
+ *  no está en el catálogo o la empresa no tiene Almacén. */
+export interface ItemDelKit {
+  codigo: string;
+  cantidad: number;
+  repuesto: { id: number; nombre: string; stock: number; precio: number } | null;
+}
+
+export interface NivelDelPlan {
+  tareas: string[];
+  /** Texto sugerido, sin vínculo con Almacén. */
+  repuestos: string[];
+  /** El kit del catálogo; ausente = sin kit. */
+  kit?: ItemDelKit[];
+}
+
 export interface PlanPreventivo {
   id: number;
   tipo_equipo: string;
@@ -15,7 +31,7 @@ export interface PlanPreventivo {
   intervalo: number;
   aviso_antes: number;
   ciclo: Nivel[];
-  niveles: Partial<Record<`${Nivel}`, { tareas: string[]; repuestos: string[] }>>;
+  niveles: Partial<Record<`${Nivel}`, NivelDelPlan>>;
   version: number;
   equipos: number;
 }
@@ -23,6 +39,8 @@ export interface PlanPreventivo {
 export interface ListaDePlanes {
   planes: PlanPreventivo[];
   tiposSinPlan: { tipo: string; equipos: number }[];
+  /** La empresa tiene Almacén: el kit se arma del catálogo. */
+  con_almacen: boolean;
 }
 
 export interface EquipoConPlan {
