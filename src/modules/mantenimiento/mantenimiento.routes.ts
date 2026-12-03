@@ -41,6 +41,7 @@ import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { tieneModulo } from "../../server/shared/utils/modulos";
 import { getTenantId } from "../../server/shared/utils/request";
 import { actividadReciente } from "./mantenimiento.actividad";
+import { indicadoresDeMantenimiento } from "./mantenimiento.indicadores";
 import planesRouter from "./mantenimiento.planes.routes";
 import preventivoRouter from "./mantenimiento.preventivo.routes";
 import { MantenimientoService } from "./mantenimiento.service";
@@ -59,6 +60,21 @@ const filtrosEquiposSchema = z.object({
     .trim()
     .regex(/^(\d{1,12}|sin_area)$/)
     .optional(),
+});
+
+const filtrosIndicadoresSchema = z.object({
+  dias: z.coerce
+    .number()
+    .int()
+    .refine((n) => n === 7 || n === 30 || n === 90, "El periodo es de 7, 30 o 90 días")
+    .default(30),
+  tipo: z.string().trim().max(60).optional(),
+  area: z
+    .string()
+    .trim()
+    .regex(/^(\d{1,12}|sin_area)$/)
+    .optional(),
+  propiedad: z.enum(["propia", "alquilada"]).optional(),
 });
 
 /** Dos personas guardando la misma placa a la vez: la comprobación previa no las ve, el índice único sí. */
@@ -247,6 +263,25 @@ router.get(
     const tenantId = getTenantId(req);
     res.json(
       await withTenant(tenantId, (client) => actividadReciente(client, tenantId, fuentesDe(req)))
+    );
+  })
+);
+
+router.get(
+  "/indicadores",
+  validateQuery(filtrosIndicadoresSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const filtros = req.validatedQuery as z.infer<typeof filtrosIndicadoresSchema>;
+    res.json(
+      await withTenant(tenantId, (client) =>
+        indicadoresDeMantenimiento(
+          client,
+          tenantId,
+          filtros as Parameters<typeof indicadoresDeMantenimiento>[2],
+          fuentesDe(req)
+        )
+      )
     );
   })
 );
