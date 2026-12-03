@@ -355,6 +355,7 @@ export default function PreventivoMantenimiento() {
           plan={plan}
           nivel={nivel}
           equipos={suyos}
+          conAlmacen={datos?.con_almacen ?? false}
           onCerrar={() => setNivel(null)}
           onEditar={puede ? () => abrirFormulario({ editar: plan.id }) : undefined}
         />
@@ -363,6 +364,7 @@ export default function PreventivoMantenimiento() {
         <PanelDeEquipo
           equipo={visto}
           plan={planDelVisto}
+          conAlmacen={datos?.con_almacen ?? false}
           actualizando={actualizando}
           conFormulario={registrando !== null || anulando !== null || anotando !== null}
           onAnular={
@@ -437,6 +439,7 @@ export default function PreventivoMantenimiento() {
           plan={datos.planes.find((p) => p.id === formulario.editar)}
           tipoInicial={formulario.tipo}
           tiposSinPlan={datos.tiposSinPlan.map((t) => t.tipo)}
+          conAlmacen={datos.con_almacen}
           onGuardado={(id) => {
             setFormulario(null);
             setElegido(id);

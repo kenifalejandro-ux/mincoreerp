@@ -356,6 +356,11 @@ export async function estadoDelIperc(id: number): Promise<string | null> {
 }
 
 /** Preventivo (M9): se lee con señal. */
+/** El buscador del catálogo de Almacén para armar el kit de un plan. */
+export const buscarRepuestoDelKit = (q: string) =>
+  conSenal("buscar el repuesto", () =>
+    leer<ResultadoDelCatalogo>(`/planes/catalogo?q=${encodeURIComponent(q)}`)
+  );
 export const listarPlanes = () => conSenal("ver los planes", () => leer<ListaDePlanes>("/planes"));
 export const resumenPreventivo = () =>
   conSenal("ver los planes", () => leer<ResumenPreventivo>("/preventivo"));

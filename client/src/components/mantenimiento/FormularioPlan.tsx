@@ -5,6 +5,8 @@
 import { Plus, X } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
+import EditorDeKit from "./EditorDeKit";
+import type { LineaDeKit } from "./kitDelPlan";
 import { actualizarPlan, crearPlan } from "./mantenimientoApi";
 import { ChipDeNivel } from "./PiezasDePreventivo";
 import {
@@ -35,6 +37,7 @@ export default function FormularioPlan({
   plan,
   tipoInicial,
   tiposSinPlan,
+  conAlmacen,
   onGuardado,
   onRechazado,
   onCerrar,
@@ -44,6 +47,8 @@ export default function FormularioPlan({
   tipoInicial?: string;
   /** Como sugerencias; se puede escribir otro. */
   tiposSinPlan: string[];
+  /** La empresa tiene Almacén: el kit se arma del catálogo. Sin él, el kit que ya tenga el plan se conserva. */
+  conAlmacen: boolean;
   onGuardado: (id: number) => void;
   /** El servidor no aceptó: la lista de atrás se relee (otra persona pudo cambiarla). */
   onRechazado: () => void;
@@ -91,16 +96,22 @@ export default function FormularioPlan({
       niveles: { ...f.niveles, [n]: { ...f.niveles[n], [c]: valor } },
     }));
 
+  const cambiarKit = (n: Nivel, cambio: (antes: LineaDeKit[]) => LineaDeKit[]) =>
+    setForm((f) => ({
+      ...f,
+      niveles: { ...f.niveles, [n]: { ...f.niveles[n], kit: cambio(f.niveles[n].kit) } },
+    }));
+
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     if (enviando.current) return;
-    const problema = problemaDelPlan(form, editando);
+    const problema = problemaDelPlan(form, editando, conAlmacen);
     if (problema) return setError(problema);
     setError(null);
     enviando.current = true;
     setGuardando(true);
     try {
-      const cuerpo = cuerpoDelPlan(form);
+      const cuerpo = cuerpoDelPlan(form, conAlmacen);
       const guardado =
         inicial.id === undefined
           ? await crearPlan(cuerpo)
@@ -267,6 +278,20 @@ export default function FormularioPlan({
                   />
                 </label>
               </div>
+              {conAlmacen ? (
+                <EditorDeKit
+                  nivel={n}
+                  lineas={form.niveles[n].kit}
+                  onCambiar={(cambio) => cambiarKit(n, cambio)}
+                />
+              ) : (
+                form.niveles[n].kit.length > 0 && (
+                  <p className="mt-3 text-xs text-slate-500">
+                    Este nivel tiene {form.niveles[n].kit.length} repuestos del catálogo. Sin
+                    Almacén no se pueden editar, pero se conservan.
+                  </p>
+                )
+              )}
             </fieldset>
           ))}
           <p className="text-xs text-slate-500">

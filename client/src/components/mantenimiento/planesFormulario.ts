@@ -2,6 +2,7 @@
 //
 // El formulario de un plan, sin React: con qué abre, qué le falta y qué se envía. Los límites son espejo de los
 // del servidor (mantenimientoPlanes.schema.ts), que sigue siendo la barrera real.
+import { cuerpoDelKit, lineasDelKit, problemaDelKit, type LineaDeKit } from "./kitDelPlan";
 import type { Medida, Nivel, PlanPreventivo } from "./planesPreventivo";
 
 export const MAX_PASOS = 12;
@@ -17,13 +18,14 @@ export interface FormularioDePlan {
   aviso: string;
   ciclo: Nivel[];
   /** Una tarea o un repuesto por renglón. Se conservan aunque el nivel salga un momento del ciclo. */
-  niveles: Record<Nivel, { tareas: string; repuestos: string }>;
+  niveles: Record<Nivel, { tareas: string; repuestos: string; kit: LineaDeKit[] }>;
 }
 
 export function formularioDelPlan(plan?: PlanPreventivo, tipo = ""): FormularioDePlan {
   const nivel = (n: Nivel) => ({
     tareas: plan?.niveles[`${n}`]?.tareas.join("\n") ?? "",
     repuestos: plan?.niveles[`${n}`]?.repuestos.join("\n") ?? "",
+    kit: lineasDelKit(plan?.niveles[`${n}`]),
   });
   return {
     tipo: plan?.tipo_equipo ?? tipo,
@@ -49,7 +51,11 @@ export const nivelesDelCiclo = (ciclo: Nivel[]) =>
 const entero = (texto: string) => (/^\d+$/.test(texto.trim()) ? Number(texto.trim()) : null);
 
 /** El primer problema que impide guardar, o null. */
-export function problemaDelPlan(f: FormularioDePlan, editando: boolean): string | null {
+export function problemaDelPlan(
+  f: FormularioDePlan,
+  editando: boolean,
+  conAlmacen = false
+): string | null {
   if (!f.tipo.trim()) return "Escribe el tipo de equipo.";
   const intervalo = entero(f.intervalo);
   if (intervalo === null || intervalo < 1 || intervalo > MAX_INTERVALO) {
@@ -71,12 +77,16 @@ export function problemaDelPlan(f: FormularioDePlan, editando: boolean): string 
     if ([...tareas, ...repuestos].some((r) => r.length > MAX_LARGO)) {
       return `En el MP${n} hay un renglón de más de ${MAX_LARGO} caracteres.`;
     }
+    // Sin Almacén el kit no se edita ni se envía: el servidor conserva el que había.
+    const problemaKit = conAlmacen ? problemaDelKit(f.niveles[n].kit, n) : null;
+    if (problemaKit) return problemaKit;
   }
   return null;
 }
 
-/** Lo que se envía: solo los niveles que usa el ciclo. Sin `aviso`, el servidor pone el 10 %. */
-export function cuerpoDelPlan(f: FormularioDePlan) {
+/** Lo que se envía: solo los niveles que usa el ciclo. Sin `aviso`, el servidor pone el 10 %. El kit (solo código y
+ *  cantidad) va únicamente con Almacén. */
+export function cuerpoDelPlan(f: FormularioDePlan, conAlmacen = false) {
   return {
     tipo_equipo: f.tipo.trim(),
     medida: f.medida,
@@ -89,6 +99,8 @@ export function cuerpoDelPlan(f: FormularioDePlan) {
         {
           tareas: renglones(f.niveles[n].tareas),
           repuestos: renglones(f.niveles[n].repuestos),
+          // Con Almacén siempre viaja (también vacío, para poder quitarlo todo); sin él no se manda.
+          ...(conAlmacen ? { kit: cuerpoDelKit(f.niveles[n].kit) } : {}),
         },
       ])
     ),
