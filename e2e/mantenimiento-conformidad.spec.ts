@@ -270,7 +270,11 @@ test("inicia, completa y cancela; un rechazo se relee y sin señal no cambia nad
   await expect(boton(page, "Iniciar")).toBeVisible();
   await context.setOffline(true);
   await boton(page, "Iniciar").click();
-  await expect(panel(page).getByRole("alert")).toContainText("necesita señal");
+  // Sin señal también falla la relectura de los repuestos de la orden (con el mismo «necesita señal»): hay dos avisos y
+  // se busca el de este cambio de estado.
+  await expect(
+    panel(page).getByRole("alert").filter({ hasText: "cambiar el estado de la orden" })
+  ).toContainText("necesita señal");
   await expect(boton(page, "Iniciar")).toBeVisible();
   await boton(page, "Cancelar orden").click();
   const baja = page.getByRole("dialog", { name: "Cancelar la orden" });
