@@ -44,6 +44,48 @@ export interface BarraSemanal {
   fallas: number;
 }
 
+export interface UnidadConFallas {
+  equipo_id: number;
+  placa: string;
+  fallas: number;
+  horas_perdidas: number;
+}
+
+export interface OrdenAntigua {
+  id: number;
+  titulo: string;
+  placa: string | null;
+  dias: number;
+}
+
+/** Los bloques que salen de las órdenes de trabajo; null sin ese módulo. */
+export interface BloquesDeOrdenes {
+  unidades_con_mas_fallas: UnidadConFallas[];
+  correctivo_vs_preventivo: { correctivo: number; preventivo: number };
+  antiguedad: {
+    total: number;
+    de_0_a_1_dias: number;
+    de_2_a_3_dias: number;
+    mas_de_3_dias: number;
+    mas_viejas: OrdenAntigua[];
+  };
+  /** `mecanico` null = sin asignar (viene al final). */
+  carga_por_mecanico: { asignado_a: string | null; mecanico: string | null; ordenes: number }[];
+}
+
+export interface FallaFrecuente {
+  descripcion: string;
+  veces: number;
+  criticas: number;
+}
+
+export interface DisponibilidadDeArea {
+  area_id: number | null;
+  area: string | null;
+  unidades: number;
+  disponibilidad: number | null;
+}
+
 export interface Indicadores {
   periodo: { dias: number; desde: string; hasta: string };
   unidades: number;
@@ -58,6 +100,20 @@ export interface Indicadores {
   } | null;
   horas_perdidas?: number;
   barras: BarraSemanal[] | null;
+  disponibilidad_por_area: DisponibilidadDeArea[] | null;
+  ordenes: BloquesDeOrdenes | null;
+  /** null sin el módulo Checklists. */
+  checklists: { fallas_frecuentes: FallaFrecuente[] } | null;
+}
+
+/** «70 %» de una parte sobre el total; 0 si no hay total. */
+export function porcentajeDe(parte: number, total: number): number {
+  return total > 0 ? Math.round((parte / total) * 100) : 0;
+}
+
+/** «Hoy», «1 día», «5 días». */
+export function textoDeDias(dias: number): string {
+  return dias <= 0 ? "Hoy" : dias === 1 ? "1 día" : `${dias} días`;
 }
 
 /** La consulta del servidor para unos filtros (solo lo que se eligió). */
