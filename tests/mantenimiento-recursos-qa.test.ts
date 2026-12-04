@@ -358,6 +358,10 @@ describe("QA · Recursos conectados de Mantenimiento (M12)", () => {
            FROM (SELECT id FROM ordenes_trabajo WHERE tenant_id = $1 ORDER BY id LIMIT 3000) o`,
         [g.tenant.id]
       );
+      // Sin estadísticas recién insertadas Postgres elige mal el plan (4,6 s en vez de 60 ms) y el tiempo depende
+      // de si el autovacuum alcanzó a analizar: en producción las tablas crecen de a poco y se analizan solas.
+      await sql(g, "ANALYZE ordenes_trabajo");
+      await sql(g, "ANALYZE orden_trabajo_repuestos");
       const t0 = Date.now();
       const al = await almacen(ag);
       const tAl = Date.now() - t0;
