@@ -24,6 +24,7 @@ import {
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import AlmacenMantenimiento from "./AlmacenMantenimiento";
 import BarraSuperiorMantenimiento from "./BarraSuperiorMantenimiento";
 import type { DestinoDelCentro } from "./centroDeMantenimiento";
 import CentroDeMantenimiento from "./CentroDeMantenimiento";
@@ -45,6 +46,7 @@ import type { FiltrosDeOrdenes } from "./ordenesMantenimiento";
 import OrdenesMantenimiento from "./OrdenesMantenimiento";
 import { marcarPreventivoVisto, preventivoEsNuevo } from "./planesPreventivo";
 import PreventivoMantenimiento from "./PreventivoMantenimiento";
+import { almacenEsNuevo, marcarAlmacenVisto } from "./recursosAlmacen";
 import {
   esRutaDeMantenimiento,
   leerRuta,
@@ -121,7 +123,8 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
   // Escribir la dirección de un módulo que no se tiene no abre su pantalla: se ve el Centro.
   const sinModulo =
     (seccion === "checklists" && !tieneModulo(usuario, "checklists")) ||
-    (seccion === "ordenes" && !tieneModulo(usuario, "ordenes_trabajo"));
+    (seccion === "ordenes" && !tieneModulo(usuario, "ordenes_trabajo")) ||
+    (seccion === "almacen" && !tieneModulo(usuario, "repuestos"));
   const visible: SeccionDeRuta = sinModulo ? "centro" : seccion;
 
   // Solo vale la última lectura pedida: una respuesta lenta de antes no pisa a la nueva.
@@ -296,6 +299,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                       if (e.id === "ordenes") marcarOrdenesVisto();
                       if (e.id === "preventivo") marcarPreventivoVisto();
                       if (e.id === "indicadores") marcarIndicadoresVisto();
+                      if (e.id === "almacen") marcarAlmacenVisto();
                       irA(e.id);
                     }}
                     disabled={e.pronto}
@@ -329,7 +333,8 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                       (e.id === "checklists" && checklistsEsNuevo()) ||
                       (e.id === "ordenes" && ordenesEsNuevo()) ||
                       (e.id === "preventivo" && preventivoEsNuevo()) ||
-                      (e.id === "indicadores" && indicadoresEsNuevo())) && (
+                      (e.id === "indicadores" && indicadoresEsNuevo()) ||
+                      (e.id === "almacen" && almacenEsNuevo())) && (
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
                           activo ? "bg-[#0A1014] text-[#BADC1E]" : "bg-[#BADC1E] text-[#0A1014]"
@@ -431,6 +436,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
           )}
           {visible === "preventivo" && <PreventivoMantenimiento />}
           {visible === "indicadores" && <IndicadoresMantenimiento />}
+          {visible === "almacen" && <AlmacenMantenimiento />}
           {visible === "equipos" && (
             <EquiposMantenimiento
               key={entrada.veces}
