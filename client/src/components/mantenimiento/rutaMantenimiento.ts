@@ -9,13 +9,21 @@
 //   /mantenimiento/ordenes  Órdenes de trabajo
 //   /mantenimiento/preventivo  Mantenimiento preventivo
 //   /mantenimiento/indicadores  Indicadores
+//   /mantenimiento/almacen  Recursos conectados · Almacén
 //   /mantenimiento/configuracion  Configuración
 //
 // Lógica pura, sin React ni `window`. Una dirección que no se entiende se lee como el Centro, nunca rompe.
 // Qué sección puede ver cada persona NO se decide acá: lo decide el ecosistema.
 
 export type SeccionDeRuta =
-  "centro" | "equipos" | "checklists" | "ordenes" | "preventivo" | "indicadores" | "configuracion";
+  | "centro"
+  | "equipos"
+  | "checklists"
+  | "ordenes"
+  | "preventivo"
+  | "indicadores"
+  | "almacen"
+  | "configuracion";
 
 export interface EstadoDeRuta {
   seccion: SeccionDeRuta;
@@ -31,6 +39,7 @@ const SLUG_DE_SECCION: Record<SeccionDeRuta, string> = {
   ordenes: "ordenes",
   preventivo: "preventivo",
   indicadores: "indicadores",
+  almacen: "almacen",
   configuracion: "configuracion",
 };
 
@@ -41,6 +50,7 @@ const ETIQUETA_DE_SECCION: Record<SeccionDeRuta, string> = {
   ordenes: "Órdenes de trabajo",
   preventivo: "Mantenimiento preventivo",
   indicadores: "Indicadores",
+  almacen: "Almacén",
   configuracion: "Configuración",
 };
 

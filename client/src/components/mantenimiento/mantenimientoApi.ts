@@ -28,6 +28,7 @@ import type {
   ResumenPreventivo,
   ServicioRegistrado,
 } from "./planesPreventivo";
+import type { RecursosDeAlmacen } from "./recursosAlmacen";
 import type {
   LineaDeRepuesto,
   RepuestosDeLaOrden,
@@ -188,6 +189,9 @@ export interface ChecklistsDelCentro {
 }
 export const indicadoresMantenimiento = (filtros: FiltrosDeIndicadores) =>
   leer<Indicadores>(`/indicadores${consultaDe(filtros)}`);
+
+/** Lo que le importa a Mantenimiento del Almacén (M12). Solo para quien tiene el módulo; sin él el servidor dice 403. */
+export const recursosDeAlmacen = () => leer<RecursosDeAlmacen>("/recursos/almacen");
 
 export const resumenMantenimiento = () => leer<ResumenMantenimiento>("/resumen");
 

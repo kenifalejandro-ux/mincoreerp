@@ -73,7 +73,7 @@ const GRUPOS: GrupoDelMenu[] = [
         id: "almacen",
         label: "Almacén",
         icono: "almacen",
-        pronto: true,
+        pronto: false,
         requiereModulo: "repuestos",
       },
       {
@@ -104,6 +104,7 @@ export function esSeccion(id: string): id is SeccionDeRuta {
     "ordenes",
     "preventivo",
     "indicadores",
+    "almacen",
     "configuracion",
   ].includes(id);
 }
@@ -114,8 +115,8 @@ export function insigniaDe(id: string, porImportar: number): number | null {
   return id === "equipos" && porImportar > 0 ? porImportar : null;
 }
 
-/** Cuántos módulos vecinos comparten datos con el ecosistema hoy: solo Flota, que comparte el maestro de
- *  equipos. Los demás se cuentan cuando de verdad se integren. */
+/** Cuántos módulos vecinos comparten datos con el ecosistema hoy: Flota (el maestro de equipos) y Almacén (su
+ *  pantalla de recursos conectados). Los demás se cuentan cuando de verdad se integren. */
 export function modulosIntegrados(usuario: { modulosPermitidos: string[] } | null | undefined) {
-  return tieneModulo(usuario, "flota") ? 1 : 0;
+  return ["flota", "repuestos"].filter((m) => tieneModulo(usuario, m)).length;
 }
