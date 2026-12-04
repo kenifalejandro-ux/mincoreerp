@@ -1,0 +1,227 @@
+// client/src/components/mantenimiento/BloquesDeIndicadores.tsx
+//
+// Los bloques de abajo de «Indicadores» (M11): fallas más frecuentes, unidades con más fallas, órdenes abiertas
+// por antigüedad, correctivo contra preventivo, carga por mecánico, disponibilidad por área y horas perdidas.
+// Solo dibuja lo que manda el servidor.
+//
+// Autonomía: cada grupo llega en null si la empresa no tiene su módulo (Órdenes de trabajo o Checklists); ese
+// grupo simplemente no se dibuja, sin error ni hueco.
+import type { ReactNode } from "react";
+
+import {
+  altoDeBarra,
+  porcentajeDe,
+  textoDeDias,
+  textoDeValor,
+  type Indicadores,
+} from "./indicadoresMantenimiento";
+
+function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section
+      aria-label={titulo}
+      className="min-w-0 rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
+    >
+      <h3 className="text-sm font-semibold text-slate-700">{titulo}</h3>
+      <div className="mt-3">{children}</div>
+    </section>
+  );
+}
+
+const Vacio = ({ texto }: { texto: string }) => <p className="text-sm text-slate-500">{texto}</p>;
+
+/** Una fila: etiqueta a la izquierda, cifra a la derecha y una barra proporcional al máximo de su lista. */
+function Fila({
+  etiqueta,
+  cifra,
+  valor,
+  maximo,
+}: {
+  etiqueta: string;
+  cifra: string;
+  valor: number | null;
+  maximo: number;
+}) {
+  return (
+    <li className="py-1.5">
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="min-w-0 truncate text-slate-700" title={etiqueta}>
+          {etiqueta}
+        </span>
+        <span className="shrink-0 font-semibold text-slate-900">{cifra}</span>
+      </div>
+      <div className="mt-1 h-1.5 rounded bg-slate-100" aria-hidden="true">
+        <div
+          className="h-full rounded bg-[#84cc16]"
+          style={{ width: `${valor === null ? 0 : altoDeBarra(valor, maximo)}%` }}
+        />
+      </div>
+    </li>
+  );
+}
+
+const maximoDe = (valores: number[]) => Math.max(0, ...valores);
+
+export default function BloquesDeIndicadores({ datos }: { datos: Indicadores }) {
+  const { ordenes, checklists, disponibilidad_por_area: porArea } = datos;
+  const cvp = ordenes?.correctivo_vs_preventivo;
+  const totalCvp = cvp ? cvp.correctivo + cvp.preventivo : 0;
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {datos.horas_perdidas !== undefined && (
+        <Bloque titulo="Horas perdidas por fallas">
+          <p className="text-3xl font-bold text-slate-900">
+            {textoDeValor(datos.horas_perdidas, "h")}
+          </p>
+          <p className="mt-1 text-xs text-slate-500">
+            Desde que se abre la orden correctiva hasta que se cierra, dentro del periodo.
+          </p>
+        </Bloque>
+      )}
+
+      {cvp && (
+        <Bloque titulo="Correctivo vs preventivo">
+          {totalCvp === 0 ? (
+            <Vacio texto="No hubo órdenes en el periodo." />
+          ) : (
+            <ul>
+              <Fila
+                etiqueta="Correctivo"
+                cifra={`${cvp.correctivo} (${porcentajeDe(cvp.correctivo, totalCvp)} %)`}
+                valor={cvp.correctivo}
+                maximo={totalCvp}
+              />
+              <Fila
+                etiqueta="Preventivo"
+                cifra={`${cvp.preventivo} (${porcentajeDe(cvp.preventivo, totalCvp)} %)`}
+                valor={cvp.preventivo}
+                maximo={totalCvp}
+              />
+            </ul>
+          )}
+        </Bloque>
+      )}
+
+      {ordenes && (
+        <Bloque titulo="Órdenes abiertas por antigüedad">
+          {ordenes.antiguedad.total === 0 ? (
+            <Vacio texto="No hay órdenes abiertas." />
+          ) : (
+            <>
+              <ul>
+                {(
+                  [
+                    ["0 a 1 día", ordenes.antiguedad.de_0_a_1_dias],
+                    ["2 a 3 días", ordenes.antiguedad.de_2_a_3_dias],
+                    ["Más de 3 días", ordenes.antiguedad.mas_de_3_dias],
+                  ] as const
+                ).map(([etiqueta, n]) => (
+                  <Fila
+                    key={etiqueta}
+                    etiqueta={etiqueta}
+                    cifra={String(n)}
+                    valor={n}
+                    maximo={ordenes.antiguedad.total}
+                  />
+                ))}
+              </ul>
+              <p className="mt-3 text-xs font-semibold text-slate-500">Las más viejas</p>
+              <ul className="mt-1 text-sm text-slate-700">
+                {ordenes.antiguedad.mas_viejas.map((o) => (
+                  <li key={o.id} className="flex justify-between gap-3 py-0.5">
+                    <span className="min-w-0 truncate">
+                      {o.placa ? `${o.placa} · ` : ""}
+                      {o.titulo}
+                    </span>
+                    <span className="shrink-0 text-slate-500">{textoDeDias(o.dias)}</span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </Bloque>
+      )}
+
+      {ordenes && (
+        <Bloque titulo="Unidades con más fallas">
+          {ordenes.unidades_con_mas_fallas.length === 0 ? (
+            <Vacio texto="Ninguna unidad tuvo fallas en el periodo." />
+          ) : (
+            <ul>
+              {ordenes.unidades_con_mas_fallas.map((u) => (
+                <Fila
+                  key={u.equipo_id}
+                  etiqueta={u.placa}
+                  cifra={`${u.fallas} ${u.fallas === 1 ? "falla" : "fallas"} · ${textoDeValor(u.horas_perdidas, "h")}`}
+                  valor={u.fallas}
+                  maximo={maximoDe(ordenes.unidades_con_mas_fallas.map((x) => x.fallas))}
+                />
+              ))}
+            </ul>
+          )}
+        </Bloque>
+      )}
+
+      {ordenes && (
+        <Bloque titulo="Carga por mecánico">
+          {ordenes.carga_por_mecanico.length === 0 ? (
+            <Vacio texto="No hay órdenes abiertas." />
+          ) : (
+            <ul>
+              {ordenes.carga_por_mecanico.map((m) => (
+                <Fila
+                  key={m.asignado_a ?? "sin_asignar"}
+                  etiqueta={m.asignado_a === null ? "Sin asignar" : (m.mecanico ?? "Sin nombre")}
+                  cifra={`${m.ordenes} ${m.ordenes === 1 ? "orden" : "órdenes"}`}
+                  valor={m.ordenes}
+                  maximo={maximoDe(ordenes.carga_por_mecanico.map((x) => x.ordenes))}
+                />
+              ))}
+            </ul>
+          )}
+        </Bloque>
+      )}
+
+      {porArea && (
+        <Bloque titulo="Disponibilidad por área">
+          {porArea.length === 0 ? (
+            <Vacio texto="No hay unidades con estos filtros." />
+          ) : (
+            <ul>
+              {porArea.map((a) => (
+                <Fila
+                  key={a.area_id ?? "sin_area"}
+                  etiqueta={`${a.area ?? "Sin área"} (${a.unidades})`}
+                  cifra={textoDeValor(a.disponibilidad, "%")}
+                  valor={a.disponibilidad}
+                  maximo={100}
+                />
+              ))}
+            </ul>
+          )}
+        </Bloque>
+      )}
+
+      {checklists && (
+        <Bloque titulo="Fallas más frecuentes (Checklists)">
+          {checklists.fallas_frecuentes.length === 0 ? (
+            <Vacio texto="Ningún ítem se marcó en mal estado en el periodo." />
+          ) : (
+            <ul>
+              {checklists.fallas_frecuentes.map((f) => (
+                <Fila
+                  key={f.descripcion}
+                  etiqueta={f.descripcion}
+                  cifra={`${f.veces} ${f.veces === 1 ? "vez" : "veces"}${f.criticas ? ` · ${f.criticas} crít.` : ""}`}
+                  valor={f.veces}
+                  maximo={maximoDe(checklists.fallas_frecuentes.map((x) => x.veces))}
+                />
+              ))}
+            </ul>
+          )}
+        </Bloque>
+      )}
+    </div>
+  );
+}

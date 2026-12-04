@@ -8,6 +8,7 @@
 // solo queda el cumplimiento del preventivo, que es de este mismo módulo.
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import BloquesDeIndicadores from "./BloquesDeIndicadores";
 import {
   altoDeBarra,
   etiquetaDeSemana,
@@ -334,6 +335,7 @@ export default function IndicadoresMantenimiento() {
               nota="Valor de hoy, no del periodo."
             />
           </div>
+          <BloquesDeIndicadores datos={datos} />
         </>
       )}
     </div>
