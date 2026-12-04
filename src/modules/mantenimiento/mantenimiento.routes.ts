@@ -42,7 +42,7 @@ import { tieneModulo } from "../../server/shared/utils/modulos";
 import { getTenantId } from "../../server/shared/utils/request";
 import { actividadReciente } from "./mantenimiento.actividad";
 import { indicadoresDeMantenimiento } from "./mantenimiento.indicadores";
-import { recursosDeAlmacen, recursosDeIperc } from "./mantenimiento.recursos";
+import { recursosDeAlmacen, recursosDeIperc, resumenDeIperc } from "./mantenimiento.recursos";
 import planesRouter from "./mantenimiento.planes.routes";
 import preventivoRouter from "./mantenimiento.preventivo.routes";
 import { MantenimientoService } from "./mantenimiento.service";
@@ -315,6 +315,19 @@ router.get(
     res.json(
       await withTenant(tenantId, (client) =>
         recursosDeIperc(client, tenantId, { conOrdenes: fuentesDe(req).conOrdenes })
+      )
+    );
+  })
+);
+
+router.get(
+  "/recursos/iperc/resumen",
+  soloConModulo("iperc"),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    res.json(
+      await withTenant(tenantId, (client) =>
+        resumenDeIperc(client, tenantId, { conOrdenes: fuentesDe(req).conOrdenes })
       )
     );
   })

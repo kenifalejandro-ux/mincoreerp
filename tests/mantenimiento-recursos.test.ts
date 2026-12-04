@@ -260,6 +260,27 @@ describe("Recursos conectados de Mantenimiento (M12)", () => {
     });
   });
 
+  it("resumen del IPERC: las mismas cifras sin la lista; sin Órdenes, null; sin IPERC, 403", async () => {
+    const lista = await iperc(admin);
+    const r = await admin.get(`${R}/recursos/iperc/resumen`);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toEqual({ con_ordenes: true, cifras: lista.body.cifras });
+    expect(r.body.cifras.sin_autorizacion).toBeGreaterThanOrEqual(1);
+
+    const sin = await adminSinOrdenes.get(`${R}/recursos/iperc/resumen`);
+    expect(sin.body).toEqual({
+      con_ordenes: false,
+      cifras: { autorizados: null, pendientes: null, sin_autorizacion: null },
+    });
+    expect((await adminSolo.get(`${R}/recursos/iperc/resumen`)).status).toBe(403);
+    // Otra empresa: nada de esta.
+    expect((await adminOtra.get(`${R}/recursos/iperc/resumen`)).body.cifras).toEqual({
+      autorizados: 0,
+      pendientes: 0,
+      sin_autorizacion: 0,
+    });
+  });
+
   it("otra empresa no ve las órdenes ni los repuestos de esta", async () => {
     const a = await almacen(adminOtra);
     const i = await iperc(adminOtra);

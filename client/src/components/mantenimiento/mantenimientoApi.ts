@@ -29,6 +29,7 @@ import type {
   ServicioRegistrado,
 } from "./planesPreventivo";
 import type { RecursosDeAlmacen } from "./recursosAlmacen";
+import type { RecursosDeIperc, ResumenDeIperc } from "./recursosIperc";
 import type {
   LineaDeRepuesto,
   RepuestosDeLaOrden,
@@ -192,6 +193,10 @@ export const indicadoresMantenimiento = (filtros: FiltrosDeIndicadores) =>
 
 /** Lo que le importa a Mantenimiento del Almacén (M12). Solo para quien tiene el módulo; sin él el servidor dice 403. */
 export const recursosDeAlmacen = () => leer<RecursosDeAlmacen>("/recursos/almacen");
+/** Cómo está la autorización de seguridad de las órdenes (M12). Solo para quien tiene IPERC; sin él, 403. */
+export const recursosDeIperc = () => leer<RecursosDeIperc>("/recursos/iperc");
+/** Solo las cifras: es lo que lleva la insignia del menú. */
+export const resumenDeIperc = () => leer<ResumenDeIperc>("/recursos/iperc/resumen");
 
 export const resumenMantenimiento = () => leer<ResumenMantenimiento>("/resumen");
 

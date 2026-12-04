@@ -34,12 +34,18 @@ import ConfiguracionMantenimiento from "./ConfiguracionMantenimiento";
 import EquiposMantenimiento from "./EquiposMantenimiento";
 import { indicadoresEsNuevo, marcarIndicadoresVisto } from "./indicadoresMantenimiento";
 import IndicadoresMantenimiento from "./IndicadoresMantenimiento";
-import { resumenMantenimiento, type ResumenMantenimiento } from "./mantenimientoApi";
+import IpercMantenimiento from "./IpercMantenimiento";
+import {
+  resumenDeIperc,
+  resumenMantenimiento,
+  type ResumenMantenimiento,
+} from "./mantenimientoApi";
 import {
   esSeccion,
   gruposDelMenu,
   insigniaDe,
   modulosIntegrados,
+  textoDeInsignia,
   type IconoDeMenu,
 } from "./menuMantenimiento";
 import type { FiltrosDeOrdenes } from "./ordenesMantenimiento";
@@ -47,6 +53,7 @@ import OrdenesMantenimiento from "./OrdenesMantenimiento";
 import { marcarPreventivoVisto, preventivoEsNuevo } from "./planesPreventivo";
 import PreventivoMantenimiento from "./PreventivoMantenimiento";
 import { almacenEsNuevo, marcarAlmacenVisto } from "./recursosAlmacen";
+import { insigniaDeIperc, ipercEsNuevo, marcarIpercVisto } from "./recursosIperc";
 import {
   esRutaDeMantenimiento,
   leerRuta,
@@ -124,7 +131,8 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
   const sinModulo =
     (seccion === "checklists" && !tieneModulo(usuario, "checklists")) ||
     (seccion === "ordenes" && !tieneModulo(usuario, "ordenes_trabajo")) ||
-    (seccion === "almacen" && !tieneModulo(usuario, "repuestos"));
+    (seccion === "almacen" && !tieneModulo(usuario, "repuestos")) ||
+    (seccion === "iperc" && !tieneModulo(usuario, "iperc"));
   const visible: SeccionDeRuta = sinModulo ? "centro" : seccion;
 
   // Solo vale la última lectura pedida: una respuesta lenta de antes no pisa a la nueva.
@@ -141,6 +149,22 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
         setErrorDelResumen(e instanceof Error ? e.message : "Error");
       });
   }, []);
+
+  // La insignia de IPERC: solo se pide si la persona tiene el módulo; si falla, el menú queda sin número.
+  const [sinAutorizacion, setSinAutorizacion] = useState<number | null>(null);
+  const conIperc = tieneModulo(usuario, "iperc");
+  const ultimaDeIperc = useRef(0);
+  useEffect(() => {
+    if (!conIperc) return;
+    const esta = ++ultimaDeIperc.current;
+    resumenDeIperc()
+      .then((r) => {
+        if (esta === ultimaDeIperc.current) setSinAutorizacion(insigniaDeIperc(r));
+      })
+      .catch(() => {
+        if (esta === ultimaDeIperc.current) setSinAutorizacion(null);
+      });
+  }, [conIperc, seccion]);
 
   // Se lee al abrir y cada vez que se cambia de sección: el Centro y la insignia no se quedan con lo de antes
   // (por ejemplo, equipos que registró otra persona mientras el ecosistema estaba abierto).
@@ -288,7 +312,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
               {g.entradas.map((e) => {
                 const Icono = ICONOS[e.icono];
                 const activo = !e.pronto && visible === e.id;
-                const insignia = insigniaDe(e.id, resumen?.por_importar ?? 0);
+                const insignia = insigniaDe(e.id, resumen?.por_importar ?? 0, sinAutorizacion);
                 return (
                   <button
                     key={e.id}
@@ -300,6 +324,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                       if (e.id === "preventivo") marcarPreventivoVisto();
                       if (e.id === "indicadores") marcarIndicadoresVisto();
                       if (e.id === "almacen") marcarAlmacenVisto();
+                      if (e.id === "iperc") marcarIpercVisto();
                       irA(e.id);
                     }}
                     disabled={e.pronto}
@@ -334,7 +359,8 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                       (e.id === "ordenes" && ordenesEsNuevo()) ||
                       (e.id === "preventivo" && preventivoEsNuevo()) ||
                       (e.id === "indicadores" && indicadoresEsNuevo()) ||
-                      (e.id === "almacen" && almacenEsNuevo())) && (
+                      (e.id === "almacen" && almacenEsNuevo()) ||
+                      (e.id === "iperc" && ipercEsNuevo())) && (
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
                           activo ? "bg-[#0A1014] text-[#BADC1E]" : "bg-[#BADC1E] text-[#0A1014]"
@@ -345,7 +371,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                     )}
                     {insignia !== null && (
                       <span
-                        aria-label={`${insignia} por completar`}
+                        aria-label={textoDeInsignia(e.id, insignia)}
                         className="min-w-5 h-5 px-1.5 rounded-full bg-[#BADC1E] text-[#0A1014] text-[11px] font-bold grid place-items-center"
                       >
                         {insignia}
@@ -437,6 +463,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
           {visible === "preventivo" && <PreventivoMantenimiento />}
           {visible === "indicadores" && <IndicadoresMantenimiento />}
           {visible === "almacen" && <AlmacenMantenimiento />}
+          {visible === "iperc" && <IpercMantenimiento />}
           {visible === "equipos" && (
             <EquiposMantenimiento
               key={entrada.veces}

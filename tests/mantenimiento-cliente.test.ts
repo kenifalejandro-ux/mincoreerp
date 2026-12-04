@@ -61,6 +61,7 @@ import {
   gruposDelMenu,
   insigniaDe,
   modulosIntegrados,
+  textoDeInsignia,
 } from "../client/src/components/mantenimiento/menuMantenimiento";
 import {
   etiquetaDelPerfil,
@@ -148,12 +149,13 @@ describe("direcciones del ecosistema", () => {
   });
 
   it("rutaDe es la inversa de leerRuta y el título nombra la sección", () => {
-    for (const seccion of ["centro", "equipos", "almacen"] as const) {
+    for (const seccion of ["centro", "equipos", "almacen", "iperc"] as const) {
       expect(leerRuta(rutaDe({ seccion }))).toEqual({ seccion });
     }
     expect(rutaDe({ seccion: "centro" })).toBe("/mantenimiento");
     expect(rutaDe({ seccion: "equipos" })).toBe("/mantenimiento/equipos");
     expect(rutaDe({ seccion: "almacen" })).toBe("/mantenimiento/almacen");
+    expect(rutaDe({ seccion: "iperc" })).toBe("/mantenimiento/iperc");
     expect(tituloDeRuta({ seccion: "equipos" })).toBe("Equipos · Gestión de mantenimiento");
   });
 });
@@ -620,7 +622,7 @@ describe("menú del ecosistema (como la maqueta)", () => {
     expect(esSeccion("preventivo")).toBe(true);
     expect(esSeccion("indicadores")).toBe(true);
     expect(esSeccion("almacen")).toBe(true);
-    expect(esSeccion("iperc")).toBe(false);
+    expect(esSeccion("iperc")).toBe(true);
     expect(esSeccion("historial")).toBe(false);
     expect(insigniaDe("equipos", 3)).toBe(3);
     expect(insigniaDe("equipos", 0)).toBeNull();
@@ -634,16 +636,35 @@ describe("menú del ecosistema (como la maqueta)", () => {
     expect(modulosIntegrados({ modulosPermitidos: ["mantenimiento", "flota", "repuestos"] })).toBe(
       2
     );
-    // IPERC todavía no tiene su pantalla: no cuenta.
-    expect(modulosIntegrados({ modulosPermitidos: ["mantenimiento", "iperc"] })).toBe(0);
+    expect(modulosIntegrados({ modulosPermitidos: ["mantenimiento", "iperc"] })).toBe(1);
+    expect(
+      modulosIntegrados({ modulosPermitidos: ["mantenimiento", "flota", "repuestos", "iperc"] })
+    ).toBe(3);
+    // Un módulo que no comparte datos con el ecosistema no cuenta.
+    expect(modulosIntegrados({ modulosPermitidos: ["mantenimiento", "checklists"] })).toBe(0);
   });
 
-  it("Almacén abre (ya no es «Pronto») y solo existe con el módulo", () => {
-    const almacen = gruposDelMenu({ modulosPermitidos: ["mantenimiento", "repuestos"] })
-      .flatMap((g) => g.entradas)
-      .find((e) => e.id === "almacen");
-    expect(almacen?.pronto).toBe(false);
+  it("Almacén e IPERC abren (ya no son «Pronto») y solo existen con su módulo", () => {
+    const entrada = (modulos: string[], id: string) =>
+      gruposDelMenu({ modulosPermitidos: modulos })
+        .flatMap((g) => g.entradas)
+        .find((e) => e.id === id);
+    expect(entrada(["mantenimiento", "repuestos"], "almacen")?.pronto).toBe(false);
+    expect(entrada(["mantenimiento", "iperc"], "iperc")?.pronto).toBe(false);
     expect(entradas(["mantenimiento", "iperc"])).not.toContain("almacen");
+    expect(entradas(["mantenimiento", "repuestos"])).not.toContain("iperc");
+  });
+
+  it("la insignia de IPERC cuenta las órdenes sin autorización; las demás entradas no la llevan", () => {
+    expect(insigniaDe("iperc", 0, 4)).toBe(4);
+    expect(insigniaDe("iperc", 0, 0)).toBeNull();
+    expect(insigniaDe("iperc", 0, null)).toBeNull();
+    // Lo de Equipos no se mezcla con lo de IPERC.
+    expect(insigniaDe("equipos", 3, 9)).toBe(3);
+    expect(insigniaDe("iperc", 3, null)).toBeNull();
+    expect(insigniaDe("almacen", 3, 9)).toBeNull();
+    expect(textoDeInsignia("iperc", 4)).toBe("4 sin autorización");
+    expect(textoDeInsignia("equipos", 3)).toBe("3 por completar");
   });
 });
 
