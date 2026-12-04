@@ -1112,6 +1112,13 @@ export const MODULOS: ModuloDefinicion[] = [
           creado_por: "usuarios",
         },
       },
+      // Historial diario (0215): una foto por unidad y día. La unidad y el área NO son FK en la base (la foto
+      // sobrevive a quitarlas) pero se declaran aquí para remapearlas al clonar.
+      {
+        nombre: "mantenimiento_historial_diario",
+        pk: "serial",
+        fks: { equipo_id: "equipos", area_id: "mantenimiento_areas" },
+      },
     ],
     // Los datos apuntan al área con ON DELETE SET NULL (no cascadea): las dos se vacían explícitamente, y la
     // configuración, que no cuelga de ninguna, también.
@@ -1122,6 +1129,7 @@ export const MODULOS: ModuloDefinicion[] = [
       "mantenimiento_planes",
       "mantenimiento_servicios",
       "mantenimiento_programaciones",
+      "mantenimiento_historial_diario",
     ],
     // Los equipos que se registran desde aquí cuentan contra el tope de unidades de la empresa, igual que los
     // de «Registro de unidades»: es la misma tabla. Recurso propio (no el de Flota) para que cada puerta mida con

@@ -67,7 +67,7 @@ function conMeta(valor: number | null, meta: number, mayorEsMejor: boolean) {
 }
 
 /** Lo que pasó con las órdenes correctivas de estas unidades entre `desde` y `hasta`. */
-async function ventana(
+export async function ventana(
   client: PoolClient,
   tenantId: string,
   ids: number[],
