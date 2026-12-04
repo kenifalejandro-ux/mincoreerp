@@ -12,7 +12,7 @@
  * Cada cambio deja quién lo hizo y qué ids toca en la auditoría de la empresa (sin copiar los datos del
  * equipo); quitar un equipo guarda además el motivo.
  */
-import { Router, type Request, type Response } from "express";
+import { Router, type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 
 import { withTenant } from "../../server/config/database";
@@ -42,6 +42,7 @@ import { tieneModulo } from "../../server/shared/utils/modulos";
 import { getTenantId } from "../../server/shared/utils/request";
 import { actividadReciente } from "./mantenimiento.actividad";
 import { indicadoresDeMantenimiento } from "./mantenimiento.indicadores";
+import { recursosDeAlmacen, recursosDeIperc } from "./mantenimiento.recursos";
 import planesRouter from "./mantenimiento.planes.routes";
 import preventivoRouter from "./mantenimiento.preventivo.routes";
 import { MantenimientoService } from "./mantenimiento.service";
@@ -281,6 +282,39 @@ router.get(
           filtros as Parameters<typeof indicadoresDeMantenimiento>[2],
           fuentesDe(req)
         )
+      )
+    );
+  })
+);
+
+/** «Recursos conectados» (M12): solo se abre a quien TIENE ese módulo. La pantalla ni siquiera dibuja la entrada
+ *  sin él; esto cubre la llamada directa. */
+const soloConModulo = (modulo: string) => (req: Request, _res: Response, next: NextFunction) =>
+  tieneModulo(req.usuario, modulo)
+    ? next()
+    : next(new AppError(403, "Tu usuario no tiene acceso a este módulo"));
+
+router.get(
+  "/recursos/almacen",
+  soloConModulo("repuestos"),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    res.json(
+      await withTenant(tenantId, (client) =>
+        recursosDeAlmacen(client, tenantId, { conOrdenes: fuentesDe(req).conOrdenes })
+      )
+    );
+  })
+);
+
+router.get(
+  "/recursos/iperc",
+  soloConModulo("iperc"),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    res.json(
+      await withTenant(tenantId, (client) =>
+        recursosDeIperc(client, tenantId, { conOrdenes: fuentesDe(req).conOrdenes })
       )
     );
   })
