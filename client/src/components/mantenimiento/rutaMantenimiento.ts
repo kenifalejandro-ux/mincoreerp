@@ -10,6 +10,7 @@
 //   /mantenimiento/preventivo  Mantenimiento preventivo
 //   /mantenimiento/indicadores  Indicadores
 //   /mantenimiento/almacen  Recursos conectados · Almacén
+//   /mantenimiento/iperc  Recursos conectados · Seguridad · IPERC
 //   /mantenimiento/configuracion  Configuración
 //
 // Lógica pura, sin React ni `window`. Una dirección que no se entiende se lee como el Centro, nunca rompe.
@@ -23,6 +24,7 @@ export type SeccionDeRuta =
   | "preventivo"
   | "indicadores"
   | "almacen"
+  | "iperc"
   | "configuracion";
 
 export interface EstadoDeRuta {
@@ -40,6 +42,7 @@ const SLUG_DE_SECCION: Record<SeccionDeRuta, string> = {
   preventivo: "preventivo",
   indicadores: "indicadores",
   almacen: "almacen",
+  iperc: "iperc",
   configuracion: "configuracion",
 };
 
@@ -51,6 +54,7 @@ const ETIQUETA_DE_SECCION: Record<SeccionDeRuta, string> = {
   preventivo: "Mantenimiento preventivo",
   indicadores: "Indicadores",
   almacen: "Almacén",
+  iperc: "Seguridad · IPERC",
   configuracion: "Configuración",
 };
 

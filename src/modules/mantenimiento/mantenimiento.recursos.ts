@@ -162,6 +162,37 @@ const DESDE_ORDENES = `FROM ordenes_trabajo o
 
 export type EstadoDelIperc = "autorizado" | "pendiente" | "sin_autorizacion";
 
+/** Cuántas órdenes de la ventana hay en cada estado del IPERC. Lo comparten la vista y el resumen del menú. */
+async function conteoDeIperc(client: PoolClient, tenantId: string) {
+  const conteo = await client.query<{ estado: EstadoDelIperc; n: number }>(
+    `SELECT ${ESTADO_DEL_IPERC} AS estado, count(*)::int AS n
+       ${DESDE_ORDENES}
+      WHERE o.tenant_id = $1 AND ${VENTANA}
+      GROUP BY 1`,
+    [tenantId]
+  );
+  const n = (e: EstadoDelIperc) => conteo.rows.find((x) => x.estado === e)?.n ?? 0;
+  return {
+    autorizados: n("autorizado"),
+    pendientes: n("pendiente"),
+    sin_autorizacion: n("sin_autorizacion"),
+  };
+}
+
+/** Solo las cifras, sin la lista: es lo que lleva la insignia del menú. Sin Órdenes de trabajo van en `null`. */
+export async function resumenDeIperc(
+  client: PoolClient,
+  tenantId: string,
+  fuentes: FuentesDeRecursos
+) {
+  return {
+    con_ordenes: fuentes.conOrdenes,
+    cifras: fuentes.conOrdenes
+      ? await conteoDeIperc(client, tenantId)
+      : { autorizados: null, pendientes: null, sin_autorizacion: null },
+  };
+}
+
 export async function recursosDeIperc(
   client: PoolClient,
   tenantId: string,
@@ -181,14 +212,7 @@ export async function recursosDeIperc(
       total_ordenes: 0,
     };
   }
-  const conteo = await client.query<{ estado: EstadoDelIperc; n: number }>(
-    `SELECT ${ESTADO_DEL_IPERC} AS estado, count(*)::int AS n
-       ${DESDE_ORDENES}
-      WHERE o.tenant_id = $1 AND ${VENTANA}
-      GROUP BY 1`,
-    [tenantId]
-  );
-  const n = (e: EstadoDelIperc) => conteo.rows.find((x) => x.estado === e)?.n ?? 0;
+  const cifras = await conteoDeIperc(client, tenantId);
   const lista = await client.query(
     `SELECT o.id, o.titulo, o.estado AS orden_estado, o.equipo_id, e.placa_codigo, o.activo_texto,
             u.nombre AS mecanico, o.iperc_id, ip.estado AS iperc_estado,
@@ -205,12 +229,8 @@ export async function recursosDeIperc(
   );
   return {
     ...base,
-    cifras: {
-      autorizados: n("autorizado"),
-      pendientes: n("pendiente"),
-      sin_autorizacion: n("sin_autorizacion"),
-    },
+    cifras,
     ordenes: lista.rows,
-    total_ordenes: n("autorizado") + n("pendiente") + n("sin_autorizacion"),
+    total_ordenes: cifras.autorizados + cifras.pendientes + cifras.sin_autorizacion,
   };
 }

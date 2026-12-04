@@ -80,7 +80,7 @@ const GRUPOS: GrupoDelMenu[] = [
         id: "iperc",
         label: "Seguridad · IPERC",
         icono: "iperc",
-        pronto: true,
+        pronto: false,
         requiereModulo: "iperc",
       },
     ],
@@ -105,18 +105,30 @@ export function esSeccion(id: string): id is SeccionDeRuta {
     "preventivo",
     "indicadores",
     "almacen",
+    "iperc",
     "configuracion",
   ].includes(id);
 }
 
-/** La insignia numérica de una entrada, o null si no lleva. Hoy solo Equipos: las unidades de Operaciones por
- *  completar (0 sin Flota, el servidor lo decide). */
-export function insigniaDe(id: string, porImportar: number): number | null {
-  return id === "equipos" && porImportar > 0 ? porImportar : null;
+/** La insignia numérica de una entrada, o null si no lleva. Equipos: las unidades de Operaciones por completar
+ *  (0 sin Flota, el servidor lo decide). IPERC: las órdenes iniciadas sin IPERC autorizado. */
+export function insigniaDe(
+  id: string,
+  porImportar: number,
+  sinAutorizacion: number | null = null
+): number | null {
+  if (id === "equipos") return porImportar > 0 ? porImportar : null;
+  if (id === "iperc")
+    return sinAutorizacion !== null && sinAutorizacion > 0 ? sinAutorizacion : null;
+  return null;
 }
 
-/** Cuántos módulos vecinos comparten datos con el ecosistema hoy: Flota (el maestro de equipos) y Almacén (su
- *  pantalla de recursos conectados). Los demás se cuentan cuando de verdad se integren. */
+/** Lo que dice la insignia al lector de pantalla. */
+export const textoDeInsignia = (id: string, n: number) =>
+  id === "iperc" ? `${n} sin autorización` : `${n} por completar`;
+
+/** Cuántos módulos vecinos comparten datos con el ecosistema hoy: Flota (el maestro de equipos), Almacén e IPERC
+ *  (sus pantallas de recursos conectados). Los demás se cuentan cuando de verdad se integren. */
 export function modulosIntegrados(usuario: { modulosPermitidos: string[] } | null | undefined) {
-  return ["flota", "repuestos"].filter((m) => tieneModulo(usuario, m)).length;
+  return ["flota", "repuestos", "iperc"].filter((m) => tieneModulo(usuario, m)).length;
 }
