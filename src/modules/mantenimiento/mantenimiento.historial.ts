@@ -52,6 +52,15 @@ async function limitesDelDia(client: PoolClient, fecha: string) {
   return r.rows[0];
 }
 
+/** ¿Ya hay foto de ese día? La tarea nocturna lo pregunta antes de calcular nada. */
+export async function fotoDelDiaYaGuardada(client: PoolClient, tenantId: string, fecha: string) {
+  const r = await client.query(
+    "SELECT 1 FROM mantenimiento_historial_diario WHERE tenant_id = $1 AND fecha = $2::date LIMIT 1",
+    [tenantId, fecha]
+  );
+  return (r.rowCount ?? 0) > 0;
+}
+
 /** La foto de todas las unidades activas, sin guardarla. */
 export async function sacarFotoDelDia(
   client: PoolClient,

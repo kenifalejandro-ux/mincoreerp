@@ -66,6 +66,36 @@ describe("runSiPrimero", () => {
     }
   });
 
+  it("con `clave`: solo se salta la misma clave; otra clave y el lock sin clave del mismo id siguen libres", async () => {
+    const otraSesion = await pool.connect();
+    try {
+      await otraSesion.query("BEGIN");
+      await otraSesion.query("SELECT pg_advisory_xact_lock($1, hashtext($2))", [
+        LOCK_ID_TEST,
+        "empresa-a",
+      ]);
+
+      const corridas: string[] = [];
+      const misma = await runSiPrimero(LOCK_ID_TEST, async () => corridas.push("misma"), {
+        clave: "empresa-a",
+      });
+      const otra = await runSiPrimero(LOCK_ID_TEST, async () => corridas.push("otra"), {
+        clave: "empresa-b",
+      });
+      const sinClave = await runSiPrimero(LOCK_ID_TEST, async () => corridas.push("sin clave"));
+
+      expect(misma).toBeUndefined();
+      expect(otra).toBeDefined();
+      expect(sinClave).toBeDefined();
+      expect(corridas).toEqual(["otra", "sin clave"]);
+    } finally {
+      await otraSesion.query("ROLLBACK");
+      otraSesion.release();
+    }
+    // Soltada la clave, esa empresa vuelve a poder correr.
+    expect(await runSiPrimero(LOCK_ID_TEST, async () => "ok", { clave: "empresa-a" })).toBe("ok");
+  });
+
   it("libera el lock aunque la función tire un error (ROLLBACK, no queda colgado)", async () => {
     await expect(
       runSiPrimero(LOCK_ID_TEST, async () => {

@@ -43,6 +43,7 @@ import { getTenantId } from "../../server/shared/utils/request";
 import { actividadReciente } from "./mantenimiento.actividad";
 import { indicadoresDeMantenimiento } from "./mantenimiento.indicadores";
 import { recursosDeAlmacen, recursosDeIperc, resumenDeIperc } from "./mantenimiento.recursos";
+import "../../server/services/mantenimientoHistorial.worker";
 import planesRouter from "./mantenimiento.planes.routes";
 import preventivoRouter from "./mantenimiento.preventivo.routes";
 import { MantenimientoService } from "./mantenimiento.service";

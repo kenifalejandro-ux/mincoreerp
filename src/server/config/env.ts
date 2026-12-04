@@ -239,6 +239,15 @@ export const env = {
     process.env.COMBUSTIBLE_RESUMEN_CHECK_INTERVAL_MS,
     10 * 60_000
   ),
+  // Historial diario de Mantenimiento (mantenimientoHistorial.worker.ts). El minuto es de Lima, contado desde la
+  // medianoche (30 = 00:30): desde ahí se guarda la foto del día que acaba de terminar, y solo durante unas horas
+  // (pasado ese margen el día queda como hueco, no se inventa). El intervalo es cada cuánto se revisa si ya toca;
+  // la fila única de cada unidad y día garantiza que no se guarde dos veces.
+  mantenimientoHistorialMinutoLima: readNumber(process.env.MANTENIMIENTO_HISTORIAL_MINUTO_LIMA, 30),
+  mantenimientoHistorialCheckIntervalMs: readNumber(
+    process.env.MANTENIMIENTO_HISTORIAL_CHECK_INTERVAL_MS,
+    10 * 60_000
+  ),
   // Backups de tenant (platformBackup.service.ts) — filesystem local por
   // default. El storage queda detrás de platformBackupStorage.ts a
   // propósito, para que pasar a S3-compatible el día que haga falta sea

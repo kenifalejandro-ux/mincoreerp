@@ -59,6 +59,7 @@ export const LOCK_IDS = {
   idempotencyKeysRetention: 483927,
   combustibleConciliacion: 483928,
   combustibleResumenAlertas: 483929,
+  mantenimientoHistorial: 483930,
 } as const;
 
 /** Corre `fn(client)` solo si logra tomar el lock `lockId`, dentro de una
@@ -74,18 +75,25 @@ export const LOCK_IDS = {
  *  igual. Pensado para tareas que deliberadamente no deben dejar rastro
  *  (ver platformBackupWriteDrill.worker.ts): un restore de prueba que
  *  necesita ejercitar el camino real de escritura sin que nada de lo que
- *  escribe sobreviva, pase lo que pase. */
+ *  escribe sobreviva, pase lo que pase.
+ *
+ *  `clave`: por default el lock es UNO para todo `lockId`. Con una `clave` (por ejemplo el id de la empresa) el
+ *  lock es de esa clave: dos corridas con claves distintas no se estorban, y solo se salta la que repite la
+ *  misma. Es el mismo `lockId` con un segundo número (el hash de la clave), así que no choca con los locks sin
+ *  clave. Lo usan las tareas que trabajan empresa por empresa. */
 export async function runSiPrimero<T>(
   lockId: number,
   fn: (client: PoolClient) => Promise<T>,
-  opciones?: { siempreRollback?: boolean }
+  opciones?: { siempreRollback?: boolean; clave?: string }
 ): Promise<T | undefined> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const { rows } = await client.query<{ tomado: boolean }>(
-      "SELECT pg_try_advisory_xact_lock($1) AS tomado",
-      [lockId]
+      opciones?.clave === undefined
+        ? "SELECT pg_try_advisory_xact_lock($1) AS tomado"
+        : "SELECT pg_try_advisory_xact_lock($1, hashtext($2)) AS tomado",
+      opciones?.clave === undefined ? [lockId] : [lockId, opciones.clave]
     );
     if (!rows[0].tomado) {
       await client.query("ROLLBACK");
