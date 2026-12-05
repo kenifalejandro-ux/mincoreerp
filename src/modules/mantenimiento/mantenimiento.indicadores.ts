@@ -20,6 +20,7 @@
 import type { PoolClient } from "pg";
 
 import { cumplimiento } from "./mantenimiento.calculo";
+import { cumplimientoHistorico } from "./mantenimiento.cumplimientoHistorico";
 import type { Fuentes } from "./mantenimiento.estado";
 import { resumenPreventivo } from "./mantenimiento.preventivo";
 import { MantenimientoService, type EquipoMantenimiento } from "./mantenimiento.service";
@@ -302,6 +303,8 @@ export async function indicadoresDeMantenimiento(
     /** Para que la pantalla rotule lo que es supuesto o aproximado. */
     supuestos: { horas_de_uso_por_dia: HORAS_DE_USO_POR_DIA, disponibilidad_aproximada: true },
     cumplimiento_preventivo: conMeta(cumplimientoPm, metas.preventivo, true),
+    /** Barras y variación del cumplimiento, de las fotos diarias (M13). El valor de la tarjeta sigue siendo el de hoy. */
+    cumplimiento_historial: await cumplimientoHistorico(client, tenantId, filtros),
   };
 
   if (!fuentes.conOrdenes) {

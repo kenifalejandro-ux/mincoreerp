@@ -55,10 +55,14 @@ export function calcularProximo(
 /** Equipos no vencidos entre los que tienen plan y datos, en porcentaje; null si no hay ninguno. */
 export function cumplimiento(estados: EstadoPreventivo[]) {
   const conDatos = estados.filter((e) => e !== "sin_datos");
-  if (conDatos.length === 0) return null;
-  const aTiempo = conDatos.filter((e) => e !== "vencido").length;
+  return porcentajeAlDia(conDatos.filter((e) => e !== "vencido").length, conDatos.length);
+}
+
+/** El mismo porcentaje a partir de conteos (el historial los cuenta en SQL); null si no hay con quién comparar. */
+export function porcentajeAlDia(aTiempo: number, conDatos: number) {
+  if (conDatos === 0) return null;
   // Hacia abajo: con un vencido nunca se muestra 100 %.
-  return Math.floor((aTiempo * 100) / conDatos.length);
+  return Math.floor((aTiempo * 100) / conDatos);
 }
 
 /** Cuánto se supone que se usa un equipo por día, para estimar cuándo vence su próximo servicio: 10 horas, o
