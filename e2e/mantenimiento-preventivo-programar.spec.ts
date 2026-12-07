@@ -42,6 +42,9 @@ const dia = (mas = 0) =>
     timeZone: "America/Lima",
   });
 
+/** Hoy es lunes en Lima (el día en que el calendario no muestra ningún día pasado). */
+const esLunesEnLima = () => new Date(`${dia()}T12:00:00Z`).getUTCDay() === 1;
+
 const region = (page: Page) => page.getByRole("region", { name: "Calendario del preventivo" });
 const celda = (page: Page, fecha: string) => page.getByRole("gridcell", { name: fecha });
 const mas = (page: Page, fecha: string) =>
@@ -128,11 +131,17 @@ test("desde un día libre: se abre con ese día, programa, la orden lleva las ta
   const enviados = envios(page);
   await alCalendario(page);
 
-  // Los días que ya pasaron no tienen «+»; hoy y los que vienen, sí.
-  await expect(mas(page, dia(-1))).toHaveCount(0);
+  // Los días que ya pasaron no tienen «+»; hoy y los que vienen, sí. El calendario empieza el lunes de esta
+  // semana: un lunes no se ve ningún día pasado y esa parte no se puede probar (antes se colgaba 4 min esperando
+  // la celda de ayer).
   await expect(mas(page, dia())).toBeVisible();
-  await celda(page, dia(-1)).click({ position: { x: 20, y: 40 } });
-  await expect(ventana(page)).toHaveCount(0);
+  if (esLunesEnLima()) {
+    await expect(celda(page, dia(-1))).toHaveCount(0);
+  } else {
+    await expect(mas(page, dia(-1))).toHaveCount(0);
+    await celda(page, dia(-1)).click({ position: { x: 20, y: 40 } });
+    await expect(ventana(page)).toHaveCount(0);
+  }
 
   // Tocar una etiqueta abre el panel del equipo, no la ventana de programar.
   await celda(page, dia())
