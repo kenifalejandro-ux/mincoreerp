@@ -57,6 +57,9 @@ test("solo con Mantenimiento: abre, avisa que faltan las órdenes y muestra el p
   expect(new URL(page.url()).pathname).toBe("/mantenimiento/indicadores");
   await expect(page.getByRole("status")).toContainText("módulo de Órdenes de trabajo");
   await expect(tarjeta(page, "Cumplimiento del preventivo")).toBeVisible();
+  // Recién llegada la empresa no hay fotos diarias: se dice, no se inventan barras.
+  await expect(tarjeta(page, "Cumplimiento del preventivo")).toContainText("Aún sin historial");
+  await expect(tarjeta(page, "Cumplimiento del preventivo").getByRole("listitem")).toHaveCount(0);
   await expect(tarjeta(page, "Disponibilidad")).toHaveCount(0);
   await expect(tarjeta(page, "MTTR (tiempo de reparación)")).toHaveCount(0);
   // F5 deja a la persona donde estaba. Se entra de nuevo antes: recargar justo después del cambio obligatorio de
@@ -201,4 +204,59 @@ test("con teclado se cambia el periodo y no hay desborde a 1920, 1366 ni 393 px"
     );
     expect(bajos, `controles de menos de 36 px a ${ancho}px`).toEqual([]);
   }
+});
+
+test("con historial: el cumplimiento muestra sus 7 semanas y la variación contra hace N días", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await crearEmpresaSola(request, "mantenimiento", "ind-historial");
+  const fallos = vigilar(page);
+  await alEcosistema(page, empresa, async () => {
+    await equipo(page, { placa_codigo: `IN-H${marca()}`, tipo: "Volquete" });
+  });
+  // La tarea nocturna aún no corrió en una empresa recién creada: se le pone la serie a la respuesta real.
+  await page.route(INDICADORES, async (r) => {
+    const resp = await r.fetch();
+    const cuerpo = await resp.json();
+    const base = Date.now() - 49 * 24 * 3_600_000;
+    const valores = [null, null, 60, 75, 80, 90, 100];
+    await r.fulfill({
+      response: resp,
+      json: {
+        ...cuerpo,
+        cumplimiento_preventivo: { valor: 95, meta: 90, cumple: true },
+        cumplimiento_historial: {
+          semanas: valores.map((valor, i) => ({
+            desde: new Date(base + i * 7 * 24 * 3_600_000).toISOString(),
+            valor,
+          })),
+          anterior: 85,
+          dias_de_historial: 12,
+        },
+      },
+    });
+  });
+  await abrir(page);
+  const t = tarjeta(page, "Cumplimiento del preventivo");
+  await expect(t).toContainText("95 %");
+  await expect(t).toContainText("+10 pts vs. hace 30 días");
+  await expect(t).toContainText("12 días de historial");
+  await expect(t.getByRole("listitem")).toHaveCount(7);
+  await expect(t.getByRole("listitem").first()).toContainText("sin datos");
+  await expect(t.getByRole("listitem").last()).toContainText("100");
+
+  for (const [ancho, alto] of [
+    [1366, 768],
+    [393, 851],
+  ]) {
+    await page.setViewportSize({ width: ancho, height: alto });
+    await expect(t).toBeVisible();
+    const desborde = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(desborde, `desborde horizontal a ${ancho}px`).toBeLessThanOrEqual(0);
+  }
+  expect(fallos).toEqual([]);
 });
