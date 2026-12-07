@@ -1045,6 +1045,21 @@ export const MODULOS: ModuloDefinicion[] = [
         pk: "serial",
         fks: { orden_trabajo_id: "ordenes_trabajo", checklist_id: "checklists" },
       },
+      // Horas de taller y servicios externos (0216, M14); cascadean desde la orden.
+      {
+        nombre: "orden_trabajo_horas",
+        pk: "serial",
+        fks: {
+          orden_trabajo_id: "ordenes_trabajo",
+          mecanico_id: "usuarios",
+          creado_por: "usuarios",
+        },
+      },
+      {
+        nombre: "orden_trabajo_servicios",
+        pk: "serial",
+        fks: { orden_trabajo_id: "ordenes_trabajo", creado_por: "usuarios" },
+      },
     ],
     raices: ["ordenes_trabajo"],
     cuota: { tabla: "ordenes_trabajo", porDefecto: 50_000 },

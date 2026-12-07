@@ -153,6 +153,46 @@ export const anotarRepuestoSchema = z
   });
 export type AnotarRepuestoInput = z.infer<typeof anotarRepuestoSchema>;
 
+/** Horas de taller de una orden (M14). `mecanico_id` opcional: una persona de la empresa. */
+export const anotarHorasSchema = z.strictObject({
+  cliente_uuid: z.string().uuid(),
+  mecanico_id: z.string().uuid().nullable().optional(),
+  fecha: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha va como AAAA-MM-DD"),
+  // Se redondea ANTES de validar: 0.004 h quedaría en 0 y la base lo rechazaría con un 500.
+  horas: z
+    .number()
+    .transform((n) => Math.round(n * 100) / 100)
+    .pipe(z.number().gt(0, "Las horas son más de 0").max(24, "Un día tiene 24 horas")),
+  nota: z
+    .string()
+    .transform(sanitizeSingleLine)
+    .pipe(z.string().max(200))
+    .optional()
+    .transform((v) => v || null),
+});
+export type AnotarHorasInput = z.infer<typeof anotarHorasSchema>;
+
+/** Un servicio externo de una orden (M14): el proveedor se escribe a mano. Monto en soles. */
+export const anotarServicioSchema = z.strictObject({
+  cliente_uuid: z.string().uuid(),
+  descripcion: z
+    .string()
+    .transform(sanitizeSingleLine)
+    .pipe(z.string().min(1, "Escribe qué servicio fue").max(200)),
+  proveedor: z
+    .string()
+    .transform(sanitizeSingleLine)
+    .pipe(z.string().max(150))
+    .optional()
+    .transform((v) => v || null),
+  monto: z
+    .number()
+    .min(0, "El monto no puede ser negativo")
+    .max(9_999_999_999.99)
+    .transform((n) => Math.round(n * 100) / 100),
+});
+export type AnotarServicioInput = z.infer<typeof anotarServicioSchema>;
+
 /** El buscador del catálogo dentro de la orden. */
 export const buscarCatalogoSchema = z.strictObject({
   q: z

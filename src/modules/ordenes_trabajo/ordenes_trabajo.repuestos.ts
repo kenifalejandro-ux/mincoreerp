@@ -28,7 +28,7 @@ async function leerLinea(client: PoolClient, tenantId: string, id: number) {
 }
 
 /** La orden bloqueada (dos personas anotando o cerrándola a la vez hacen cola) y su estado. */
-async function bloquearOrden(client: PoolClient, tenantId: string, ordenId: number) {
+export async function bloquearOrden(client: PoolClient, tenantId: string, ordenId: number) {
   const r = await client.query<{ estado: string }>(
     `SELECT estado FROM ordenes_trabajo WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE`,
     [tenantId, ordenId]
