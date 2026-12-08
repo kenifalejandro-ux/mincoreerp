@@ -4,6 +4,7 @@
 import { describe, it, expect } from "vitest";
 
 import {
+  notaDeCostos,
   notaDeHistorial,
   variacionDe,
 } from "../client/src/components/mantenimiento/indicadoresMantenimiento";
@@ -27,5 +28,33 @@ describe("variación del cumplimiento (más es mejor, en puntos)", () => {
     expect(variacionDe(90, 90, true, "%")).toEqual({ texto: "Sin cambio", mejora: null });
     expect(variacionDe(90, null, true, "%")).toBeNull();
     expect(variacionDe(null, 90, true, "%")).toBeNull();
+  });
+});
+
+describe("notaDeCostos (M14)", () => {
+  const base = {
+    ordenes: 1,
+    total: 100,
+    repuestos: 100,
+    repuestos_sin_precio: 0,
+    horas: 0,
+    tarifa_hora: null,
+    mano_de_obra: 0,
+    servicios: 0,
+    parcial: false,
+    presupuesto: null,
+    presupuesto_mensual: null,
+    cumple: null,
+    unidades_mas_caras: [],
+  };
+
+  it("completo no dice nada; si falta algo dice qué", () => {
+    expect(notaDeCostos(base)).toBeNull();
+    expect(notaDeCostos({ ...base, repuestos_sin_precio: 1 })).toBe(
+      "Costo parcial: falta 1 repuesto sin precio."
+    );
+    expect(notaDeCostos({ ...base, repuestos_sin_precio: 3, mano_de_obra: null, horas: 2.5 })).toBe(
+      "Costo parcial: falta 3 repuestos sin precio y la tarifa por hora (2.5 h sin valorizar)."
+    );
   });
 });

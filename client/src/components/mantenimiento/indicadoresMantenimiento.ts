@@ -100,6 +100,39 @@ export interface DisponibilidadDeArea {
   disponibilidad: number | null;
 }
 
+/** Lo que costaron las órdenes cerradas en el periodo (M14); null sin el módulo Órdenes de trabajo. */
+export interface CostosDelPeriodo {
+  ordenes: number;
+  total: number;
+  repuestos: number;
+  repuestos_sin_precio: number;
+  horas: number;
+  tarifa_hora: number | null;
+  /** null = hay horas y no hay tarifa (sin valorizar). */
+  mano_de_obra: number | null;
+  servicios: number;
+  parcial: boolean;
+  /** El presupuesto mensual prorrateado al periodo; null = sin presupuesto. */
+  presupuesto: number | null;
+  presupuesto_mensual: number | null;
+  cumple: boolean | null;
+  unidades_mas_caras: { equipo_id: number; placa: string; ordenes: number; total: number }[];
+}
+
+/** Por qué el costo es parcial, en palabras; null si está completo. */
+export function notaDeCostos(c: CostosDelPeriodo): string | null {
+  const falta: string[] = [];
+  if (c.repuestos_sin_precio > 0) {
+    falta.push(
+      `${c.repuestos_sin_precio} ${c.repuestos_sin_precio === 1 ? "repuesto sin precio" : "repuestos sin precio"}`
+    );
+  }
+  if (c.mano_de_obra === null) {
+    falta.push(`la tarifa por hora (${c.horas.toLocaleString("es-PE")} h sin valorizar)`);
+  }
+  return falta.length ? `Costo parcial: falta ${falta.join(" y ")}.` : null;
+}
+
 export interface Indicadores {
   periodo: { dias: number; desde: string; hasta: string };
   unidades: number;
@@ -117,6 +150,7 @@ export interface Indicadores {
   barras: BarraSemanal[] | null;
   disponibilidad_por_area: DisponibilidadDeArea[] | null;
   ordenes: BloquesDeOrdenes | null;
+  costos: CostosDelPeriodo | null;
   /** null sin el módulo Checklists. */
   checklists: { fallas_frecuentes: FallaFrecuente[] } | null;
 }

@@ -1,7 +1,8 @@
 // client/src/components/mantenimiento/BloquesDeIndicadores.tsx
 //
 // Los bloques de abajo de «Indicadores» (M11): fallas más frecuentes, unidades con más fallas, órdenes abiertas
-// por antigüedad, correctivo contra preventivo, carga por mecánico, disponibilidad por área y horas perdidas.
+// por antigüedad, correctivo contra preventivo, carga por mecánico, disponibilidad por área, horas perdidas y los
+// costos del periodo contra el presupuesto (M14).
 // Solo dibuja lo que manda el servidor.
 //
 // Autonomía: cada grupo llega en null si la empresa no tiene su módulo (Órdenes de trabajo o Checklists); ese
@@ -10,11 +11,13 @@ import type { ReactNode } from "react";
 
 import {
   altoDeBarra,
+  notaDeCostos,
   porcentajeDe,
   textoDeDias,
   textoDeValor,
   type Indicadores,
 } from "./indicadoresMantenimiento";
+import { soles } from "./repuestosDeOrden";
 
 function Bloque({ titulo, children }: { titulo: string; children: ReactNode }) {
   return (
@@ -63,12 +66,76 @@ function Fila({
 const maximoDe = (valores: number[]) => Math.max(0, ...valores);
 
 export default function BloquesDeIndicadores({ datos }: { datos: Indicadores }) {
-  const { ordenes, checklists, disponibilidad_por_area: porArea } = datos;
+  const { ordenes, checklists, disponibilidad_por_area: porArea, costos } = datos;
   const cvp = ordenes?.correctivo_vs_preventivo;
   const totalCvp = cvp ? cvp.correctivo + cvp.preventivo : 0;
 
   return (
     <div className="grid gap-4 md:grid-cols-2">
+      {costos && (
+        <Bloque titulo="Costos del periodo">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <p className="text-3xl font-bold text-slate-900">{soles(costos.total)}</p>
+            {costos.cumple !== null && (
+              <span
+                className={`rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                  costos.cumple ? "bg-emerald-50 text-emerald-700" : "bg-red-50 text-red-700"
+                }`}
+              >
+                {costos.cumple ? "✓ Dentro del presupuesto" : "✗ Sobre el presupuesto"}
+              </span>
+            )}
+          </div>
+          <p className="mt-1 text-xs text-slate-500">
+            {costos.presupuesto === null
+              ? "Sin presupuesto: se define en Configuración."
+              : `Presupuesto del periodo: ${soles(costos.presupuesto)} (${soles(costos.presupuesto_mensual ?? 0)} al mes).`}{" "}
+            {costos.ordenes === 1 ? "1 orden cerrada" : `${costos.ordenes} órdenes cerradas`} en el
+            periodo.
+          </p>
+          {notaDeCostos(costos) && (
+            <p className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">
+              {notaDeCostos(costos)}
+            </p>
+          )}
+          <ul aria-label="Reparto del costo" className="mt-2">
+            {(
+              [
+                ["Repuestos", costos.repuestos],
+                ["Mano de obra", costos.mano_de_obra],
+                ["Servicios externos", costos.servicios],
+              ] as const
+            ).map(([etiqueta, valor]) => (
+              <Fila
+                key={etiqueta}
+                etiqueta={etiqueta}
+                cifra={valor === null ? "Sin valorizar" : soles(valor)}
+                valor={valor}
+                maximo={maximoDe([costos.repuestos, costos.mano_de_obra ?? 0, costos.servicios])}
+              />
+            ))}
+          </ul>
+        </Bloque>
+      )}
+      {costos && (
+        <Bloque titulo="Unidades más caras">
+          {costos.unidades_mas_caras.length === 0 ? (
+            <Vacio texto="Ninguna orden cerrada con costo en el periodo." />
+          ) : (
+            <ul>
+              {costos.unidades_mas_caras.map((u) => (
+                <Fila
+                  key={u.equipo_id}
+                  etiqueta={`${u.placa} · ${u.ordenes === 1 ? "1 orden" : `${u.ordenes} órdenes`}`}
+                  cifra={soles(u.total)}
+                  valor={u.total}
+                  maximo={maximoDe(costos.unidades_mas_caras.map((x) => x.total))}
+                />
+              ))}
+            </ul>
+          )}
+        </Bloque>
+      )}
       {datos.horas_perdidas !== undefined && (
         <Bloque titulo="Horas perdidas por fallas">
           <p className="text-3xl font-bold text-slate-900">

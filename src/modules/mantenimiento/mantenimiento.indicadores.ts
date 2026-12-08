@@ -20,6 +20,7 @@
 import type { PoolClient } from "pg";
 
 import { cumplimiento } from "./mantenimiento.calculo";
+import { costosDelPeriodo } from "./mantenimiento.costos";
 import { cumplimientoHistorico } from "./mantenimiento.cumplimientoHistorico";
 import type { Fuentes } from "./mantenimiento.estado";
 import { resumenPreventivo } from "./mantenimiento.preventivo";
@@ -311,6 +312,7 @@ export async function indicadoresDeMantenimiento(
     return {
       ...base,
       ordenes: null,
+      costos: null,
       tarjetas: null,
       barras: null,
       disponibilidad_por_area: null,
@@ -363,6 +365,7 @@ export async function indicadoresDeMantenimiento(
       },
     },
     horas_perdidas: redondear(actual.resumen.horas_perdidas),
+    costos: await costosDelPeriodo(client, tenantId, equipos, desde, ahora, dias, config),
     barras,
     disponibilidad_por_area: disponibilidadPorArea(equipos, actual.porUnidad, dias),
     ordenes: ids.length
