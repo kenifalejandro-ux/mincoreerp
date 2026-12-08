@@ -94,6 +94,19 @@ const meta = (maximo: number) =>
     .min(1, "La meta tiene que ser de al menos 1")
     .max(maximo, `La meta no puede pasar de ${maximo}`);
 
+/** Un monto en soles, opcional: null lo borra. Se redondea a céntimos ANTES de validar. */
+const enSoles = (maximo: number) =>
+  z
+    .number()
+    .transform((n) => Math.round(n * 100) / 100)
+    .pipe(
+      z
+        .number()
+        .min(0, "El monto no puede ser negativo")
+        .max(maximo, `El monto no puede pasar de ${maximo.toLocaleString("en-US")}`)
+    )
+    .nullable();
+
 /** Reglas y metas. Se manda solo lo que cambia: lo que no viene se queda como estaba. Un campo desconocido es
  *  un error (un nombre mal escrito no puede pasar por «guardado»). */
 export const guardarConfigMantenimientoSchema = z
@@ -106,6 +119,8 @@ export const guardarConfigMantenimientoSchema = z
     meta_preventivo: meta(100),
     meta_mttr_horas: meta(10_000),
     meta_mtbf_horas: meta(100_000),
+    tarifa_hora: enSoles(99_999_999.99),
+    presupuesto_mensual: enSoles(999_999_999_999.99),
   })
   .partial()
   .refine((c) => Object.keys(c).length > 0, "No hay ningún cambio que guardar");

@@ -9,7 +9,17 @@
 import { useCallback, useEffect, useState } from "react";
 
 import AreasDeMantenimiento from "./AreasDeMantenimiento";
-import { METAS, REGLAS, avisoDeRegla, leerMeta, type Meta } from "./configMantenimiento";
+import {
+  COSTOS,
+  METAS,
+  REGLAS,
+  avisoDeRegla,
+  leerMeta,
+  leerMonto,
+  textoDeMonto,
+  type Costo,
+  type Meta,
+} from "./configMantenimiento";
 import {
   guardarConfig,
   leerConfig,
@@ -100,6 +110,15 @@ export default function ConfiguracionMantenimiento() {
     quitarBorrador(meta.clave);
     if ("error" in leida) return setError(leida.error);
     if (leida.valor !== config[meta.clave]) void guardar(meta.clave, leida.valor);
+  };
+
+  const confirmarCosto = (costo: Costo) => {
+    const texto = borradores[costo.clave];
+    if (texto === undefined || !config) return;
+    const leido = leerMonto(texto, costo);
+    quitarBorrador(costo.clave);
+    if ("error" in leido) return setError(leido.error);
+    if (leido.valor !== config[costo.clave]) void guardar(costo.clave, leido.valor);
   };
 
   return (
@@ -248,6 +267,56 @@ export default function ConfiguracionMantenimiento() {
               </p>
             </section>
           </div>
+
+          <section
+            aria-label="Costos de mantenimiento"
+            className="bg-white border border-slate-200 rounded-xl shadow-sm"
+          >
+            <div className="flex items-center gap-2 px-5 py-4 border-b border-slate-200">
+              <div className="flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">
+                  Costos
+                </p>
+                <h2 className="text-lg font-semibold text-slate-900">Tarifa y presupuesto</h2>
+              </div>
+              <span className="rounded-full bg-[#BADC1E] px-2 py-0.5 text-[10px] font-extrabold text-[#0A1014]">
+                Nuevo
+              </span>
+            </div>
+            <div className="grid grid-cols-1 xl:grid-cols-2">
+              {COSTOS.map((c) => (
+                <label
+                  key={c.clave}
+                  className="flex flex-col gap-2 px-5 py-4 border-b border-slate-100"
+                >
+                  <span className="flex flex-wrap items-center gap-3">
+                    <b className="flex-1 min-w-0 text-sm text-slate-900">{c.titulo}</b>
+                    <span className="flex items-center gap-2 shrink-0">
+                      <em className="text-xs not-italic text-slate-500">S/</em>
+                      <input
+                        type="text"
+                        inputMode="decimal"
+                        aria-label={c.titulo}
+                        placeholder="Sin definir"
+                        value={borradores[c.clave] ?? textoDeMonto(config[c.clave])}
+                        disabled={!puedeConfigurar || guardando.has(c.clave)}
+                        onChange={(e) =>
+                          setBorradores((b) => ({ ...b, [c.clave]: e.target.value }))
+                        }
+                        onBlur={() => confirmarCosto(c)}
+                        onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
+                        className="h-10 w-36 rounded-lg border border-slate-300 bg-white px-3 text-right text-sm font-semibold text-slate-800 outline-none focus:border-[#84cc16] disabled:bg-slate-50 disabled:text-slate-500"
+                      />
+                      {c.clave === "tarifa_hora" && (
+                        <em className="text-xs not-italic text-slate-500">por hora</em>
+                      )}
+                    </span>
+                  </span>
+                  <span className="text-xs leading-relaxed text-slate-500">{c.ayuda}</span>
+                </label>
+              ))}
+            </div>
+          </section>
         </>
       )}
 
