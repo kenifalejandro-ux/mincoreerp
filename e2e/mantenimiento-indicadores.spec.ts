@@ -260,3 +260,54 @@ test("con historial: el cumplimiento muestra sus 7 semanas y la variación contr
   }
   expect(fallos).toEqual([]);
 });
+
+test("costos: el bloque compara el periodo con el presupuesto y lista las unidades más caras", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await crearEmpresaSola(
+    request,
+    ["mantenimiento", "ordenes_trabajo"],
+    "ind-costos"
+  );
+  const fallos = vigilar(page);
+  await alEcosistema(page, empresa, async () => {
+    const a = await equipo(page, { placa_codigo: `IN-C${marca()}`, tipo: "Volquete" });
+    const r = await page.request.post(OT, {
+      data: { equipo_id: a, titulo: "Culata", tipo: "correctivo" },
+    });
+    expect(r.status(), await r.text()).toBe(201);
+    const id = (await r.json()).id;
+    const s = await page.request.post(`${OT}/${id}/servicios`, {
+      data: { cliente_uuid: crypto.randomUUID(), descripcion: "Rectificado", monto: 1200 },
+    });
+    expect(s.status(), await s.text()).toBe(201);
+    for (const estado of ["en_progreso", "completada"]) {
+      const c = await page.request.patch(`${OT}/${id}/estado`, { data: { estado } });
+      expect(c.status(), await c.text()).toBeLessThan(300);
+    }
+    const cfg = await page.request.put("/api/erp/mantenimiento/config", {
+      data: { presupuesto_mensual: 1000 },
+    });
+    expect(cfg.status()).toBe(200);
+  });
+  await abrir(page);
+  const bloque = page.getByRole("region", { name: "Costos del periodo" });
+  await expect(bloque).toContainText("S/ 1,200.00");
+  await expect(bloque).toContainText("✗ Sobre el presupuesto");
+  await expect(bloque).toContainText("Presupuesto del periodo: S/ 1,000.00");
+  await expect(bloque.getByRole("list", { name: "Reparto del costo" })).toContainText(
+    "Servicios externos"
+  );
+  await expect(page.getByRole("region", { name: "Unidades más caras" })).toContainText(
+    /IN-C.* · 1 orden/
+  );
+  await page.setViewportSize({ width: 393, height: 851 });
+  await expect(bloque).toBeVisible();
+  const desborde = await page.evaluate(
+    () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+  );
+  expect(desborde).toBeLessThanOrEqual(0);
+  expect(fallos).toEqual([]);
+});
