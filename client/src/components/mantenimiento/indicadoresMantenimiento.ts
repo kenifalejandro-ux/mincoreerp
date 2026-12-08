@@ -44,6 +44,20 @@ export interface BarraSemanal {
   fallas: number;
 }
 
+/** Una barra de las siete semanas; `valor` null = esa semana no tiene datos. */
+export interface PuntoSemanal {
+  desde: string;
+  valor: number | null;
+}
+
+/** El cumplimiento del preventivo contado desde el historial diario (M13). */
+export interface CumplimientoHistorial {
+  semanas: PuntoSemanal[];
+  /** El valor de hace `periodo.dias` días; null si ese día no tiene fotos. */
+  anterior: number | null;
+  dias_de_historial: number;
+}
+
 export interface UnidadConFallas {
   equipo_id: number;
   placa: string;
@@ -92,6 +106,7 @@ export interface Indicadores {
   metas: { disponibilidad: number; preventivo: number; mttr_horas: number; mtbf_horas: number };
   supuestos: { horas_de_uso_por_dia: number; disponibilidad_aproximada: boolean };
   cumplimiento_preventivo: ValorConMeta;
+  cumplimiento_historial: CumplimientoHistorial;
   /** null sin el módulo Órdenes de trabajo. */
   tarjetas: {
     disponibilidad: TarjetaConVariacion;
@@ -154,6 +169,12 @@ export function variacionDe(
     texto: `${signo}${Math.abs(dif).toLocaleString("es-PE", { maximumFractionDigits: 1 })} ${medida}`,
     mejora: dif > 0 === mayorEsMejor,
   };
+}
+
+/** Lo que se dice bajo el cumplimiento sobre cuánto historial hay. */
+export function notaDeHistorial(dias: number): string {
+  if (dias <= 0) return "Aún sin historial: se guarda una foto cada noche.";
+  return `${dias === 1 ? "1 día" : `${dias} días`} de historial. El valor es el de hoy; las barras y la variación salen del historial.`;
 }
 
 /** Alto de una barra en % del máximo de la serie; las barras sin dato miden 0 y las con dato, al menos 4. */

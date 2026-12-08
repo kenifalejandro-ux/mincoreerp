@@ -15,12 +15,14 @@ import {
   FILTROS_INICIALES,
   indicadoresEsNuevo,
   marcarIndicadoresVisto,
+  notaDeHistorial,
   PERIODOS,
   textoDeValor,
   variacionDe,
   type BarraSemanal,
   type FiltrosDeIndicadores,
   type Indicadores,
+  type PuntoSemanal,
   type ValorConMeta,
 } from "./indicadoresMantenimiento";
 import {
@@ -34,20 +36,16 @@ import { Panel } from "./PanelesDelCentro";
 const control =
   "min-h-[44px] sm:min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#BADC1E]";
 
-function Barras({
-  barras,
-  campo,
-  titulo,
-}: {
-  barras: BarraSemanal[];
-  campo: "disponibilidad" | "mttr" | "mtbf";
-  titulo: string;
-}) {
-  const maximo = Math.max(0, ...barras.map((b) => b[campo] ?? 0));
+/** Las siete semanas de una tarjeta; `campo` saca el valor de cada semana de las barras de las órdenes. */
+const puntosDe = (barras: BarraSemanal[], campo: "disponibilidad" | "mttr" | "mtbf") =>
+  barras.map((b): PuntoSemanal => ({ desde: b.desde, valor: b[campo] }));
+
+function Barras({ serie, titulo }: { serie: PuntoSemanal[]; titulo: string }) {
+  const maximo = Math.max(0, ...serie.map((b) => b.valor ?? 0));
   return (
     <ol aria-label={titulo} className="mt-4 flex h-16 items-end gap-1.5">
-      {barras.map((b) => {
-        const valor = b[campo];
+      {serie.map((b) => {
+        const valor = b.valor;
         return (
           <li
             key={b.desde}
@@ -78,6 +76,7 @@ function Tarjeta({
   anterior,
   nota,
   barras,
+  contra = "periodo anterior",
 }: {
   nombre: string;
   unidad: "%" | "h";
@@ -86,6 +85,8 @@ function Tarjeta({
   anterior?: number | null;
   nota?: string;
   barras?: ReactNodeLike;
+  /** Con qué se compara la variación: «periodo anterior» o, p. ej., «hace 30 días». */
+  contra?: string;
 }) {
   const v = anterior === undefined ? null : variacionDe(dato.valor, anterior, mayorEsMejor, unidad);
   const meta = `${mayorEsMejor ? "Meta ≥" : "Meta ≤"} ${dato.meta.toLocaleString("es-PE")} ${unidad}`;
@@ -118,7 +119,7 @@ function Tarjeta({
                     : "font-semibold text-red-700"
               }
             >
-              {v.texto} vs. periodo anterior
+              {v.texto} vs. {contra}
             </span>
           </>
         )}
@@ -292,8 +293,7 @@ export default function IndicadoresMantenimiento() {
                   barras={
                     datos.barras && (
                       <Barras
-                        barras={datos.barras}
-                        campo="disponibilidad"
+                        serie={puntosDe(datos.barras, "disponibilidad")}
                         titulo="Disponibilidad, últimas 7 semanas"
                       />
                     )
@@ -308,7 +308,10 @@ export default function IndicadoresMantenimiento() {
                   nota={`${t.mttr.reparaciones} reparaciones cerradas en el periodo.`}
                   barras={
                     datos.barras && (
-                      <Barras barras={datos.barras} campo="mttr" titulo="MTTR, últimas 7 semanas" />
+                      <Barras
+                        serie={puntosDe(datos.barras, "mttr")}
+                        titulo="MTTR, últimas 7 semanas"
+                      />
                     )
                   }
                 />
@@ -321,7 +324,10 @@ export default function IndicadoresMantenimiento() {
                   nota={`${t.mtbf.fallas} fallas; supone ${datos.supuestos.horas_de_uso_por_dia} h de uso por unidad y día.`}
                   barras={
                     datos.barras && (
-                      <Barras barras={datos.barras} campo="mtbf" titulo="MTBF, últimas 7 semanas" />
+                      <Barras
+                        serie={puntosDe(datos.barras, "mtbf")}
+                        titulo="MTBF, últimas 7 semanas"
+                      />
                     )
                   }
                 />
@@ -332,7 +338,17 @@ export default function IndicadoresMantenimiento() {
               unidad="%"
               dato={datos.cumplimiento_preventivo}
               mayorEsMejor
-              nota="Valor de hoy, no del periodo."
+              anterior={datos.cumplimiento_historial.anterior}
+              contra={`hace ${datos.periodo.dias} días`}
+              nota={notaDeHistorial(datos.cumplimiento_historial.dias_de_historial)}
+              barras={
+                datos.cumplimiento_historial.dias_de_historial > 0 && (
+                  <Barras
+                    serie={datos.cumplimiento_historial.semanas}
+                    titulo="Cumplimiento del preventivo, últimas 7 semanas"
+                  />
+                )
+              }
             />
           </div>
           <BloquesDeIndicadores datos={datos} />
