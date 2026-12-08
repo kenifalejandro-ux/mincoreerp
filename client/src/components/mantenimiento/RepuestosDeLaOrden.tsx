@@ -29,6 +29,7 @@ export default function RepuestosDeLaOrden({
   version,
   aviso,
   onRelerOrden,
+  onLineas,
 }: {
   ordenId: number;
   /** La orden sigue abierta o en progreso: se puede agregar y quitar. */
@@ -40,6 +41,8 @@ export default function RepuestosDeLaOrden({
   aviso: string | null;
   /** El servidor rechazó un cambio (la orden pudo cerrarse): el panel vuelve a leer la orden entera. */
   onRelerOrden: () => void;
+  /** Cada vez que se leen los repuestos: el costo total de la orden los necesita. */
+  onLineas?: (lineas: Datos["lineas"]) => void;
 }) {
   const [datos, setDatos] = useState<Datos | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,12 +65,14 @@ export default function RepuestosDeLaOrden({
     setError(null);
     repuestosDeOrden(ordenId)
       .then((d) => {
-        if (esta === ultima.current) setDatos(d);
+        if (esta !== ultima.current) return;
+        setDatos(d);
+        onLineas?.(d.lineas);
       })
       .catch((e: unknown) => {
         if (esta === ultima.current) setError(e instanceof Error ? e.message : "Error");
       });
-  }, [ordenId]);
+  }, [ordenId, onLineas]);
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     cargar();

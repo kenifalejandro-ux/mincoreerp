@@ -7,6 +7,7 @@ import type {
   DetalleDeChecklist,
   RegistroDeChecklist,
 } from "./checklistsMantenimiento";
+import type { CostosDeLaOrden } from "./costosDeOrden";
 import type { FilaDeFormato } from "./formatosMantenimiento";
 import {
   consultaDe,
@@ -358,6 +359,26 @@ export const anotarRepuestoDeOrden = (id: number, cuerpo: unknown) =>
 export const quitarRepuestoDeOrden = (id: number, lineaId: number) =>
   conSenal("quitar el repuesto", () =>
     pedirOrdenes<{ ok: true }>(`/${id}/repuestos/${lineaId}`, { method: "DELETE" })
+  );
+/** Horas de taller y servicios externos de una orden (M14), con señal. */
+export const costosDeOrden = (id: number) =>
+  conSenal("ver las horas y servicios", () => pedirOrdenes<CostosDeLaOrden>(`/${id}/costos`));
+/** Solo con señal: anotar horas o un servicio no queda en la cola del equipo. */
+export const anotarCostoDeOrden = (
+  id: number,
+  tipo: "horas" | "servicios",
+  cuerpo: Record<string, unknown>
+) =>
+  conSenal(tipo === "horas" ? "anotar las horas" : "anotar el servicio", () =>
+    pedirOrdenes<{ id: number }>(`/${id}/${tipo}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpo),
+    })
+  );
+export const quitarCostoDeOrden = (id: number, tipo: "horas" | "servicios", lineaId: number) =>
+  conSenal(tipo === "horas" ? "quitar las horas" : "quitar el servicio", () =>
+    pedirOrdenes<{ ok: true }>(`/${id}/${tipo}/${lineaId}`, { method: "DELETE" })
   );
 export const darConformidad = (id: number) =>
   conSenal("dar la conformidad", () =>

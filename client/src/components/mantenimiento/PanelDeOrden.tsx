@@ -10,6 +10,7 @@ import { cuandoFue } from "./actividadDelTurno";
 import AsignarMecanico from "./AsignarMecanico";
 import CambiarEstadoDeOrden from "./CambiarEstadoDeOrden";
 import { tieneCasillaDeConformidad } from "./conformidad";
+import HorasYServiciosDeLaOrden from "./HorasYServiciosDeLaOrden";
 import {
   cambiarEstadoDeOrden,
   darConformidad,
@@ -30,7 +31,7 @@ import {
   type DetalleDeOrdenEnOficina,
 } from "./ordenesMantenimiento";
 import RepuestosDeLaOrden from "./RepuestosDeLaOrden";
-import { textoDelCierre } from "./repuestosDeOrden";
+import { textoDelCierre, type LineaDeRepuesto } from "./repuestosDeOrden";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
@@ -97,6 +98,7 @@ export default function PanelDeOrden({
     exigeConformidad: boolean;
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [lineasDeRepuestos, setLineasDeRepuestos] = useState<LineaDeRepuesto[]>([]);
   const [ventana, setVentana] = useState<"asignar" | "trabajo" | "completada" | "cancelada" | null>(
     null
   );
@@ -373,6 +375,16 @@ export default function PanelDeOrden({
                 puedeEscribir={puedeEscribir}
                 version={datos}
                 aviso={avisoDeRepuestos}
+                onRelerOrden={cambiado}
+                onLineas={setLineasDeRepuestos}
+              />
+
+              <HorasYServiciosDeLaOrden
+                ordenId={id}
+                admite={o.estado !== "cancelada"}
+                puedeEscribir={puedeEscribir}
+                version={datos}
+                lineasDeRepuestos={lineasDeRepuestos}
                 onRelerOrden={cambiado}
               />
 

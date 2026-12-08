@@ -8,6 +8,7 @@
  * 3. Reglas: orden completada sí, cancelada no; fecha futura o inexistente, horas fuera de 0-24, monto negativo, mecánico de otra
  *    empresa, reintento con el mismo código, quitar de otra orden, perfil Lectura, otra empresa.
  * 4. Auditoría de anotar y quitar.
+ * 5. La tarifa por hora (M14, PR 3): viene de Mantenimiento solo si la empresa lo tiene.
  */
 import { randomUUID } from "node:crypto";
 
@@ -27,6 +28,8 @@ type Empresa = Awaited<ReturnType<typeof crearTenantDePrueba>>;
 type Agente = ReturnType<typeof request.agent>;
 
 interface Costos {
+  con_mantenimiento: boolean;
+  tarifa_hora: number | null;
   horas: {
     id: number;
     mecanico_id: string | null;
@@ -250,6 +253,24 @@ describe("Horas y servicios de la orden de trabajo (M14)", () => {
     expect((await adminB.post(`${OT}/${id}/horas`).send(horas())).status).toBe(404);
     expect((await adminB.delete(`${OT}/${id}/horas/${h.body.id}`)).status).toBe(404);
     expect((await costos(admin, id)).horas).toHaveLength(1);
+  });
+
+  it("trae la tarifa por hora de Mantenimiento solo si la empresa lo tiene", async () => {
+    const id = await orden(admin);
+    expect(await costos(admin, id)).toMatchObject({ con_mantenimiento: false, tarifa_hora: null });
+
+    const c = await nueva(["ordenes_trabajo", "mantenimiento"]);
+    const ag = await entrar(c);
+    const otra = await orden(ag);
+    expect(await costos(ag, otra)).toMatchObject({ con_mantenimiento: true, tarifa_hora: null });
+    expect((await ag.put("/api/erp/mantenimiento/config").send({ tarifa_hora: 42.5 })).status).toBe(
+      200
+    );
+    const conTarifa = await costos(ag, otra);
+    expect(conTarifa.tarifa_hora).toBe(42.5);
+    expect(typeof conTarifa.tarifa_hora).toBe("number");
+    // Otra empresa no ve esa tarifa.
+    expect((await costos(admin, id)).tarifa_hora).toBeNull();
   });
 
   it("anotar y quitar quedan en la auditoría", async () => {
