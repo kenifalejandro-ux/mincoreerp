@@ -7,7 +7,8 @@
  * se cierran al completar porque ahí sale el stock); hasta `MAX_LINEAS_POR_ORDEN` de cada cosa; el mecánico es opcional y, si viene, es una persona activa de la empresa; la fecha de las horas no puede ser de un
  * día que no llegó (hora de Lima). Un reintento con el mismo `cliente_uuid` no repite la línea.
  *
- * Autonomía: no lee ningún otro módulo (el proveedor del servicio se escribe a mano). Corre dentro de `withTenant`. */
+ * Autonomía: el proveedor del servicio se escribe a mano (no lee Proveedores). La tarifa por hora sale de la
+ * configuración de Mantenimiento solo si la empresa tiene ese módulo. Corre dentro de `withTenant`. */
 import type { PoolClient } from "pg";
 
 import type {
@@ -16,6 +17,7 @@ import type {
 } from "../../server/schemas/ordenes_trabajo.schema";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { huellaDeRegistro, idempotentInsert } from "../../server/shared/utils/idempotentInsert";
+import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
 import { bloquearOrden, MAX_LINEAS_POR_ORDEN } from "./ordenes_trabajo.repuestos";
 
 export type TipoDeCosto = "horas" | "servicios";
@@ -91,7 +93,24 @@ export async function costosDeLaOrden(client: PoolClient, tenantId: string, orde
     );
     return r.rows;
   };
-  return { horas: await lista("horas"), servicios: await lista("servicios") };
+  return {
+    horas: await lista("horas"),
+    servicios: await lista("servicios"),
+    ...(await tarifaDeLaEmpresa(client, tenantId)),
+  };
+}
+
+/** La tarifa por hora del taller vive en la configuración de Mantenimiento (M14, PR 2). Se lee solo si la empresa
+ *  tiene ese módulo (opcional en registry.ts); sin él, o sin tarifa, la mano de obra queda «sin valorizar». */
+async function tarifaDeLaEmpresa(client: PoolClient, tenantId: string) {
+  if (!(await empresaTieneModulo(client, tenantId, "mantenimiento"))) {
+    return { con_mantenimiento: false, tarifa_hora: null };
+  }
+  const r = await client.query<{ tarifa_hora: number | null }>(
+    `SELECT tarifa_hora::float8 AS tarifa_hora FROM mantenimiento_config WHERE tenant_id = $1`,
+    [tenantId]
+  );
+  return { con_mantenimiento: true, tarifa_hora: r.rows[0]?.tarifa_hora ?? null };
 }
 
 export async function anotarHoras(
