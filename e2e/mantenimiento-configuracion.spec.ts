@@ -4,7 +4,8 @@
  * módulo `mantenimiento`.
  *
  * 1. Salen las reglas y las metas de la maqueta con sus valores por defecto; las que aún no actúan lo avisan.
- * 2. Cada cambio se guarda al momento y sigue ahí al volver; una meta inválida no se guarda y dice por qué.
+ * 2. Cada cambio se guarda al momento y sigue ahí al volver; una meta inválida no se guarda y dice por qué. La
+ *    tarifa por hora y el presupuesto (M14) igual: vacíos son «sin definir» y vaciarlos los borra.
  * 3. Si el guardado falla, el valor vuelve atrás; si la carga falla, no hay controles hasta reintentar.
  * 4. Quien no es admin ve las reglas y metas apagadas, pero un operador sí maneja las áreas.
  * 5. En un celular la pantalla no se sale de ancho.
@@ -76,6 +77,30 @@ test("las reglas y las metas se ven, se guardan solas y aguantan los fallos", as
   await expect(disponibilidad).toHaveValue("85");
   const guardado = await (await page.request.get("/api/erp/mantenimiento/config")).json();
   expect(guardado).toMatchObject({ exige_conformidad: true, meta_disponibilidad: 85 });
+
+  // Costos (M14): vacíos al empezar; se guardan solos, una coma decimal se entiende y vaciar los borra.
+  const tarifa = meta(page, /Tarifa por hora de taller/);
+  const presupuesto = meta(page, /Presupuesto mensual/);
+  await expect(tarifa).toHaveValue("");
+  await expect(presupuesto).toHaveValue("");
+  await tarifa.fill("45,5");
+  await tarifa.press("Enter");
+  await expect(tarifa).toHaveValue("45.50");
+  await presupuesto.fill("25,000");
+  await presupuesto.press("Enter");
+  await expect(presupuesto).toHaveValue("25000.00");
+  await tarifa.fill("-3");
+  await tarifa.press("Enter");
+  await expect(page.getByRole("alert")).toContainText("Tarifa por hora de taller");
+  await expect(tarifa).toHaveValue("45.50");
+  await abrirSeccion(page, "Centro de mantenimiento");
+  await abrirSeccion(page, "Configuración");
+  await expect(tarifa).toHaveValue("45.50");
+  await presupuesto.fill("");
+  await presupuesto.press("Enter");
+  await expect(presupuesto).toBeEnabled();
+  const costos = await (await page.request.get("/api/erp/mantenimiento/config")).json();
+  expect(costos).toMatchObject({ tarifa_hora: 45.5, presupuesto_mensual: null });
 
   // El Centro se vuelve a leer al entrar: un equipo registrado por otro lado aparece sin recargar.
   const equipo = await page.request.post("/api/erp/mantenimiento/equipos", {
@@ -154,6 +179,8 @@ test("un operador ve las reglas apagadas y sí maneja las áreas", async ({ page
     await expect(interruptor).toBeDisabled();
   }
   await expect(meta(page, /Disponibilidad mínima/)).toBeDisabled();
+  await expect(meta(page, /Tarifa por hora de taller/)).toBeDisabled();
+  await expect(meta(page, /Presupuesto mensual/)).toBeDisabled();
 
   const areas = page.getByRole("region", { name: "Áreas" });
   await areas.getByPlaceholder("Nueva área (ej. Cantera Sur)").fill("Taller");

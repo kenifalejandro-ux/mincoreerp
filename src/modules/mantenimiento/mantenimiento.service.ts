@@ -73,6 +73,10 @@ export interface ConfigMantenimiento {
   meta_preventivo: number;
   meta_mttr_horas: number;
   meta_mtbf_horas: number;
+  /** Soles por hora de taller; null = sin definir (M14). */
+  tarifa_hora: number | null;
+  /** Soles al mes; null = sin presupuesto (M14). */
+  presupuesto_mensual: number | null;
 }
 
 /** Lo que usa una empresa que nunca guardó su configuración. Son los mismos DEFAULT de la migración 0205. */
@@ -85,16 +89,23 @@ export const CONFIG_POR_DEFECTO: ConfigMantenimiento = {
   meta_preventivo: 90,
   meta_mttr_horas: 24,
   meta_mtbf_horas: 300,
+  tarifa_hora: null,
+  presupuesto_mensual: null,
 };
 
 /** Las columnas que se pueden guardar. La lista fija es la que arma el UPDATE: nunca un nombre que venga de fuera. */
 const CAMPOS_DE_CONFIG = Object.keys(CONFIG_POR_DEFECTO) as (keyof ConfigMantenimiento)[];
+/** Las columnas NUMERIC llegan de pg como texto: se leen como número. */
+const EN_SOLES = new Set<string>(["tarifa_hora", "presupuesto_mensual"]);
+const COLUMNAS_DE_CONFIG = CAMPOS_DE_CONFIG.map((c) =>
+  EN_SOLES.has(c) ? `${c}::float8 AS ${c}` : c
+).join(", ");
 
 export class MantenimientoService {
   /** Las reglas y metas de la empresa; si nunca guardó, las de por defecto (no se crea ninguna fila). */
   async obtenerConfig(client: PoolClient, tenantId: string): Promise<ConfigMantenimiento> {
     const r = await client.query<ConfigMantenimiento>(
-      `SELECT ${CAMPOS_DE_CONFIG.join(", ")} FROM mantenimiento_config WHERE tenant_id = $1`,
+      `SELECT ${COLUMNAS_DE_CONFIG} FROM mantenimiento_config WHERE tenant_id = $1`,
       [tenantId]
     );
     return r.rows[0] ?? { ...CONFIG_POR_DEFECTO };
@@ -118,7 +129,7 @@ export class MantenimientoService {
     // FOR UPDATE: el «antes» se lee con la fila ya tomada, así la lista de lo cambiado es la real.
     const antes = (
       await client.query<ConfigMantenimiento>(
-        `SELECT ${CAMPOS_DE_CONFIG.join(", ")} FROM mantenimiento_config
+        `SELECT ${COLUMNAS_DE_CONFIG} FROM mantenimiento_config
           WHERE tenant_id = $1 FOR UPDATE`,
         [tenantId]
       )
@@ -132,7 +143,7 @@ export class MantenimientoService {
       `UPDATE mantenimiento_config
           SET ${asignaciones}, actualizado_en = now(), actualizado_por = $2
         WHERE tenant_id = $1
-        RETURNING ${CAMPOS_DE_CONFIG.join(", ")}`,
+        RETURNING ${COLUMNAS_DE_CONFIG}`,
       [tenantId, usuarioId, ...campos.map((c) => cambios[c])]
     );
     return { config: r.rows[0], campos };

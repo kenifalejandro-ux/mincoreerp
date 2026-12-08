@@ -109,3 +109,52 @@ export function avisoDeRegla(
   }
   return partes.join(" ");
 }
+
+export type ClaveDeCosto = "tarifa_hora" | "presupuesto_mensual";
+
+export interface Costo {
+  clave: ClaveDeCosto;
+  titulo: string;
+  ayuda: string;
+  /** Espejo de los límites del servidor (mantenimiento.schema.ts). */
+  maximo: number;
+}
+
+/** Para los costos de mantenimiento (M14). Vacío = sin definir, que no es cero. */
+export const COSTOS: Costo[] = [
+  {
+    clave: "tarifa_hora",
+    titulo: "Tarifa por hora de taller",
+    ayuda:
+      "Valoriza las horas que se anotan en cada orden. Vacía: la mano de obra queda sin valorizar.",
+    maximo: 99_999_999.99,
+  },
+  {
+    clave: "presupuesto_mensual",
+    titulo: "Presupuesto mensual",
+    ayuda: "Indicadores compara el costo real contra este monto. Vacío: no hay meta de costo.",
+    maximo: 999_999_999_999.99,
+  },
+];
+
+/** Lo que se escribió en un monto: vacío = null; si no, soles con hasta 2 decimales (acepta «1,250.50» o
+ *  «1250,5»), o por qué no sirve. */
+export function leerMonto(
+  texto: string,
+  costo: Costo
+): { valor: number | null } | { error: string } {
+  const limpio = texto.trim().replace(/^S\/\s*/i, "");
+  if (limpio === "") return { valor: null };
+  // Una coma sola con 1 o 2 cifras detrás es decimal; si no, las comas son de miles.
+  const normal = /^\d+,\d{1,2}$/.test(limpio) ? limpio.replace(",", ".") : limpio.replace(/,/g, "");
+  const valor = Number(normal);
+  if (!/^\d+(\.\d{1,2})?$/.test(normal) || valor > costo.maximo) {
+    return {
+      error: `${costo.titulo}: escribe un monto en soles (hasta 2 decimales), o déjalo vacío.`,
+    };
+  }
+  return { valor };
+}
+
+/** Cómo se muestra un monto guardado en su casilla: «1250.5» → «1250.50»; null → vacío. */
+export const textoDeMonto = (valor: number | null) => (valor === null ? "" : valor.toFixed(2));

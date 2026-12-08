@@ -220,6 +220,10 @@ export interface ConfigMantenimiento {
   meta_preventivo: number;
   meta_mttr_horas: number;
   meta_mtbf_horas: number;
+  /** Soles por hora de taller; null = sin definir. */
+  tarifa_hora: number | null;
+  /** Soles al mes; null = sin presupuesto. */
+  presupuesto_mensual: number | null;
 }
 export const leerConfig = () => leer<ConfigMantenimiento>("/config");
 /** Se manda solo lo que cambia; devuelve cómo quedó. Solo el admin. */
