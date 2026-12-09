@@ -71,7 +71,11 @@ export interface UsuarioPayload {
     | "conductor_ruta"
     | "encargado_urea"
     | "mecanico"
-    | "operario";
+    | "operario"
+    | "conductor_mina"
+    | "leader_mina"
+    | "supervisor_ssoma"
+    | "jefe_mantenimiento";
   /** Intersección de tenant_modulos (habilitados para la empresa) y
    *  usuario_modulos (asignados a este usuario) al momento del login/
    *  refresh — ver obtenerModulosPermitidos(). Igual que `rol`, un cambio
@@ -155,6 +159,12 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   // módulo (con «solo lo suyo») les suma aquí ese módulo.
   mecanico: [],
   operario: [],
+  // Perfiles del flujo de mina (migración 0218): también nacen SIN módulos, por la misma razón. Cada entrega que
+  // les abra una pantalla (con «solo lo suyo») les suma aquí su módulo.
+  conductor_mina: [],
+  leader_mina: [],
+  supervisor_ssoma: [],
+  jefe_mantenimiento: [],
 };
 
 export async function obtenerModulosPermitidos(

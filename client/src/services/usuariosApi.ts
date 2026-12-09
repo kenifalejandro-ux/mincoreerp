@@ -40,7 +40,11 @@ export type RolUsuario =
   | "conductor_ruta"
   | "encargado_urea"
   | "mecanico"
-  | "operario";
+  | "operario"
+  | "conductor_mina"
+  | "leader_mina"
+  | "supervisor_ssoma"
+  | "jefe_mantenimiento";
 
 async function leerRespuesta(res: Response) {
   const data = await res.json().catch(() => ({}));

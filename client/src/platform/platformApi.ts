@@ -276,7 +276,11 @@ export type RolUsuarioTenant =
   | "conductor_ruta"
   | "encargado_urea"
   | "mecanico"
-  | "operario";
+  | "operario"
+  | "conductor_mina"
+  | "leader_mina"
+  | "supervisor_ssoma"
+  | "jefe_mantenimiento";
 
 export async function listarUsuariosTenantApi(tenantId: string): Promise<UsuarioPlataforma[]> {
   const res = await platformFetch(`/tenants/${tenantId}/usuarios`);

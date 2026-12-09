@@ -15,6 +15,14 @@ export function etiquetaDelPerfil(rol: string | undefined): string {
       return "Mecánico";
     case "operario":
       return "Operario";
+    case "conductor_mina":
+      return "Conductor de mina";
+    case "leader_mina":
+      return "Líder de mina";
+    case "supervisor_ssoma":
+      return "Supervisor SSOMA";
+    case "jefe_mantenimiento":
+      return "Jefe de mantenimiento";
     case "grifero":
       return "Grifero";
     case "conductor_ruta":

@@ -93,6 +93,30 @@ const ROLES: { valor: RolUsuario; titulo: string; detalle: string; cancha?: bool
       "Maneja maquinaria pesada (distinto del conductor de ruta). Al inicio no ve ningún módulo.",
     cancha: true,
   },
+  {
+    valor: "conductor_mina",
+    titulo: "Conductor de mina",
+    detalle:
+      "Conduce una camioneta o volquete de mina y llena sus formularios. Al inicio no ve ningún módulo.",
+    cancha: true,
+  },
+  {
+    valor: "leader_mina",
+    titulo: "Líder de mina",
+    detalle:
+      "Conductor que lidera a otros: firma sus formularios y libera las unidades. Al inicio no ve ningún módulo.",
+    cancha: true,
+  },
+  {
+    valor: "supervisor_ssoma",
+    titulo: "Supervisor SSOMA",
+    detalle: "Ingeniero de SSOMA: visto bueno y formatos. Al inicio no ve ningún módulo.",
+  },
+  {
+    valor: "jefe_mantenimiento",
+    titulo: "Jefe de mantenimiento",
+    detalle: "Asigna las órdenes de trabajo y da la conformidad. Al inicio no ve ningún módulo.",
+  },
 ];
 
 /** Lo que la persona escribe en el login. Nunca los dos a la vez: el que
