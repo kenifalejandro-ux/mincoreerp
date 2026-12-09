@@ -204,6 +204,29 @@ describe("Mantenimiento: turnos y alcance del líder", () => {
       await ponerTurno(admin, c3, null);
     });
 
+    it("la lista de personal trae el turno de cada persona, sin administradores ni bajas", async () => {
+      const t = await crearTurno(admin, "Para la lista");
+      await ponerTurno(admin, c1, t);
+      const r = await admin.get(`${M}/personas`);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      const personal = r.body as {
+        id: string;
+        nombre: string;
+        rol: string;
+        turno_id: number | null;
+      }[];
+      expect(personal.find((p) => p.id === c1)).toMatchObject({
+        nombre: "Conductor Uno",
+        rol: "conductor_mina",
+        turno_id: t,
+      });
+      expect(personal.find((p) => p.id === c2)?.turno_id).toBeNull();
+      expect(personal.some((p) => p.rol === "admin")).toBe(false);
+      expect((await adminB.get(`${M}/personas`)).body).toEqual([]);
+      expect((await operador.get(`${M}/personas`)).status).toBe(403);
+      await ponerTurno(admin, c1, null);
+    });
+
     it("una persona o un turno que no existen dan 404; el id de turno debe ser un número", async () => {
       const t = await crearTurno(admin, "Noche");
       expect((await ponerTurno(admin, "00000000-0000-4000-8000-000000000000", t)).status).toBe(404);

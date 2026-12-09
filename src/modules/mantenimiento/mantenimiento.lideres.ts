@@ -33,6 +33,13 @@ export interface ReglaDeAlcance {
   etiqueta: string;
 }
 
+export interface PersonaConTurno {
+  id: string;
+  nombre: string;
+  rol: string;
+  turno_id: number | null;
+}
+
 export interface AlcanceResuelto {
   /** Las personas que el líder alcanza (por regla de persona o por turno), sin él mismo. */
   personas: string[];
@@ -96,6 +103,25 @@ export async function quitarTurno(client: PoolClient, tenantId: string, id: numb
     tenantId,
     id,
   ]);
+}
+
+/**
+ * El personal al que se le puede poner turno: las personas activas de la empresa, menos los administradores, con
+ * el turno que tienen hoy. La pantalla decide qué roles mostrar primero (los del flujo de mina), no el servidor.
+ */
+export async function listarPersonal(
+  client: PoolClient,
+  tenantId: string
+): Promise<PersonaConTurno[]> {
+  const r = await client.query<PersonaConTurno>(
+    `SELECT u.id, u.nombre, u.rol::text AS rol, d.turno_id::int AS turno_id
+       FROM usuarios u
+       LEFT JOIN mantenimiento_usuario_datos d ON d.tenant_id = u.tenant_id AND d.usuario_id = u.id
+      WHERE u.tenant_id = $1 AND u.activo AND u.rol <> 'admin'
+      ORDER BY lower(u.nombre), u.id`,
+    [tenantId]
+  );
+  return r.rows;
 }
 
 /** La persona, activa y de esta empresa; si no, 404 (no se distingue «no existe» de «es de otra empresa»). */

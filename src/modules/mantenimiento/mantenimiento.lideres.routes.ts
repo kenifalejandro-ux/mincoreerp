@@ -31,6 +31,7 @@ import {
   crearTurno,
   guardarAlcance,
   leerAlcance,
+  listarPersonal,
   listarTurnos,
   quitarTurno,
 } from "./mantenimiento.lideres";
@@ -98,6 +99,15 @@ router.delete(
       contexto: contextoAuditoriaModulo(req),
     });
     res.json({ ok: true });
+  })
+);
+
+router.get(
+  "/personas",
+  soloAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    res.json(await withTenant(tenantId, (client) => listarPersonal(client, tenantId)));
   })
 );
 

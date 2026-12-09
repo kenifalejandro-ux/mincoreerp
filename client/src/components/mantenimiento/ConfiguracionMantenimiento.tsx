@@ -26,6 +26,8 @@ import {
   quienesDanConformidad,
   type ConfigMantenimiento,
 } from "./mantenimientoApi";
+import PersonalYTurnos from "./PersonalYTurnos";
+import TurnosDeMantenimiento from "./TurnosDeMantenimiento";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
@@ -37,6 +39,10 @@ export default function ConfiguracionMantenimiento() {
   const [config, setConfig] = useState<ConfigMantenimiento | null>(null);
   const [errorDeCarga, setErrorDeCarga] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** Sube cuando se agrega o se quita un turno: el panel de personal vuelve a leer la lista. */
+  const [cambioDeTurnos, setCambioDeTurnos] = useState(0);
+  /** Sube cuando se le asigna un turno a alguien: el panel de turnos vuelve a contar sus personas. */
+  const [cambioDePersonal, setCambioDePersonal] = useState(0);
   const [guardando, setGuardando] = useState<ReadonlySet<string>>(new Set());
   /** Lo que se está escribiendo en una meta y todavía no se guardó. */
   const [borradores, setBorradores] = useState<Partial<Record<string, string>>>({});
@@ -321,6 +327,17 @@ export default function ConfiguracionMantenimiento() {
       )}
 
       <AreasDeMantenimiento puedeEscribir={puedeEscribir} />
+      <TurnosDeMantenimiento
+        puedeEscribir={puedeConfigurar}
+        onCambio={() => setCambioDeTurnos((n) => n + 1)}
+        recargar={cambioDePersonal}
+      />
+      {puedeConfigurar && (
+        <PersonalYTurnos
+          recargar={cambioDeTurnos}
+          onAsignado={() => setCambioDePersonal((n) => n + 1)}
+        />
+      )}
     </div>
   );
 }
