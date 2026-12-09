@@ -40,6 +40,13 @@ export interface PersonaConTurno {
   turno_id: number | null;
 }
 
+export interface LiderConReglas {
+  id: string;
+  nombre: string;
+  /** Cuántas reglas de alcance tiene hoy (0 = todavía no lidera a nadie). */
+  reglas: number;
+}
+
 export interface AlcanceResuelto {
   /** Las personas que el líder alcanza (por regla de persona o por turno), sin él mismo. */
   personas: string[];
@@ -118,6 +125,23 @@ export async function listarPersonal(
        FROM usuarios u
        LEFT JOIN mantenimiento_usuario_datos d ON d.tenant_id = u.tenant_id AND d.usuario_id = u.id
       WHERE u.tenant_id = $1 AND u.activo AND u.rol <> 'admin'
+      ORDER BY lower(u.nombre), u.id`,
+    [tenantId]
+  );
+  return r.rows;
+}
+
+/** Los líderes activos de la empresa con cuántas reglas de alcance tienen. */
+export async function listarLideres(
+  client: PoolClient,
+  tenantId: string
+): Promise<LiderConReglas[]> {
+  const r = await client.query<LiderConReglas>(
+    `SELECT u.id, u.nombre,
+            (SELECT count(*)::int FROM mantenimiento_leader_alcance a
+              WHERE a.tenant_id = u.tenant_id AND a.leader_id = u.id) AS reglas
+       FROM usuarios u
+      WHERE u.tenant_id = $1 AND u.activo AND u.rol = 'leader_mina'
       ORDER BY lower(u.nombre), u.id`,
     [tenantId]
   );
