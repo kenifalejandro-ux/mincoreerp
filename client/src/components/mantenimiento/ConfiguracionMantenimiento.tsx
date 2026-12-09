@@ -20,6 +20,7 @@ import {
   type Costo,
   type Meta,
 } from "./configMantenimiento";
+import LideresYAlcance from "./LideresYAlcance";
 import {
   guardarConfig,
   leerConfig,
@@ -338,6 +339,7 @@ export default function ConfiguracionMantenimiento() {
           onAsignado={() => setCambioDePersonal((n) => n + 1)}
         />
       )}
+      {puedeConfigurar && <LideresYAlcance recargar={cambioDeTurnos + cambioDePersonal} />}
     </div>
   );
 }

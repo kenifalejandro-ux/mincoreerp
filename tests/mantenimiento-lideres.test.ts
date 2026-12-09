@@ -284,6 +284,23 @@ describe("Mantenimiento: turnos y alcance del líder", () => {
       expect((await guardar(admin, lider1, [{ tipo: "otra", id: 1 }])).status).toBe(400);
     });
 
+    it("la lista de líderes trae cuántas reglas tiene cada uno, solo de su empresa y solo para el admin", async () => {
+      await guardar(admin, lider1, [
+        { tipo: "persona", id: c1 },
+        { tipo: "area", id: areaMina },
+      ]);
+      await guardar(admin, lider2, []);
+      const r = await admin.get(`${M}/lideres`);
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+      const lista = r.body as { id: string; nombre: string; reglas: number }[];
+      expect(lista.find((l) => l.id === lider1)).toMatchObject({ nombre: "Líder Uno", reglas: 2 });
+      expect(lista.find((l) => l.id === lider2)?.reglas).toBe(0);
+      expect(lista.some((l) => l.id === c1)).toBe(false);
+      expect((await adminB.get(`${M}/lideres`)).body).toEqual([]);
+      expect((await operador.get(`${M}/lideres`)).status).toBe(403);
+      await guardar(admin, lider1, []);
+    });
+
     it("una unidad quitada (inactiva) no se puede poner como regla", async () => {
       const r = await guardar(admin, lider1, [{ tipo: "unidad", id: equipoViejo }]);
       expect(r.status).toBe(404);

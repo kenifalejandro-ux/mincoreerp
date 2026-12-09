@@ -155,6 +155,40 @@ export const asignarTurno = (personaId: string, turnoId: number | null) =>
     turno_id: turnoId,
   });
 
+export type TipoReglaAlcance = "persona" | "turno" | "unidad" | "area";
+
+/** Una regla de alcance de un líder: el destino (uuid de la persona o id numérico) y cómo se ve en pantalla. */
+export interface ReglaAlcance {
+  tipo: TipoReglaAlcance;
+  id: string | number;
+  etiqueta: string;
+}
+
+export interface LiderConReglas {
+  id: string;
+  nombre: string;
+  reglas: number;
+}
+
+export interface AlcanceResuelto {
+  personas: string[];
+  equipos: number[];
+}
+
+/** Solo el administrador (el servidor responde 403 a los demás). */
+export const listarLideres = () => leer<LiderConReglas[]>("/lideres");
+export const leerAlcanceDelLider = (liderId: string) =>
+  leer<{ reglas: ReglaAlcance[] }>(`/lideres/${liderId}/alcance`).then((d) => d.reglas);
+export const guardarAlcanceDelLider = (
+  liderId: string,
+  reglas: { tipo: TipoReglaAlcance; id: string | number }[]
+) =>
+  escribir<{ reglas: ReglaAlcance[] }>("PUT", `/lideres/${liderId}/alcance`, { reglas }).then(
+    (d) => d.reglas
+  );
+export const leerAlcanceResuelto = (liderId: string) =>
+  leer<AlcanceResuelto>(`/lideres/${liderId}/alcance/resuelto`);
+
 export interface ResumenMantenimiento {
   total: number;
   propios: number;

@@ -31,6 +31,7 @@ import {
   crearTurno,
   guardarAlcance,
   leerAlcance,
+  listarLideres,
   listarPersonal,
   listarTurnos,
   quitarTurno,
@@ -130,6 +131,15 @@ router.put(
       contexto: contextoAuditoriaModulo(req),
     });
     res.json(resultado);
+  })
+);
+
+router.get(
+  "/lideres",
+  soloAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    res.json(await withTenant(tenantId, (client) => listarLideres(client, tenantId)));
   })
 );
 

@@ -6,3 +6,9 @@ const NOVEDAD = "mantenimiento-turnos-2026-12";
 
 export const turnosEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD);
 export const marcarTurnosVistos = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD);
+
+// «Líderes y su alcance» (F2b-1b-2): su propia etiqueta «Nuevo».
+const NOVEDAD_LIDERES = "mantenimiento-lideres-alcance-2026-12";
+
+export const lideresEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_LIDERES);
+export const marcarLideresVistos = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD_LIDERES);
