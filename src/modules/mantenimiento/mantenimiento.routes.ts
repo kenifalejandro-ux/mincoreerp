@@ -44,6 +44,7 @@ import { actividadReciente } from "./mantenimiento.actividad";
 import { indicadoresDeMantenimiento } from "./mantenimiento.indicadores";
 import { recursosDeAlmacen, recursosDeIperc, resumenDeIperc } from "./mantenimiento.recursos";
 import "../../server/services/mantenimientoHistorial.worker";
+import lideresRouter from "./mantenimiento.lideres.routes";
 import planesRouter from "./mantenimiento.planes.routes";
 import preventivoRouter from "./mantenimiento.preventivo.routes";
 import { MantenimientoService } from "./mantenimiento.service";
@@ -416,6 +417,7 @@ router.delete(
   })
 );
 
+router.use(lideresRouter);
 router.use("/planes", planesRouter);
 router.use("/preventivo", preventivoRouter);
 

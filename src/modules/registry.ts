@@ -1134,6 +1134,29 @@ export const MODULOS: ModuloDefinicion[] = [
         pk: "serial",
         fks: { equipo_id: "equipos", area_id: "mantenimiento_areas" },
       },
+      // Turnos del personal y alcance del líder (0219).
+      { nombre: "mantenimiento_turnos", pk: "serial", fks: { creado_por: "usuarios" } },
+      {
+        nombre: "mantenimiento_usuario_datos",
+        pk: "serial",
+        fks: {
+          usuario_id: "usuarios",
+          turno_id: "mantenimiento_turnos",
+          actualizado_por: "usuarios",
+        },
+      },
+      {
+        nombre: "mantenimiento_leader_alcance",
+        pk: "serial",
+        fks: {
+          leader_id: "usuarios",
+          persona_id: "usuarios",
+          turno_id: "mantenimiento_turnos",
+          equipo_id: "equipos",
+          area_id: "mantenimiento_areas",
+          creado_por: "usuarios",
+        },
+      },
     ],
     // Los datos apuntan al área con ON DELETE SET NULL (no cascadea): las dos se vacían explícitamente, y la
     // configuración, que no cuelga de ninguna, también.
@@ -1145,6 +1168,9 @@ export const MODULOS: ModuloDefinicion[] = [
       "mantenimiento_servicios",
       "mantenimiento_programaciones",
       "mantenimiento_historial_diario",
+      "mantenimiento_leader_alcance",
+      "mantenimiento_usuario_datos",
+      "mantenimiento_turnos",
     ],
     // Los equipos que se registran desde aquí cuentan contra el tope de unidades de la empresa, igual que los
     // de «Registro de unidades»: es la misma tabla. Recurso propio (no el de Flota) para que cada puerta mida con

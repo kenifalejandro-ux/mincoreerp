@@ -125,3 +125,48 @@ export const guardarConfigMantenimientoSchema = z
   .partial()
   .refine((c) => Object.keys(c).length > 0, "No hay ningún cambio que guardar");
 export type GuardarConfigMantenimientoInput = z.infer<typeof guardarConfigMantenimientoSchema>;
+
+// ── Turnos del personal y alcance del líder (0219) ─────────────────────
+
+export const crearTurnoMantenimientoSchema = z.object({
+  nombre: texto(40).min(1, "Escribe el nombre del turno"),
+});
+export type CrearTurnoMantenimientoInput = z.infer<typeof crearTurnoMantenimientoSchema>;
+
+/** `turno_id: null` deja a la persona sin turno. */
+export const asignarTurnoSchema = z.object({
+  turno_id: z.number().int().positive().nullable(),
+});
+export type AsignarTurnoInput = z.infer<typeof asignarTurnoSchema>;
+
+/** Tope de reglas por líder: sobra para cualquier empresa y corta una lista descomunal. */
+export const MAX_REGLAS_ALCANCE = 200;
+
+/**
+ * Las reglas de alcance de un líder, que REEMPLAZAN a las anteriores. Cada una apunta a UNA cosa según su tipo:
+ * una persona (uuid), un turno, una unidad o un área (ids numéricos).
+ */
+export const guardarAlcanceLiderSchema = z.object({
+  reglas: z
+    .array(
+      z
+        .object({
+          tipo: z.enum(["persona", "turno", "unidad", "area"]),
+          id: z.union([z.string().uuid(), z.number().int().positive()]),
+        })
+        .superRefine((regla, ctx) => {
+          const esPersona = regla.tipo === "persona";
+          if (esPersona !== (typeof regla.id === "string")) {
+            ctx.addIssue({
+              code: "custom",
+              path: ["id"],
+              message: esPersona
+                ? "La persona se indica con su identificador"
+                : "Este tipo de regla se indica con un número",
+            });
+          }
+        })
+    )
+    .max(MAX_REGLAS_ALCANCE, `Máximo ${MAX_REGLAS_ALCANCE} reglas por líder`),
+});
+export type GuardarAlcanceLiderInput = z.infer<typeof guardarAlcanceLiderSchema>;
