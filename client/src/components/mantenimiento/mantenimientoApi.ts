@@ -129,6 +129,32 @@ export const crearArea = (nombre: string) =>
   escribir<AreaMantenimiento>("POST", "/areas", { nombre });
 export const quitarArea = (id: number) => escribir<{ ok: true }>("DELETE", `/areas/${id}`);
 
+/** Un turno de la empresa y cuántas personas lo tienen; con alguna no se puede quitar. */
+export interface TurnoMantenimiento {
+  id: number;
+  nombre: string;
+  personas: number;
+}
+
+/** Una persona a la que se le puede poner turno. */
+export interface PersonaConTurno {
+  id: string;
+  nombre: string;
+  rol: string;
+  turno_id: number | null;
+}
+
+export const listarTurnos = () => leer<TurnoMantenimiento[]>("/turnos");
+export const crearTurno = (nombre: string) =>
+  escribir<TurnoMantenimiento>("POST", "/turnos", { nombre });
+export const quitarTurno = (id: number) => escribir<{ ok: true }>("DELETE", `/turnos/${id}`);
+/** Solo el administrador ve esta lista (el servidor responde 403 a los demás). */
+export const listarPersonal = () => leer<PersonaConTurno[]>("/personas");
+export const asignarTurno = (personaId: string, turnoId: number | null) =>
+  escribir<{ usuario_id: string; turno_id: number | null }>("PUT", `/personas/${personaId}/turno`, {
+    turno_id: turnoId,
+  });
+
 export interface ResumenMantenimiento {
   total: number;
   propios: number;
