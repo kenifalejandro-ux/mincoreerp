@@ -43,6 +43,26 @@ const PERFILES: { rol: RolUsuarioTenant; nombre: string; detalle: string }[] = [
     nombre: "Operario",
     detalle: "Maneja maquinaria pesada. Al inicio no ve ningún módulo.",
   },
+  {
+    rol: "conductor_mina",
+    nombre: "Conductor de mina",
+    detalle: "Conduce una unidad de mina y llena sus formularios. Al inicio no ve ningún módulo.",
+  },
+  {
+    rol: "leader_mina",
+    nombre: "Líder de mina",
+    detalle: "Lidera a conductores de mina: firma y libera. Al inicio no ve ningún módulo.",
+  },
+  {
+    rol: "supervisor_ssoma",
+    nombre: "Supervisor SSOMA",
+    detalle: "Ingeniero de SSOMA: visto bueno y formatos. Al inicio no ve ningún módulo.",
+  },
+  {
+    rol: "jefe_mantenimiento",
+    nombre: "Jefe de mantenimiento",
+    detalle: "Asigna las órdenes de trabajo y da la conformidad. Al inicio no ve ningún módulo.",
+  },
 ];
 
 export default function CambiarPerfilDialog({

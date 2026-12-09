@@ -18,7 +18,11 @@ export interface UsuarioPayload {
     | "conductor_ruta"
     | "encargado_urea"
     | "mecanico"
-    | "operario";
+    | "operario"
+    | "conductor_mina"
+    | "leader_mina"
+    | "supervisor_ssoma"
+    | "jefe_mantenimiento";
   modulosPermitidos: string[];
   /** Módulos en nivel "consultas": solo lectura, sin botones de escritura. */
   modulosConsulta?: string[];

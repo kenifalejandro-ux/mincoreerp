@@ -145,6 +145,10 @@ export const crearUsuarioEnTenantSchema = z
         "encargado_urea",
         "mecanico",
         "operario",
+        "conductor_mina",
+        "leader_mina",
+        "supervisor_ssoma",
+        "jefe_mantenimiento",
       ])
       .optional(),
     // Solo cuando el alta la hace MINCORE por pedido del cliente: el número
@@ -194,6 +198,10 @@ export const reemplazarAdminSchema = z.object({
     "encargado_urea",
     "mecanico",
     "operario",
+    "conductor_mina",
+    "leader_mina",
+    "supervisor_ssoma",
+    "jefe_mantenimiento",
   ]),
   motivo: z.string().trim().min(1, "El motivo es obligatorio").max(500),
   numeroCarta: z.string().trim().max(60).optional(),

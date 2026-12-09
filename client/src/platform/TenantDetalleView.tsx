@@ -1297,6 +1297,10 @@ function NuevoUsuarioForm({ tenantId, onCreado }: { tenantId: string; onCreado: 
         <option value="encargado_urea">Encargado de Urea</option>
         <option value="mecanico">Mecánico</option>
         <option value="operario">Operario</option>
+        <option value="conductor_mina">Conductor de mina</option>
+        <option value="leader_mina">Líder de mina</option>
+        <option value="supervisor_ssoma">Supervisor SSOMA</option>
+        <option value="jefe_mantenimiento">Jefe de mantenimiento</option>
       </select>
 
       {error && (

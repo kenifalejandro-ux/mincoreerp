@@ -36,5 +36,14 @@ export function moduloPorDefectoDeRol(
   if (rol === "conductor_ruta" && modulo === "viajes") return { asignado: true, nivel: "operar" };
   // Mecánico y operario (0202) nacen sin ningún módulo: ver MODULOS_POR_ROL en auth.service.ts.
   if (rol === "mecanico" || rol === "operario") return { asignado: false, nivel: "operar" };
+  // Los perfiles del flujo de mina (0218) tampoco traen módulos: ver MODULOS_POR_ROL en auth.service.ts.
+  if (
+    rol === "conductor_mina" ||
+    rol === "leader_mina" ||
+    rol === "supervisor_ssoma" ||
+    rol === "jefe_mantenimiento"
+  ) {
+    return { asignado: false, nivel: "operar" };
+  }
   return { asignado: modulo === "combustible", nivel: "operar" };
 }
