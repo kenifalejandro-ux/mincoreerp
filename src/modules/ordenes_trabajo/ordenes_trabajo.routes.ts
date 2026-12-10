@@ -73,7 +73,7 @@ router.put(
 // trabajo por quien lo hace.
 router.patch(
   "/:id/estado",
-  requireRole("admin", "operador", "jefe_mantenimiento"),
+  requireRole("admin", "operador", "jefe_mantenimiento", "mecanico"),
   validate(cambiarEstadoOrdenTrabajoSchema),
   asyncHandler(OrdenesTrabajoController.cambiarEstado)
 );
@@ -82,7 +82,7 @@ router.patch(
 router.patch(
   // Hasta 9 cifras: un id mayor no cabe en la columna y debe dar 404, no un 500 de la base.
   "/:id(\\d{1,9})/tareas",
-  requireRole("admin", "operador", "jefe_mantenimiento"),
+  requireRole("admin", "operador", "jefe_mantenimiento", "mecanico"),
   validate(cambiarTareasSchema),
   asyncHandler(OrdenesTrabajoController.cambiarTareas)
 );

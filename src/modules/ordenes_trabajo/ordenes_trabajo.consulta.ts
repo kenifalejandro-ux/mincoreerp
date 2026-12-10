@@ -57,6 +57,7 @@ export function condicionDeVisibilidad(
 ): string {
   params.push(visibilidad.usuarioIds);
   const personas = `$${params.length}::uuid[]`;
+  if (visibilidad.soloAsignadas) return `${alias}.asignado_a = ANY(${personas})`;
   params.push(visibilidad.equipoIds);
   const equipos = `$${params.length}::int[]`;
   return `(${alias}.creado_por = ANY(${personas}) OR ${alias}.asignado_a = ANY(${personas}) OR ${alias}.equipo_id = ANY(${equipos}))`;

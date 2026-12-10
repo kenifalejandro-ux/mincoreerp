@@ -23,9 +23,10 @@ import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { buscarEnElCatalogo } from "../repuestos/repuestos.catalogo";
 import { anotarRepuesto, quitarRepuesto, repuestosDeLaOrden } from "./ordenes_trabajo.repuestos";
 import { exigirOrdenVisible } from "./ordenes_trabajo.consulta";
+import { esMecanico, exigirAsignada, exigirLineaPropia } from "./ordenes_trabajo.mecanico";
 
 const router = Router();
-const escribe = requireRole("admin", "operador", "jefe_mantenimiento");
+const escribe = requireRole("admin", "operador", "jefe_mantenimiento", "mecanico");
 
 /** Un id que no cabe en la base es algo que no existe: 404 y no un 500. */
 const idDe = (valor: string | string[], mensaje: string, tope: number) => {
@@ -48,12 +49,19 @@ const auditar = (req: Request, accion: string, detalle: Record<string, unknown>)
 // Antes que «/:id/repuestos»: «repuestos» no se toma por un id.
 router.get(
   "/repuestos/catalogo",
-  requireRole("admin", "operador", "jefe_mantenimiento"),
+  escribe,
   validateQuery(buscarCatalogoSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
     const { q } = req.validatedQuery as BuscarCatalogoInput;
-    res.json(await withTenant(tenantId, (client) => buscarEnElCatalogo(client, tenantId, q)));
+    const catalogo = await withTenant(tenantId, (client) =>
+      buscarEnElCatalogo(client, tenantId, q)
+    );
+    if (esMecanico(req.usuario)) {
+      res.json({ ...catalogo, items: catalogo.items.map(({ precio: _precio, ...i }) => i) });
+      return;
+    }
+    res.json(catalogo);
   })
 );
 
@@ -62,17 +70,24 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
     const ordenId = ordenDe(req);
-    res.json(
-      await withTenant(tenantId, async (client) => {
-        await exigirOrdenVisible(
-          client,
-          tenantId,
-          ordenId,
-          await visibilidadDe(client, tenantId, req.usuario!)
-        );
-        return repuestosDeLaOrden(client, tenantId, ordenId);
-      })
-    );
+    const datos = await withTenant(tenantId, async (client) => {
+      await exigirOrdenVisible(
+        client,
+        tenantId,
+        ordenId,
+        await visibilidadDe(client, tenantId, req.usuario!)
+      );
+      return repuestosDeLaOrden(client, tenantId, ordenId);
+    });
+    // El mecánico ve qué se usó, no cuánto cuesta.
+    if (esMecanico(req.usuario)) {
+      res.json({
+        ...datos,
+        lineas: datos.lineas.map(({ precio_unitario: _precio, ...l }) => l),
+      });
+      return;
+    }
+    res.json(datos);
   })
 );
 
@@ -84,9 +99,14 @@ router.post(
     const tenantId = getTenantId(req);
     const ordenId = ordenDe(req);
     const data = req.validatedBody as AnotarRepuestoInput;
-    const { fila, creado } = await withTenant(tenantId, (client) =>
-      anotarRepuesto(client, tenantId, req.usuario!.id, ordenId, data)
-    );
+    const mecanico = esMecanico(req.usuario);
+    if (mecanico && data.precio_unitario != null) {
+      throw new AppError(403, "El precio no lo anota el mecánico");
+    }
+    const { fila, creado } = await withTenant(tenantId, async (client) => {
+      if (mecanico) await exigirAsignada(client, tenantId, ordenId, req.usuario!.id);
+      return anotarRepuesto(client, tenantId, req.usuario!.id, ordenId, data);
+    });
     if (creado) {
       await auditar(req, "ordenes_trabajo.repuesto_anotar", {
         ordenTrabajoId: ordenId,
@@ -98,7 +118,8 @@ router.post(
         ordenTrabajoId: ordenId,
       });
     }
-    res.status(creado ? 201 : 200).json(fila ?? { ok: true });
+    const { precio_unitario: _precio, ...sinPrecio } = fila ?? { ok: true };
+    res.status(creado ? 201 : 200).json(mecanico ? sinPrecio : (fila ?? { ok: true }));
   })
 );
 
@@ -113,9 +134,13 @@ router.delete(
       "Ese repuesto no está en la orden",
       9_007_199_254_740_991
     );
-    const quitada = await withTenant(tenantId, (client) =>
-      quitarRepuesto(client, tenantId, ordenId, lineaId)
-    );
+    const quitada = await withTenant(tenantId, async (client) => {
+      if (esMecanico(req.usuario)) {
+        await exigirAsignada(client, tenantId, ordenId, req.usuario!.id);
+        await exigirLineaPropia(client, tenantId, ordenId, lineaId, req.usuario!.id);
+      }
+      return quitarRepuesto(client, tenantId, ordenId, lineaId);
+    });
     await auditar(req, "ordenes_trabajo.repuesto_quitar", {
       ordenTrabajoId: ordenId,
       lineaId,

@@ -157,7 +157,8 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   // rutas de Checklists, IPERC y Órdenes de trabajo hoy solo aceptan admin/operador, y asignarles el módulo
   // sin darles el permiso los dejaría viendo pantallas que responden 403. Cada entrega que les abra un
   // módulo (con «solo lo suyo») les suma aquí ese módulo.
-  mecanico: [],
+  // El mecánico (perfil del mecánico) ve y trabaja las órdenes que tiene asignadas.
+  mecanico: ["ordenes_trabajo"],
   operario: [],
   // Perfiles del flujo de mina (migración 0218). Nacieron sin módulos; cada entrega que les abre una pantalla (con
   // «solo lo suyo») les suma aquí su módulo. Checklists (F2b-2b): el conductor llena el suyo y el líder ve y

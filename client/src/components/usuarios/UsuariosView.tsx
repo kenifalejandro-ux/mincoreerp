@@ -83,7 +83,7 @@ const ROLES: { valor: RolUsuario; titulo: string; detalle: string; cancha?: bool
   {
     valor: "mecanico",
     titulo: "Mecánico",
-    detalle: "Hace las órdenes de trabajo que le asignan. Al inicio no ve ningún módulo.",
+    detalle: "Hace las órdenes de trabajo que le asignan.",
     cancha: true,
   },
   {

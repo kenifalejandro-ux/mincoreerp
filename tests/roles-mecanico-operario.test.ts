@@ -1,8 +1,7 @@
 /** Perfiles de mantenimiento «Mecánico» y «Operario» (migrations/0202).
  *
- *  Nacen sin ningún módulo: las rutas de Checklists, IPERC y Órdenes de trabajo hoy solo aceptan
- *  admin/operador, y asignarles el módulo sin el permiso los dejaría viendo pantallas que dan 403. Lo que se
- *  prueba acá es que el alta con el rol nuevo funciona, que el perfil NO hereda módulos de la empresa (ni
+ *  Nacieron sin módulos; el mecánico ya recibe Órdenes de trabajo (solo las suyas). Lo que se
+ *  prueba acá es que el alta con el rol funciona, que el perfil NO hereda otros módulos de la empresa (ni
  *  Combustible, que es lo que recibe cualquier otro rol de cancha por defecto) y que los demás perfiles no
  *  cambiaron. */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -46,10 +45,11 @@ describe("roles de mantenimiento: mecánico y operario (0202)", () => {
   });
 
   for (const rol of ["mecanico", "operario"]) {
-    it(`${rol}: se da de alta, entra y no recibe ningún módulo`, async () => {
+    it(`${rol}: se da de alta, entra y recibe solo los módulos que ya se le abrieron`, async () => {
       const { usuario } = await entrar(rol);
       expect(usuario.rol).toBe(rol);
-      expect(usuario.modulosPermitidos).toEqual([]);
+      // El mecánico ya trabaja sus órdenes; el operario todavía no tiene módulo.
+      expect(usuario.modulosPermitidos).toEqual(rol === "mecanico" ? ["ordenes_trabajo"] : []);
     });
 
     it(`${rol}: no puede tocar Combustible ni Equipos aunque la empresa los tenga`, async () => {

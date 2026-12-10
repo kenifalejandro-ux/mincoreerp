@@ -457,7 +457,7 @@ describe("Repuestos de la orden de trabajo (E5-11)", () => {
   it("los perfiles sin el módulo no entran, y borrar la orden se lleva sus líneas", async () => {
     const id = await orden(admin);
     await anotar(admin, id, linea({ descripcion: "Correa" }));
-    for (const rol of ["grifero", "mecanico"]) {
+    for (const rol of ["grifero", "operario"]) {
       const p = await persona(con, admin, rol);
       expect((await p.get(`${OT}/${id}/repuestos`)).status, rol).toBe(403);
       expect((await anotar(p, id, linea({ descripcion: "x" }))).status, rol).toBe(403);

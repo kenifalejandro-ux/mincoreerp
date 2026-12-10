@@ -34,8 +34,9 @@ export function moduloPorDefectoDeRol(
   if (rol === "admin" || rol === "operador") return { asignado: true, nivel: "operar" };
   // El conductor de ruta también entra a Viajes ("Mi viaje").
   if (rol === "conductor_ruta" && modulo === "viajes") return { asignado: true, nivel: "operar" };
-  // Mecánico y operario (0202) nacen sin ningún módulo: ver MODULOS_POR_ROL en auth.service.ts.
-  if (rol === "mecanico" || rol === "operario") return { asignado: false, nivel: "operar" };
+  // El mecánico trabaja sus órdenes; el operario (0202) sigue sin módulos: ver MODULOS_POR_ROL en auth.service.ts.
+  if (rol === "mecanico") return { asignado: modulo === "ordenes_trabajo", nivel: "operar" };
+  if (rol === "operario") return { asignado: false, nivel: "operar" };
   // Los perfiles del flujo de mina (0218) traen solo el módulo que ya se les abrió (Checklists, F2b-2b): ver
   // MODULOS_POR_ROL en auth.service.ts. Supervisor SSOMA y jefe de mantenimiento siguen sin ninguno.
   if (rol === "conductor_mina" || rol === "leader_mina") {

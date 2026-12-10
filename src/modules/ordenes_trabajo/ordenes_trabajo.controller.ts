@@ -19,6 +19,7 @@ import type {
   FiltrosDeOrdenesInput,
 } from "../../server/schemas/ordenes_trabajo.schema";
 import { HorasInvalidasError, OrdenSinActivoError } from "./ordenes_trabajo.repository";
+import { esMecanico, exigirAsignada } from "./ordenes_trabajo.mecanico";
 import { OrdenesTrabajoService } from "./ordenes_trabajo.service";
 
 /** Para la auditoría: solo las horas y la marca de «no opera» que cambiaron, antes y después. */
@@ -306,11 +307,18 @@ export const OrdenesTrabajoController = {
     try {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
-      const data = req.validatedBody as CambiarEstadoOrdenTrabajoInput;
+      let data = req.validatedBody as CambiarEstadoOrdenTrabajoInput;
       const { estado } = data;
-      const resultado = await withTenant(tenantId, (client) =>
-        OrdenesTrabajoService.cambiarEstado(client, tenantId, id, data, req.usuario!.id)
-      );
+      const mecanico = esMecanico(req.usuario);
+      if (mecanico) {
+        if (estado === "cancelada") throw new AppError(403, "Cancelar la orden es del jefe");
+        // Las horas las pone el momento en que aprieta el botón: no las escribe él.
+        data = { estado, observaciones_cierre: data.observaciones_cierre };
+      }
+      const resultado = await withTenant(tenantId, async (client) => {
+        if (mecanico) await exigirAsignada(client, tenantId, id, req.usuario!.id);
+        return OrdenesTrabajoService.cambiarEstado(client, tenantId, id, data, req.usuario!.id);
+      });
       if (!resultado.ok) {
         if (resultado.motivo === "no_encontrado") {
           res.status(404).json({ message: "Orden de trabajo no encontrada" });
@@ -364,6 +372,10 @@ export const OrdenesTrabajoController = {
         res.status(400).json({ message: err.message });
         return;
       }
+      if (err instanceof AppError) {
+        res.status(err.statusCode).json({ message: err.message });
+        return;
+      }
       res.status(500).json({ message: "Error al cambiar el estado de la orden de trabajo" });
     }
   },
@@ -373,9 +385,14 @@ export const OrdenesTrabajoController = {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
       const data = req.validatedBody as CambiarTareasInput;
-      const tareas = await withTenant(tenantId, (client) =>
-        OrdenesTrabajoService.cambiarTareas(client, tenantId, id, data)
-      );
+      const mecanico = esMecanico(req.usuario);
+      if (mecanico && (data.agregar.length > 0 || data.quitar.length > 0)) {
+        throw new AppError(403, "Solo puedes marcar las tareas, no agregarlas ni quitarlas");
+      }
+      const tareas = await withTenant(tenantId, async (client) => {
+        if (mecanico) await exigirAsignada(client, tenantId, id, req.usuario!.id);
+        return OrdenesTrabajoService.cambiarTareas(client, tenantId, id, data);
+      });
       if (!tareas) {
         res.status(404).json({ message: "Orden de trabajo no encontrada" });
         return;
