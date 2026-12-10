@@ -401,7 +401,7 @@ export default function OrdenesMantenimiento({
                     </td>
                     <td className="px-4 py-3">
                       <span className={`${chip} ${ESTADO_DE_ORDEN[o.estado].clase}`}>
-                        {ESTADO_DE_ORDEN[o.estado].texto}
+                        {o.espera_motivo ? "En espera" : ESTADO_DE_ORDEN[o.estado].texto}
                       </span>
                       {faltaConformidad(o, exigeConformidad) && (
                         <span className="mt-1.5 block text-xs font-bold text-blue-700">

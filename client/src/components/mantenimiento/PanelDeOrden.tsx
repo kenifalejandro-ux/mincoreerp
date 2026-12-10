@@ -197,6 +197,11 @@ export default function PanelDeOrden({
               <span className={`${chip} ${ESTADO_DE_ORDEN[o.estado].clase}`}>
                 {ESTADO_DE_ORDEN[o.estado].texto}
               </span>
+              {o.espera_motivo && (
+                <span className={`${chip} bg-amber-100 text-amber-800`}>
+                  En espera: {o.espera_motivo}
+                </span>
+              )}
               <span className={`${chip} ${PRIORIDAD[o.prioridad].clase}`}>
                 {PRIORIDAD[o.prioridad].texto}
               </span>

@@ -1,7 +1,7 @@
 /** e2e/mecanico-mi-trabajo.spec.ts
  *
- * La pantalla del mecánico («Mi trabajo»): entra con su DNI, ve solo su orden, la empieza, marca la tarea, anota
- * un repuesto y la completa.
+ * La pantalla del mecánico («Mi trabajo»): entra con su DNI, ve solo su orden, la empieza (corre el cronómetro),
+ * la pausa y reanuda, marca la tarea, anota un repuesto y la completa.
  */
 import { randomBytes } from "node:crypto";
 
@@ -61,6 +61,16 @@ test("el mecánico trabaja su orden de principio a fin @celular", async ({ page,
   await page.getByRole("button", { name: new RegExp(`Frenos ${marca}`) }).click();
   await page.getByRole("button", { name: "Empezar" }).click();
   await expect(page.getByRole("button", { name: "Completar orden" })).toBeVisible();
+
+  // Empezar pone a correr el cronómetro; pausar pide el motivo y deja la orden «En espera».
+  await expect(page.getByRole("timer")).toBeVisible();
+  await page.getByRole("button", { name: "Pausar" }).click();
+  await page.getByRole("textbox", { name: "Motivo de la pausa" }).fill("Falta un repuesto");
+  await page.getByRole("button", { name: "Guardar pausa" }).click();
+  await expect(page.getByText("En espera: Falta un repuesto")).toBeVisible();
+  await expect(page.getByRole("timer")).toHaveCount(0);
+  await page.getByRole("button", { name: "Reanudar" }).click();
+  await expect(page.getByRole("timer")).toBeVisible();
 
   const tarea = page.getByRole("checkbox", { name: "Revisar pastillas" });
   await tarea.check();

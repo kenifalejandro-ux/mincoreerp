@@ -35,6 +35,7 @@ interface OrdenTrabajo {
   asignado_a: string | null;
   asignado_a_nombre: string | null;
   taller_externo?: string | null;
+  espera_motivo?: string | null;
   fecha_programada: string | null;
   fecha_cierre: string | null;
   observaciones_cierre: string | null;
@@ -366,6 +367,11 @@ function ListaDeOrdenes() {
                     >
                       {ESTADO_LABEL[ot.estado]}
                     </span>
+                    {ot.espera_motivo && (
+                      <span className="block mt-1 text-[10px] sm:text-xs font-semibold text-amber-700">
+                        En espera: {ot.espera_motivo}
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-xs sm:text-sm">
                     <select

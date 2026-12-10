@@ -10,6 +10,7 @@ import {
   miTrabajoEsNuevo,
   pendientes,
   terminadas,
+  tiempoContado,
   type OrdenDeMiTrabajo,
 } from "./miTrabajo";
 import { apiFetch } from "../../services/apiClient";
@@ -61,6 +62,22 @@ interface DelCatalogo {
   stock: number;
 }
 
+function Cronometro({ desde }: { desde: string }) {
+  const [ahora, setAhora] = useState(() => Date.now());
+  useEffect(() => {
+    const id = window.setInterval(() => setAhora(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+  return (
+    <p className="text-sm font-semibold text-slate-700">
+      Trabajando{" "}
+      <span role="timer" className="font-mono text-lg font-bold">
+        {tiempoContado(desde, ahora)}
+      </span>
+    </p>
+  );
+}
+
 function Trabajo({ orden, onCambio }: { orden: OrdenDeMiTrabajo; onCambio: () => void }) {
   const [tareas, setTareas] = useState<Tarea[] | null>(null);
   const [lineas, setLineas] = useState<Linea[]>([]);
@@ -70,6 +87,8 @@ function Trabajo({ orden, onCambio }: { orden: OrdenDeMiTrabajo; onCambio: () =>
   const [elegido, setElegido] = useState<DelCatalogo | null>(null);
   const [cantidad, setCantidad] = useState("1");
   const [nota, setNota] = useState("");
+  /** `null`: no se está pausando; si no, el motivo que se escribe. */
+  const [motivo, setMotivo] = useState<string | null>(null);
   const [clave, setClave] = useState(() => crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -159,6 +178,12 @@ function Trabajo({ orden, onCambio }: { orden: OrdenDeMiTrabajo; onCambio: () =>
       setClave(crypto.randomUUID());
     });
   };
+
+  const pausa = (cuerpo: { accion: "pausar"; motivo: string } | { accion: "reanudar" }) =>
+    hacer(async () => {
+      await pedir(`/${orden.id}/pausa`, { method: "PATCH", body: cuerpo });
+      setMotivo(null);
+    }, onCambio);
 
   const cambiarEstado = (estado: "en_progreso" | "completada") =>
     hacer(
@@ -293,7 +318,60 @@ function Trabajo({ orden, onCambio }: { orden: OrdenDeMiTrabajo; onCambio: () =>
         </button>
       )}
       {orden.estado === "en_progreso" && (
-        <div className="space-y-2">
+        <div className="space-y-3">
+          {orden.espera_motivo ? (
+            <p className="rounded-lg bg-amber-100 p-3 text-sm font-semibold text-amber-800">
+              En espera: {orden.espera_motivo}
+            </p>
+          ) : (
+            orden.cronometro_desde && <Cronometro desde={orden.cronometro_desde} />
+          )}
+
+          {orden.espera_motivo || !orden.cronometro_desde ? (
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={() => pausa({ accion: "reanudar" })}
+              className={`${boton} w-full sm:w-auto`}
+            >
+              Reanudar
+            </button>
+          ) : motivo === null ? (
+            <button
+              type="button"
+              disabled={ocupado}
+              onClick={() => setMotivo("")}
+              className={`${boton} w-full sm:w-auto`}
+            >
+              Pausar
+            </button>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (motivo.trim().length < 3) setError("Escribe por qué se pausa.");
+                else pausa({ accion: "pausar", motivo: motivo.trim() });
+              }}
+              className="flex flex-wrap gap-2"
+            >
+              <input
+                autoFocus
+                aria-label="Motivo de la pausa"
+                value={motivo}
+                maxLength={200}
+                placeholder="¿Por qué se pausa? (ej. falta un repuesto)"
+                onChange={(e) => setMotivo(e.target.value)}
+                className={`${campo} flex-1 basis-52`}
+              />
+              <button type="submit" disabled={ocupado} className={boton}>
+                Guardar pausa
+              </button>
+              <button type="button" onClick={() => setMotivo(null)} className={boton}>
+                Cancelar
+              </button>
+            </form>
+          )}
+
           <textarea
             aria-label="Nota de cierre"
             value={nota}
@@ -397,18 +475,22 @@ export default function MiTrabajo() {
               <span className="flex flex-wrap items-center gap-2 text-xs font-bold">
                 <span
                   className={`rounded-full px-2.5 py-0.5 ${
-                    o.estado === "en_progreso"
-                      ? "bg-blue-100 text-blue-700"
-                      : o.estado === "completada"
-                        ? "bg-emerald-100 text-emerald-700"
-                        : "bg-slate-100 text-slate-600"
+                    o.espera_motivo
+                      ? "bg-amber-100 text-amber-800"
+                      : o.estado === "en_progreso"
+                        ? "bg-blue-100 text-blue-700"
+                        : o.estado === "completada"
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-slate-100 text-slate-600"
                   }`}
                 >
-                  {o.estado === "en_progreso"
-                    ? "En progreso"
-                    : o.estado === "completada"
-                      ? "Completada"
-                      : "Abierta"}
+                  {o.espera_motivo
+                    ? "En espera"
+                    : o.estado === "en_progreso"
+                      ? "En progreso"
+                      : o.estado === "completada"
+                        ? "Completada"
+                        : "Abierta"}
                 </span>
                 <span className="text-slate-500">OT #{o.id}</span>
                 <span

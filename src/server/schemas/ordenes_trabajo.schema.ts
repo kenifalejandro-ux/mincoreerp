@@ -138,6 +138,19 @@ export const asignarOrdenSchema = z
   });
 export type AsignarOrdenInput = z.infer<typeof asignarOrdenSchema>;
 
+/** Pausar una orden (con su motivo: queda «En espera») o reanudarla. */
+export const pausaOrdenSchema = z.discriminatedUnion("accion", [
+  z.object({
+    accion: z.literal("pausar"),
+    motivo: z
+      .string()
+      .transform(sanitizeSingleLine)
+      .pipe(z.string().min(3, "Escribe por qué se pausa").max(200)),
+  }),
+  z.object({ accion: z.literal("reanudar") }),
+]);
+export type PausaOrdenInput = z.infer<typeof pausaOrdenSchema>;
+
 /** Un repuesto usado en la orden: del catálogo de Almacén (`repuesto_id`) o en texto libre (`descripcion`), no ambos. */
 export const anotarRepuestoSchema = z
   .strictObject({
