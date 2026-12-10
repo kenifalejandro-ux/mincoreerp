@@ -18,6 +18,7 @@ import {
   type FiltrosDeOrdenes,
   type Vecinos,
 } from "./ordenes_trabajo.consulta";
+import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import { OrdenesTrabajoRepository } from "./ordenes_trabajo.repository";
 import { cerrarRepuestosDeLaOrden } from "./ordenes_trabajo.repuestos";
 import { cambiarTareas } from "./ordenes_trabajo.tareas";
@@ -28,13 +29,21 @@ export const OrdenesTrabajoService = {
     tenantId: string,
     paginacion: Paginacion,
     filtros: FiltrosDeOrdenes,
-    vecinos: Vecinos
+    vecinos: Vecinos,
+    visibilidad: Visibilidad | null = null
   ) {
-    return OrdenesTrabajoRepository.findAll(client, tenantId, paginacion, filtros, vecinos);
+    return OrdenesTrabajoRepository.findAll(
+      client,
+      tenantId,
+      paginacion,
+      filtros,
+      vecinos,
+      visibilidad
+    );
   },
 
-  resumen(client: PoolClient, tenantId: string) {
-    return resumenDeOrdenes(client, tenantId);
+  resumen(client: PoolClient, tenantId: string, visibilidad: Visibilidad | null = null) {
+    return resumenDeOrdenes(client, tenantId, visibilidad);
   },
 
   mecanicos(client: PoolClient, tenantId: string) {
@@ -46,8 +55,14 @@ export const OrdenesTrabajoService = {
   },
 
   /** `conUnidades`: el usuario tiene un módulo que mantiene unidades (Flota o Mantenimiento). Sin él no se lee `equipos` (ver `opcionales`). */
-  getById(client: PoolClient, tenantId: string, id: number, conUnidades = true) {
-    return OrdenesTrabajoRepository.findById(client, tenantId, id, conUnidades);
+  getById(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    conUnidades = true,
+    visibilidad: Visibilidad | null = null
+  ) {
+    return OrdenesTrabajoRepository.findById(client, tenantId, id, conUnidades, visibilidad);
   },
 
   /** Devuelve `creado: false` cuando esta OT ya se había creado con el

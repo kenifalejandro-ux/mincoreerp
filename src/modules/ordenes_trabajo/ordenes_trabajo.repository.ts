@@ -1,6 +1,8 @@
 /** src/modules/ordenes_trabajo/ordenes_trabajo.repository.ts */
 
 import type { PoolClient } from "pg";
+
+import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import type { Paginacion } from "../../server/shared/utils/pagination";
 import type {
   CrearOrdenTrabajoInput,
@@ -11,6 +13,7 @@ import { exigeConformidad } from "./ordenes_trabajo.conformidad";
 import {
   columnasVecinas,
   condicionDeLista,
+  condicionDeVisibilidad,
   type FiltrosDeOrdenes,
   type Vecinos,
 } from "./ordenes_trabajo.consulta";
@@ -95,10 +98,11 @@ export const OrdenesTrabajoRepository = {
     tenantId: string,
     { pageSize, offset }: Paginacion,
     filtros: FiltrosDeOrdenes,
-    vecinos: Vecinos
+    vecinos: Vecinos,
+    visibilidad: Visibilidad | null = null
   ) {
     const extra = columnasVecinas(vecinos);
-    const { where, params } = condicionDeLista(tenantId, filtros, vecinos);
+    const { where, params } = condicionDeLista(tenantId, filtros, vecinos, visibilidad);
     params.push(pageSize, offset);
 
     const result = await client.query(
@@ -126,8 +130,16 @@ export const OrdenesTrabajoRepository = {
     return result.rows;
   },
 
-  async findById(client: PoolClient, tenantId: string, id: number, conUnidades = true) {
+  async findById(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    conUnidades = true,
+    visibilidad: Visibilidad | null = null
+  ) {
     const unidad = unidadDeLaOrden(conUnidades);
+    const params: (string | number | string[] | number[])[] = [id, tenantId];
+    const suyo = visibilidad ? ` AND ${condicionDeVisibilidad(params, visibilidad)}` : "";
     const result = await client.query(
       `SELECT ot.id, ot.equipo_id, ${unidad.columna}, ot.activo_texto, ot.titulo, ot.descripcion,
          ot.tipo, ot.prioridad, ot.estado, ot.iperc_id, ot.creado_por,
@@ -138,8 +150,8 @@ export const OrdenesTrabajoRepository = {
        ${unidad.join}
        JOIN usuarios u ON u.id = ot.creado_por
        LEFT JOIN usuarios asig ON asig.id = ot.asignado_a
-       WHERE ot.id = $1 AND ot.tenant_id = $2`,
-      [id, tenantId]
+       WHERE ot.id = $1 AND ot.tenant_id = $2${suyo}`,
+      params
     );
     const orden = result.rows[0];
     if (!orden) return null;

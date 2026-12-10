@@ -14,6 +14,7 @@ import {
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
+import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { pestanaPermitida } from "../../server/services/permisosPestanas.service";
 import type {
   CrearPlantillaInput,
@@ -114,12 +115,19 @@ export const ChecklistsController = {
       const tenantId = getTenantId(req);
       const paginacion = parseCursorPaginacion(req.query);
       const { q, resultado } = req.validatedQuery as FiltrosDeListaInput;
-      const filas = await withTenant(tenantId, (client) =>
-        ChecklistsService.getAll(client, tenantId, paginacion, tieneUnidades(req.usuario), {
-          soloPorAutorizar: req.query.salida === "por_autorizar",
-          q: q || undefined,
-          resultado,
-        })
+      const filas = await withTenant(tenantId, async (client) =>
+        ChecklistsService.getAll(
+          client,
+          tenantId,
+          paginacion,
+          tieneUnidades(req.usuario),
+          {
+            soloPorAutorizar: req.query.salida === "por_autorizar",
+            q: q || undefined,
+            resultado,
+          },
+          await visibilidadDe(client, tenantId, req.usuario!)
+        )
       );
       res.json(armarRespuestaCursor(filas, paginacion.pageSize));
     } catch {
@@ -130,7 +138,15 @@ export const ChecklistsController = {
   async getDeHoy(req: Request, res: Response) {
     try {
       const tenantId = getTenantId(req);
-      res.json(await withTenant(tenantId, (client) => ChecklistsService.deHoy(client, tenantId)));
+      res.json(
+        await withTenant(tenantId, async (client) =>
+          ChecklistsService.deHoy(
+            client,
+            tenantId,
+            await visibilidadDe(client, tenantId, req.usuario!)
+          )
+        )
+      );
     } catch {
       res.status(500).json({ message: "Error al obtener los checklists de hoy" });
     }
@@ -139,12 +155,13 @@ export const ChecklistsController = {
   async getById(req: Request, res: Response) {
     try {
       const tenantId = getTenantId(req);
-      const checklist = await withTenant(tenantId, (client) =>
+      const checklist = await withTenant(tenantId, async (client) =>
         ChecklistsService.getById(
           client,
           tenantId,
           Number(req.params.id),
-          tieneUnidades(req.usuario)
+          tieneUnidades(req.usuario),
+          await visibilidadDe(client, tenantId, req.usuario!)
         )
       );
       if (!checklist) {

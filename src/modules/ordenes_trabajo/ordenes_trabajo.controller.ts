@@ -8,6 +8,7 @@ import { parsePaginacion, armarRespuestaPaginada } from "../../server/shared/uti
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
+import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import type {
   CrearOrdenTrabajoInput,
@@ -47,7 +48,13 @@ export const OrdenesTrabajoController = {
     try {
       const tenantId = getTenantId(req);
       res.json(
-        await withTenant(tenantId, (client) => OrdenesTrabajoService.resumen(client, tenantId))
+        await withTenant(tenantId, async (client) =>
+          OrdenesTrabajoService.resumen(
+            client,
+            tenantId,
+            await visibilidadDe(client, tenantId, req.usuario!)
+          )
+        )
       );
     } catch {
       res.status(500).json({ message: "Error al obtener el resumen de órdenes" });
@@ -150,7 +157,7 @@ export const OrdenesTrabajoController = {
           ? Number(equipoIdRaw)
           : undefined;
       const filtros = req.validatedQuery as FiltrosDeOrdenesInput;
-      const filas = await withTenant(tenantId, (client) =>
+      const filas = await withTenant(tenantId, async (client) =>
         OrdenesTrabajoService.getAll(
           client,
           tenantId,
@@ -160,7 +167,8 @@ export const OrdenesTrabajoController = {
             conUnidades: tieneUnidades(req.usuario),
             conAreas: tieneModulo(req.usuario, "mantenimiento"),
             conIperc: tieneModulo(req.usuario, "iperc"),
-          }
+          },
+          await visibilidadDe(client, tenantId, req.usuario!)
         )
       );
       res.json(armarRespuestaPaginada(filas, paginacion));
@@ -172,12 +180,13 @@ export const OrdenesTrabajoController = {
   async getById(req: Request, res: Response) {
     try {
       const tenantId = getTenantId(req);
-      const ordenTrabajo = await withTenant(tenantId, (client) =>
+      const ordenTrabajo = await withTenant(tenantId, async (client) =>
         OrdenesTrabajoService.getById(
           client,
           tenantId,
           Number(req.params.id),
-          tieneUnidades(req.usuario)
+          tieneUnidades(req.usuario),
+          await visibilidadDe(client, tenantId, req.usuario!)
         )
       );
       if (!ordenTrabajo) {

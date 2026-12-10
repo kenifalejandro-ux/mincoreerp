@@ -14,6 +14,7 @@ import {
 } from "../../server/schemas/ordenes_trabajo.schema";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
+import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
@@ -26,6 +27,7 @@ import {
   quitarCosto,
   type TipoDeCosto,
 } from "./ordenes_trabajo.costos";
+import { exigirOrdenVisible } from "./ordenes_trabajo.consulta";
 
 const router = Router();
 const escribe = requireRole("admin", "operador");
@@ -53,7 +55,17 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
     const ordenId = ordenDe(req);
-    res.json(await withTenant(tenantId, (client) => costosDeLaOrden(client, tenantId, ordenId)));
+    res.json(
+      await withTenant(tenantId, async (client) => {
+        await exigirOrdenVisible(
+          client,
+          tenantId,
+          ordenId,
+          await visibilidadDe(client, tenantId, req.usuario!)
+        );
+        return costosDeLaOrden(client, tenantId, ordenId);
+      })
+    );
   })
 );
 
