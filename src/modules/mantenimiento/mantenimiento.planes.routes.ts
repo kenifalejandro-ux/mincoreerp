@@ -28,7 +28,8 @@ import { actualizarPlan, crearPlan, listarPlanes, quitarPlan } from "./mantenimi
 import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
 
 const router = Router();
-const escribe = requireRole("admin", "operador");
+// También el jefe de mantenimiento: programar el preventivo es suyo.
+const escribe = requireRole("admin", "operador", "jefe_mantenimiento");
 
 const MENSAJE_REPETIDO = "Ya hay un plan para ese tipo de equipo";
 

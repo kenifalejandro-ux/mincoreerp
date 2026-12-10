@@ -327,7 +327,9 @@ export default function ConfiguracionMantenimiento() {
         </>
       )}
 
-      <AreasDeMantenimiento puedeEscribir={puedeEscribir} />
+      <AreasDeMantenimiento
+        puedeEscribir={puedeEscribir && usuario?.rol !== "jefe_mantenimiento"}
+      />
       <TurnosDeMantenimiento
         puedeEscribir={puedeConfigurar}
         onCambio={() => setCambioDeTurnos((n) => n + 1)}

@@ -119,7 +119,30 @@ describe("Jefe de mantenimiento en las órdenes de trabajo", () => {
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
   });
 
-  it("no elimina órdenes, no escribe en Mantenimiento ni Almacén y no entra a Checklists", async () => {
+  it("arma y cambia los planes del preventivo", async () => {
+    const equipo = await admin
+      .post(`${M}/equipos`)
+      .send({ placa_codigo: "VOL-JM1", tipo: "Volquete" });
+    expect(equipo.status, JSON.stringify(equipo.body)).toBe(201);
+    const cuerpo = {
+      tipo_equipo: "Volquete",
+      medida: "horometro",
+      intervalo: 250,
+      ciclo: [1, 2],
+      niveles: { "1": { tareas: ["Cambio de aceite"] }, "2": { tareas: ["Filtro hidráulico"] } },
+    };
+    const plan = await jefe.post(`${M}/planes`).send(cuerpo);
+    expect(plan.status, JSON.stringify(plan.body)).toBe(201);
+    const cambio = await jefe
+      .put(`${M}/planes/${plan.body.id}`)
+      .send({ ...cuerpo, intervalo: 300 });
+    expect(cambio.status, JSON.stringify(cambio.body)).not.toBe(403);
+    expect(
+      (await jefe.post(`${M}/equipos`).send({ placa_codigo: "VOL-X", tipo: "Volquete" })).status
+    ).toBe(403);
+  });
+
+  it("no elimina órdenes, no escribe en equipos, áreas ni Almacén y no entra a Checklists", async () => {
     const id = await nueva("Luces");
     expect((await jefe.delete(`${OT}/${id}`)).status).toBe(403);
     expect((await jefe.get(`${M}/equipos`)).status).toBe(200);

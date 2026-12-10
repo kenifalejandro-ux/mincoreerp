@@ -41,7 +41,8 @@ import {
 } from "./mantenimiento.preventivo";
 
 const router = Router();
-const escribe = requireRole("admin", "operador");
+// También el jefe de mantenimiento: programar el preventivo es suyo.
+const escribe = requireRole("admin", "operador", "jefe_mantenimiento");
 
 /** Un id que no cabe en la base es algo que no existe: 404 y no un 500. */
 function idDe(valor: string | string[], mensaje: string) {
