@@ -5,6 +5,8 @@
  * módulo la tabla ajena no se lee (ver `opcionales` en registry.ts). Todo corre dentro de `withTenant`. */
 import type { PoolClient } from "pg";
 
+import { AppError } from "../../server/shared/middlewares/error.middleware";
+import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import type { FiltrosDeOrdenesInput } from "../../server/schemas/ordenes_trabajo.schema";
 
 /** Qué módulos vecinos tiene quien consulta. */
@@ -44,14 +46,36 @@ export function columnasVecinas({ conUnidades, conAreas, conIperc }: Vecinos) {
   };
 }
 
+/**
+ * «Solo lo suyo»: las órdenes que abrió o le tocan a alguien de `visibilidad`, o que son de una unidad suya.
+ * Agrega sus dos parámetros a `params` y devuelve la condición.
+ */
+export function condicionDeVisibilidad(
+  params: (string | number | string[] | number[])[],
+  visibilidad: Visibilidad,
+  alias = "ot"
+): string {
+  params.push(visibilidad.usuarioIds);
+  const personas = `$${params.length}::uuid[]`;
+  params.push(visibilidad.equipoIds);
+  const equipos = `$${params.length}::int[]`;
+  return `(${alias}.creado_por = ANY(${personas}) OR ${alias}.asignado_a = ANY(${personas}) OR ${alias}.equipo_id = ANY(${equipos}))`;
+}
+
 /** El WHERE de la lista. `$1` es la empresa. Un filtro de un módulo que falta se ignora, no es un error. */
-export function condicionDeLista(tenantId: string, f: FiltrosDeOrdenes, vecinos: Vecinos) {
-  const params: (string | number)[] = [tenantId];
+export function condicionDeLista(
+  tenantId: string,
+  f: FiltrosDeOrdenes,
+  vecinos: Vecinos,
+  visibilidad: Visibilidad | null = null
+) {
+  const params: (string | number | string[] | number[])[] = [tenantId];
   const condiciones = ["ot.tenant_id = $1"];
   const agregar = (valor: string | number, condicion: (p: string) => string) => {
     params.push(valor);
     condiciones.push(condicion(`$${params.length}`));
   };
+  if (visibilidad) condiciones.push(condicionDeVisibilidad(params, visibilidad));
 
   if (f.estado) agregar(f.estado, (p) => `ot.estado = ${p}`);
   if (f.tipo) agregar(f.tipo, (p) => `ot.tipo = ${p}`);
@@ -78,7 +102,15 @@ export function condicionDeLista(tenantId: string, f: FiltrosDeOrdenes, vecinos:
 }
 
 /** Las cifras de arriba de la lista. «Urgentes» son las que siguen sin cerrar; el mes es el de Lima. */
-export async function resumenDeOrdenes(client: PoolClient, tenantId: string) {
+export async function resumenDeOrdenes(
+  client: PoolClient,
+  tenantId: string,
+  visibilidad: Visibilidad | null = null
+) {
+  const params: (string | number | string[] | number[])[] = [tenantId];
+  const suyo = visibilidad
+    ? ` AND ${condicionDeVisibilidad(params, visibilidad, "ordenes_trabajo")}`
+    : "";
   const r = await client.query<{
     abiertas: number;
     en_progreso: number;
@@ -96,8 +128,8 @@ export async function resumenDeOrdenes(client: PoolClient, tenantId: string) {
                                AND fecha_cierre >= date_trunc('month', now(), 'America/Lima')
                             )::int AS completadas_del_mes
        FROM ordenes_trabajo
-      WHERE tenant_id = $1`,
-    [tenantId]
+      WHERE tenant_id = $1${suyo}`,
+    params
   );
   return r.rows[0];
 }
@@ -123,4 +155,21 @@ export async function mecanicosConCarga(client: PoolClient, tenantId: string) {
     [tenantId]
   );
   return r.rows;
+}
+
+/** «Solo lo suyo» para lo que cuelga de una orden (repuestos, horas): 404 si la orden no es visible para quien consulta. */
+export async function exigirOrdenVisible(
+  client: PoolClient,
+  tenantId: string,
+  ordenId: number,
+  visibilidad: Visibilidad | null
+): Promise<void> {
+  if (!visibilidad) return;
+  const params: (string | number | string[] | number[])[] = [tenantId, ordenId];
+  const r = await client.query(
+    `SELECT 1 FROM ordenes_trabajo ot
+      WHERE ot.tenant_id = $1 AND ot.id = $2 AND ${condicionDeVisibilidad(params, visibilidad)}`,
+    params
+  );
+  if (!r.rows[0]) throw new AppError(404, "Orden de trabajo no encontrada");
 }

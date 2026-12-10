@@ -1,6 +1,7 @@
 /** src/modules/checklists/checklists.repository.ts */
 
 import type { PoolClient } from "pg";
+import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pagination";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 
@@ -158,7 +159,8 @@ export const ChecklistsRepository = {
     tenantId: string,
     { pageSize, cursor }: CursorPaginacion,
     conUnidades = true,
-    { soloPorAutorizar = false, q, resultado }: FiltrosDeChecklists = {}
+    { soloPorAutorizar = false, q, resultado }: FiltrosDeChecklists = {},
+    visibilidad: Visibilidad | null = null
   ) {
     const unidad = unidadDelChecklist(conUnidades);
     // «#12» y «12» encuentran el checklist 12.
@@ -182,6 +184,7 @@ export const ChecklistsRepository = {
                          WHERE i.tenant_id = c.tenant_id AND i.checklist_id = c.id
                            AND i.estado = 'malo' AND lower(i.descripcion) LIKE $5))
         AND ($7::text IS NULL OR c.resultado = $7)
+        AND ($8::uuid[] IS NULL OR c.usuario_id = ANY($8::uuid[]) OR c.equipo_id = ANY($9::int[]))
       ORDER BY c.id DESC
       LIMIT $3
     `,
@@ -193,13 +196,15 @@ export const ChecklistsRepository = {
         q ? contiene(q) : null,
         numero,
         resultado ?? null,
+        visibilidad?.usuarioIds ?? null,
+        visibilidad?.equipoIds ?? [],
       ]
     );
     return result.rows.map(conOrden);
   },
 
   /** Cuántos checklists llegaron hoy (hora de Perú), en total y por resultado. */
-  async deHoy(client: PoolClient, tenantId: string) {
+  async deHoy(client: PoolClient, tenantId: string, visibilidad: Visibilidad | null = null) {
     const r = await client.query<{
       total: number;
       bien: number;
@@ -211,13 +216,20 @@ export const ChecklistsRepository = {
               count(*) FILTER (WHERE resultado = 'observado')::int AS observado,
               count(*) FILTER (WHERE resultado = 'no_apta')::int AS no_apta
          FROM checklists
-        WHERE tenant_id = $1 AND creado_en >= date_trunc('day', now(), 'America/Lima')`,
-      [tenantId]
+        WHERE tenant_id = $1 AND creado_en >= date_trunc('day', now(), 'America/Lima')
+          AND ($2::uuid[] IS NULL OR usuario_id = ANY($2::uuid[]) OR equipo_id = ANY($3::int[]))`,
+      [tenantId, visibilidad?.usuarioIds ?? null, visibilidad?.equipoIds ?? []]
     );
     return r.rows[0];
   },
 
-  async findById(client: PoolClient, tenantId: string, id: number, conUnidades = true) {
+  async findById(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    conUnidades = true,
+    visibilidad: Visibilidad | null = null
+  ) {
     const unidad = unidadDelChecklist(conUnidades);
     const checklist = await client.query(
       `SELECT c.id, c.equipo_id, ${unidad.columna}, c.activo_texto, c.plantilla_id, c.plantilla_version, c.usuario_id,
@@ -227,8 +239,9 @@ export const ChecklistsRepository = {
        FROM checklists c
        ${unidad.join}
        JOIN usuarios u ON u.id = c.usuario_id
-       WHERE c.id = $1 AND c.tenant_id = $2`,
-      [id, tenantId]
+       WHERE c.id = $1 AND c.tenant_id = $2
+         AND ($3::uuid[] IS NULL OR c.usuario_id = ANY($3::uuid[]) OR c.equipo_id = ANY($4::int[]))`,
+      [id, tenantId, visibilidad?.usuarioIds ?? null, visibilidad?.equipoIds ?? []]
     );
     if (checklist.rows.length === 0) return null;
 

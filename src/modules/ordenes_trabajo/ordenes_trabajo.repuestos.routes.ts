@@ -18,9 +18,11 @@ import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { getTenantId } from "../../server/shared/utils/request";
+import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { buscarEnElCatalogo } from "../repuestos/repuestos.catalogo";
 import { anotarRepuesto, quitarRepuesto, repuestosDeLaOrden } from "./ordenes_trabajo.repuestos";
+import { exigirOrdenVisible } from "./ordenes_trabajo.consulta";
 
 const router = Router();
 const escribe = requireRole("admin", "operador");
@@ -60,7 +62,17 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
     const ordenId = ordenDe(req);
-    res.json(await withTenant(tenantId, (client) => repuestosDeLaOrden(client, tenantId, ordenId)));
+    res.json(
+      await withTenant(tenantId, async (client) => {
+        await exigirOrdenVisible(
+          client,
+          tenantId,
+          ordenId,
+          await visibilidadDe(client, tenantId, req.usuario!)
+        );
+        return repuestosDeLaOrden(client, tenantId, ordenId);
+      })
+    );
   })
 );
 

@@ -9,6 +9,7 @@ import type {
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { CuotaExcedidaError, verificarCuota } from "../../server/services/platformCuotas.service";
+import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import { registrarLectura } from "../equipos/equipos.lecturas";
 import { ordenarFallas, pideOrdenAutomatica } from "../ordenes_trabajo/ordenDeHallazgo";
 import { ChecklistsRepository, type FiltrosDeChecklists } from "./checklists.repository";
@@ -126,8 +127,8 @@ export const ChecklistsService = {
     return ChecklistsRepository.findPlantillas(client, tenantId, paginacion, conUnidades);
   },
 
-  deHoy(client: PoolClient, tenantId: string) {
-    return ChecklistsRepository.deHoy(client, tenantId);
+  deHoy(client: PoolClient, tenantId: string, visibilidad: Visibilidad | null = null) {
+    return ChecklistsRepository.deHoy(client, tenantId, visibilidad);
   },
 
   getPlantilla(client: PoolClient, tenantId: string, id: number) {
@@ -148,13 +149,27 @@ export const ChecklistsService = {
     tenantId: string,
     paginacion: CursorPaginacion,
     conUnidades = true,
-    filtros: FiltrosDeChecklists = {}
+    filtros: FiltrosDeChecklists = {},
+    visibilidad: Visibilidad | null = null
   ) {
-    return ChecklistsRepository.findAll(client, tenantId, paginacion, conUnidades, filtros);
+    return ChecklistsRepository.findAll(
+      client,
+      tenantId,
+      paginacion,
+      conUnidades,
+      filtros,
+      visibilidad
+    );
   },
 
-  getById(client: PoolClient, tenantId: string, id: number, conUnidades = true) {
-    return ChecklistsRepository.findById(client, tenantId, id, conUnidades);
+  getById(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    conUnidades = true,
+    visibilidad: Visibilidad | null = null
+  ) {
+    return ChecklistsRepository.findById(client, tenantId, id, conUnidades, visibilidad);
   },
 
   /** Devuelve `creado: false` cuando el checklist ya se había creado con
