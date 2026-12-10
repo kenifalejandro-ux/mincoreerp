@@ -12,18 +12,23 @@ export async function asignarOrden(
   client: PoolClient,
   tenantId: string,
   ordenId: number,
-  asignadoA: string | null
+  asignadoA: string | null,
+  tallerExterno: string | null = null
 ) {
   // La orden bloqueada: no se asigna una que otra persona está cerrando en este momento.
-  const orden = await client.query<{ estado: string; asignado_a: string | null }>(
-    `SELECT estado, asignado_a FROM ordenes_trabajo
+  const orden = await client.query<{
+    estado: string;
+    asignado_a: string | null;
+    taller_externo: string | null;
+  }>(
+    `SELECT estado, asignado_a, taller_externo FROM ordenes_trabajo
       WHERE tenant_id = $1 AND id = $2 FOR NO KEY UPDATE`,
     [tenantId, ordenId]
   );
   const antes = orden.rows[0];
   if (!antes) return null;
   if (antes.estado !== "abierta" && antes.estado !== "en_progreso") {
-    throw new AppError(409, "La orden ya está cerrada: su mecánico no se cambia");
+    throw new AppError(409, "La orden ya está cerrada: su mecánico o taller no se cambia");
   }
 
   let nombre: string | null = null;
@@ -39,16 +44,23 @@ export async function asignarOrden(
     nombre = mecanico.rows[0].nombre;
   }
 
-  const cambio = (antes.asignado_a ?? null) !== (asignadoA?.toLowerCase() ?? null);
+  const cambio =
+    (antes.asignado_a ?? null) !== (asignadoA?.toLowerCase() ?? null) ||
+    (antes.taller_externo ?? null) !== tallerExterno;
   if (cambio) {
     await client.query(
-      `UPDATE ordenes_trabajo SET asignado_a = $3 WHERE tenant_id = $1 AND id = $2`,
-      [tenantId, ordenId, asignadoA]
+      `UPDATE ordenes_trabajo SET asignado_a = $3, taller_externo = $4 WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, ordenId, asignadoA, tallerExterno]
     );
   }
   return {
     cambio,
     antes: antes.asignado_a,
-    orden: { id: ordenId, asignado_a: asignadoA, asignado_a_nombre: nombre },
+    orden: {
+      id: ordenId,
+      asignado_a: asignadoA,
+      asignado_a_nombre: nombre,
+      taller_externo: tallerExterno,
+    },
   };
 }

@@ -25,7 +25,7 @@ import { anotarRepuesto, quitarRepuesto, repuestosDeLaOrden } from "./ordenes_tr
 import { exigirOrdenVisible } from "./ordenes_trabajo.consulta";
 
 const router = Router();
-const escribe = requireRole("admin", "operador");
+const escribe = requireRole("admin", "operador", "jefe_mantenimiento");
 
 /** Un id que no cabe en la base es algo que no existe: 404 y no un 500. */
 const idDe = (valor: string | string[], mensaje: string, tope: number) => {
@@ -48,7 +48,7 @@ const auditar = (req: Request, accion: string, detalle: Record<string, unknown>)
 // Antes que «/:id/repuestos»: «repuestos» no se toma por un id.
 router.get(
   "/repuestos/catalogo",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "jefe_mantenimiento"),
   validateQuery(buscarCatalogoSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);

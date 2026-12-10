@@ -109,7 +109,7 @@ export const OrdenesTrabajoRepository = {
       `
       SELECT ot.id, ot.equipo_id, ${extra.columnas}, ot.activo_texto, ot.titulo, ot.descripcion,
         ot.tipo, ot.prioridad, ot.estado, ot.iperc_id, ot.creado_por,
-        u.nombre AS creado_por_nombre, ot.asignado_a, asig.nombre AS asignado_a_nombre,
+        u.nombre AS creado_por_nombre, ot.asignado_a, asig.nombre AS asignado_a_nombre, ot.taller_externo,
         ot.fecha_programada, ot.fecha_cierre, ot.observaciones_cierre, ot.creado_en, ot.origen,
         ot.checklist_id, ot.inicio_en, ot.unidad_no_opera, ${DURACION("ot")}, ${CONFORMIDAD},
         (SELECT count(*)::int FROM orden_trabajo_tareas t
@@ -143,7 +143,7 @@ export const OrdenesTrabajoRepository = {
     const result = await client.query(
       `SELECT ot.id, ot.equipo_id, ${unidad.columna}, ot.activo_texto, ot.titulo, ot.descripcion,
          ot.tipo, ot.prioridad, ot.estado, ot.iperc_id, ot.creado_por,
-         u.nombre AS creado_por_nombre, ot.asignado_a, asig.nombre AS asignado_a_nombre,
+         u.nombre AS creado_por_nombre, ot.asignado_a, asig.nombre AS asignado_a_nombre, ot.taller_externo,
          ot.fecha_programada, ot.fecha_cierre, ot.observaciones_cierre, ot.creado_en, ot.origen,
         ot.checklist_id, ot.inicio_en, ot.unidad_no_opera, ${DURACION("ot")}, ${CONFORMIDAD}
        FROM ordenes_trabajo ot
@@ -221,7 +221,7 @@ export const OrdenesTrabajoRepository = {
           inicio_en, unidad_no_opera)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
        RETURNING id, equipo_id, activo_texto, titulo, descripcion, tipo, prioridad, estado, iperc_id,
-         creado_por, fecha_programada, fecha_cierre, observaciones_cierre, creado_en, asignado_a, origen,
+         creado_por, fecha_programada, fecha_cierre, observaciones_cierre, creado_en, asignado_a, taller_externo, origen,
          checklist_id, inicio_en, unidad_no_opera`,
       [
         tenantId,
@@ -305,10 +305,11 @@ export const OrdenesTrabajoRepository = {
     const result = await client.query(
       `UPDATE ordenes_trabajo
        SET titulo = $1, descripcion = $2, tipo = $3, prioridad = $4, iperc_id = $5, fecha_programada = $6, asignado_a = $7,
+         taller_externo = CASE WHEN $7::uuid IS NULL THEN taller_externo ELSE NULL END,
          activo_texto = $10, inicio_en = $11, fecha_cierre = $12, unidad_no_opera = $13
        WHERE id = $8 AND tenant_id = $9
        RETURNING id, equipo_id, activo_texto, titulo, descripcion, tipo, prioridad, estado, iperc_id,
-         creado_por, fecha_programada, fecha_cierre, observaciones_cierre, creado_en, asignado_a, origen,
+         creado_por, fecha_programada, fecha_cierre, observaciones_cierre, creado_en, asignado_a, taller_externo, origen,
          checklist_id, inicio_en, unidad_no_opera`,
       [
         data.titulo,

@@ -15,7 +15,7 @@ const MODULOS_ESPERADOS: Record<string, string[]> = {
   conductor_mina: ["checklists"],
   leader_mina: ["checklists"],
   supervisor_ssoma: [],
-  jefe_mantenimiento: [],
+  jefe_mantenimiento: ["mantenimiento", "ordenes_trabajo", "repuestos"],
 };
 
 describe("roles del flujo de mina (0218)", () => {
@@ -62,7 +62,7 @@ describe("roles del flujo de mina (0218)", () => {
     it(`${rol}: se da de alta, entra y recibe solo los módulos que ya se le abrieron`, async () => {
       const { usuario } = await entrar(rol);
       expect(usuario.rol).toBe(rol);
-      expect(usuario.modulosPermitidos).toEqual(MODULOS_ESPERADOS[rol]);
+      expect([...usuario.modulosPermitidos].sort()).toEqual(MODULOS_ESPERADOS[rol]);
     });
 
     it(`${rol}: no puede tocar Combustible ni Equipos aunque la empresa los tenga`, async () => {

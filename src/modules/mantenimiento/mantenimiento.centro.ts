@@ -149,8 +149,8 @@ async function ordenesDelCentro(client: PoolClient, tenantId: string): Promise<O
   }>(
     `SELECT count(*) FILTER (WHERE ${ORDEN_ABIERTA})::int AS abiertas,
             count(*) FILTER (WHERE ${ORDEN_ABIERTA} AND prioridad = 'urgente')::int AS urgentes,
-            count(*) FILTER (WHERE ${ORDEN_ABIERTA} AND asignado_a IS NULL)::int AS sin_mecanico,
-            count(*) FILTER (WHERE ${ORDEN_ABIERTA} AND asignado_a IS NULL
+            count(*) FILTER (WHERE ${ORDEN_ABIERTA} AND asignado_a IS NULL AND taller_externo IS NULL)::int AS sin_mecanico,
+            count(*) FILTER (WHERE ${ORDEN_ABIERTA} AND asignado_a IS NULL AND taller_externo IS NULL
                                AND prioridad = 'urgente')::int AS sin_mecanico_urgentes,
             count(*) FILTER (WHERE tipo = 'correctivo' AND estado <> 'cancelada'
                                AND creado_en >= ${MES_DESDE})::int AS correctivo,
@@ -165,7 +165,7 @@ async function ordenesDelCentro(client: PoolClient, tenantId: string): Promise<O
             (o.prioridad = 'urgente') AS urgente
        FROM ordenes_trabajo o
        LEFT JOIN equipos e ON e.tenant_id = o.tenant_id AND e.id = o.equipo_id
-      WHERE o.tenant_id = $1 AND o.${ORDEN_ABIERTA} AND o.asignado_a IS NULL
+      WHERE o.tenant_id = $1 AND o.${ORDEN_ABIERTA} AND o.asignado_a IS NULL AND o.taller_externo IS NULL
       ORDER BY urgente DESC, o.id DESC
       LIMIT ${CASOS_POR_AVISO}`,
     [tenantId]

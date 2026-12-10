@@ -97,14 +97,14 @@ const ROLES: { valor: RolUsuario; titulo: string; detalle: string; cancha?: bool
     valor: "conductor_mina",
     titulo: "Conductor de mina",
     detalle:
-      "Conduce una camioneta o volquete de mina y llena sus formularios. Al inicio no ve ningún módulo.",
+      "Conduce una camioneta o volquete de mina y llena sus formularios. Entra a Checklists.",
     cancha: true,
   },
   {
     valor: "leader_mina",
     titulo: "Líder de mina",
     detalle:
-      "Conductor que lidera a otros: firma sus formularios y libera las unidades. Al inicio no ve ningún módulo.",
+      "Conductor que lidera a otros: firma sus formularios y libera las unidades. Entra a Checklists.",
     cancha: true,
   },
   {
@@ -115,7 +115,7 @@ const ROLES: { valor: RolUsuario; titulo: string; detalle: string; cancha?: bool
   {
     valor: "jefe_mantenimiento",
     titulo: "Jefe de mantenimiento",
-    detalle: "Asigna las órdenes de trabajo y da la conformidad. Al inicio no ve ningún módulo.",
+    detalle: "Asigna las órdenes de trabajo y da la conformidad. Consulta equipos y Almacén.",
   },
 ];
 

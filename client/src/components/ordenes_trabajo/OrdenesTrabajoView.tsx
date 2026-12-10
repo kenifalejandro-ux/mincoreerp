@@ -33,6 +33,7 @@ interface OrdenTrabajo {
   creado_por_nombre: string;
   asignado_a: string | null;
   asignado_a_nombre: string | null;
+  taller_externo?: string | null;
   fecha_programada: string | null;
   fecha_cierre: string | null;
   observaciones_cierre: string | null;
@@ -375,6 +376,11 @@ export default function OrdenesTrabajoView() {
                         </option>
                       ))}
                     </select>
+                    {ot.taller_externo && (
+                      <span className="block mt-1 text-[10px] sm:text-xs text-slate-500">
+                        Taller externo: {ot.taller_externo}
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-right space-x-2 whitespace-nowrap">
                     {puedeEscribir && ot.estado === "abierta" && (

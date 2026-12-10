@@ -6,7 +6,7 @@ import { Check, Search, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { asignarMecanico, listarMecanicos } from "./mantenimientoApi";
+import { asignarMecanico, enviarATallerExterno, listarMecanicos } from "./mantenimientoApi";
 import {
   cargaDelMecanico,
   mecanicosParaAsignar,
@@ -38,6 +38,7 @@ export default function AsignarMecanico({
   const [marcado, setMarcado] = useState<string | null>(orden.asignado_a);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [taller, setTaller] = useState(orden.taller_externo ?? "");
 
   const cargar = useCallback(() => {
     setError(null);
@@ -61,11 +62,12 @@ export default function AsignarMecanico({
     return () => document.removeEventListener("keydown", alTeclear, true);
   }, [onCerrar]);
 
-  const guardar = (asignadoA: string | null) => {
+  const guardar = (asignadoA: string | null) => enviar(() => asignarMecanico(orden.id, asignadoA));
+  const enviar = (pedir: () => Promise<unknown>) => {
     if (guardando) return;
     setGuardando(true);
     setError(null);
-    asignarMecanico(orden.id, asignadoA)
+    pedir()
       .then(onAsignado)
       .catch((e: unknown) => {
         setError(mensaje(e));
@@ -207,15 +209,38 @@ export default function AsignarMecanico({
           })}
         </ul>
 
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (taller.trim().length >= 2)
+              enviar(() => enviarATallerExterno(orden.id, taller.trim()));
+          }}
+          className="flex flex-wrap items-end gap-2 border-b border-slate-200 px-5 py-3"
+        >
+          <label className="min-w-0 flex-1 text-xs font-semibold text-slate-600">
+            O enviar a un taller externo
+            <input
+              value={taller}
+              maxLength={150}
+              onChange={(e) => setTaller(e.target.value)}
+              placeholder="Nombre del taller"
+              className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal outline-none focus:border-[#84cc16]"
+            />
+          </label>
+          <button type="submit" disabled={taller.trim().length < 2 || guardando} className={boton}>
+            Enviar al taller
+          </button>
+        </form>
+
         <div className="flex flex-wrap justify-end gap-2 p-4">
-          {orden.asignado_a && (
+          {(orden.asignado_a || orden.taller_externo) && (
             <button
               type="button"
               disabled={guardando}
               onClick={() => guardar(null)}
               className={`${boton} mr-auto`}
             >
-              Quitar mecánico
+              {orden.taller_externo ? "Quitar el taller" : "Quitar mecánico"}
             </button>
           )}
           <button type="button" onClick={onCerrar} className={boton}>
