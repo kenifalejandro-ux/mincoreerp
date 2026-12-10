@@ -25,7 +25,12 @@ export const MODULOS_DUENOS_DE_UNIDADES = ["flota", "mantenimiento"] as const;
 /** Perfiles del flujo de mina: no tienen Flota ni Mantenimiento (solo Checklists), pero para llenar un checklist
  *  tienen que poder elegir la unidad y ver su placa. Se les ofrece la lista de unidades de su empresa (id, placa y
  *  tipo) y nada más del maestro. */
-const ROLES_QUE_ELIGEN_UNIDADES = ["conductor_mina", "leader_mina", "jefe_mantenimiento"];
+const ROLES_QUE_ELIGEN_UNIDADES = [
+  "conductor_mina",
+  "leader_mina",
+  "jefe_mantenimiento",
+  "mecanico",
+];
 
 /** ¿Este usuario tiene algún módulo que mantiene unidades? Es la pregunta de «¿ofrezco unidades?»;
  *  `tieneModulo(usuario, "flota")` ya no la responde sola, porque Mantenimiento también las tiene. */

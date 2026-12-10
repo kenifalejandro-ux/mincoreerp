@@ -5,6 +5,7 @@ import { useState, useEffect, useCallback } from "react";
 import { EtiquetaNuevo } from "./CamposDeTrabajo";
 import DetalleDeOrden from "./DetalleDeOrden";
 import { textoDeDuracion } from "./horasYTareas";
+import MiTrabajo from "./MiTrabajo";
 import { marcarHorasYTareasVistas } from "./novedadHorasTareas";
 import NuevaOrden from "./NuevaOrden";
 import { useCatalogosDeOrden } from "./useCatalogosDeOrden";
@@ -61,7 +62,12 @@ const ESTADO_COLOR: Record<Estado, string> = {
   cancelada: "bg-red-100 text-red-600",
 };
 
+/** El mecánico tiene su propia pantalla («Mi trabajo»); el resto, la lista de la oficina. */
 export default function OrdenesTrabajoView() {
+  return useAuth().usuario?.rol === "mecanico" ? <MiTrabajo /> : <ListaDeOrdenes />;
+}
+
+function ListaDeOrdenes() {
   const puedeEscribir = usePuedeEscribir("ordenes_trabajo");
   // Las unidades las mantiene OTRO módulo (Flota o Mantenimiento): sin ninguno no se piden ni se ofrecen unidades y la orden
   // se identifica por el texto «Activo o lugar» (ver `opcionales` en registry.ts).

@@ -36,7 +36,7 @@ const PERFILES: { rol: RolUsuarioTenant; nombre: string; detalle: string }[] = [
   {
     rol: "mecanico",
     nombre: "Mecánico",
-    detalle: "Perfil de mantenimiento. Al inicio no ve ningún módulo.",
+    detalle: "Perfil de mantenimiento. Ve y trabaja las órdenes que le asignan.",
   },
   {
     rol: "operario",
