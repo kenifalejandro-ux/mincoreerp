@@ -64,9 +64,10 @@ router.get("/", validateQuery(filtrosDeListaSchema), asyncHandler(ChecklistsCont
 // ANTES de "/:id" para que "hoy" no se tome por un id.
 router.get("/hoy", asyncHandler(ChecklistsController.getDeHoy));
 router.get("/:id", asyncHandler(ChecklistsController.getById));
+// Llenar un checklist: también el conductor y el líder de mina (cada uno ve solo lo suyo, ver soloLoSuyo.service.ts).
 router.post(
   "/",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "conductor_mina", "leader_mina"),
   validate(crearChecklistSchema),
   asyncHandler(ChecklistsController.crear)
 );

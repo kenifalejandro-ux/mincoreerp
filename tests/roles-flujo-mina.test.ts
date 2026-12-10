@@ -1,9 +1,7 @@
 /** Perfiles del flujo de mina (migrations/0218): «Conductor de mina», «Líder de mina», «Supervisor SSOMA» y
  *  «Jefe de mantenimiento».
  *
- *  Nacen sin ningún módulo, igual que mecánico y operario (0202): las rutas de Checklists, IPERC y Órdenes de
- *  trabajo hoy solo aceptan admin/operador, y asignarles el módulo sin el permiso los dejaría viendo pantallas
- *  que dan 403. Lo que se prueba acá es que el alta con cada rol nuevo funciona, que el perfil NO hereda módulos
+ *  Nacieron sin módulos, igual que mecánico y operario (0202); cada entrega les abre el suyo (Checklists: F2b-2b). Lo que se prueba acá es que el alta con cada rol nuevo funciona, que el perfil NO hereda módulos
  *  de la empresa (ni Combustible, que es lo que recibe cualquier otro rol de cancha por defecto), que el cambio
  *  de perfil de una persona existente funciona y que los demás perfiles no cambiaron. */
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
@@ -12,6 +10,13 @@ import { app, crearTenantDePrueba, borrarTenantDePrueba, dniUnico } from "./help
 import { closeDatabase } from "../src/server/config/database";
 
 const ROLES_DE_MINA = ["conductor_mina", "leader_mina", "supervisor_ssoma", "jefe_mantenimiento"];
+// Cada entrega que les abre una pantalla suma su módulo aquí. F2b-2b: Checklists para conductor y líder.
+const MODULOS_ESPERADOS: Record<string, string[]> = {
+  conductor_mina: ["checklists"],
+  leader_mina: ["checklists"],
+  supervisor_ssoma: [],
+  jefe_mantenimiento: [],
+};
 
 describe("roles del flujo de mina (0218)", () => {
   const password = "ClaveDePrueba123";
@@ -54,10 +59,10 @@ describe("roles del flujo de mina (0218)", () => {
   });
 
   for (const rol of ROLES_DE_MINA) {
-    it(`${rol}: se da de alta, entra y no recibe ningún módulo`, async () => {
+    it(`${rol}: se da de alta, entra y recibe solo los módulos que ya se le abrieron`, async () => {
       const { usuario } = await entrar(rol);
       expect(usuario.rol).toBe(rol);
-      expect(usuario.modulosPermitidos).toEqual([]);
+      expect(usuario.modulosPermitidos).toEqual(MODULOS_ESPERADOS[rol]);
     });
 
     it(`${rol}: no puede tocar Combustible ni Equipos aunque la empresa los tenga`, async () => {
@@ -68,7 +73,7 @@ describe("roles del flujo de mina (0218)", () => {
       expect([401, 403]).toContain(equipos.status);
     });
 
-    it(`${rol}: un usuario existente puede pasar a este perfil y queda sin módulos`, async () => {
+    it(`${rol}: un usuario existente puede pasar a este perfil y no hereda módulos`, async () => {
       const { id } = await darDeAlta("operador");
       const cambio = await admin.put(`/api/erp/usuarios/${id}/permisos`).send({ rol, modulos: [] });
       expect(cambio.status, JSON.stringify(cambio.body)).toBe(200);

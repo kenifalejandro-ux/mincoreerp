@@ -488,10 +488,12 @@ function defaultsDeRol(rol: UsuarioPayload["rol"]): Set<string> {
     case "mecanico":
     case "operario":
     case "conductor_mina":
-    case "leader_mina":
     case "supervisor_ssoma":
     case "jefe_mantenimiento":
       return new Set<string>();
+    // El líder autoriza la salida de las unidades de su gente (F2b-2b); lo demás no trae pestañas.
+    case "leader_mina":
+      return new Set(["salida:autorizar"]);
   }
 }
 

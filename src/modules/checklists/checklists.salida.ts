@@ -4,6 +4,7 @@
  * unidades»: con motivo, una sola vez y nunca sobre su propio checklist. */
 import type { PoolClient } from "pg";
 
+import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import type { DecidirSalidaInput } from "../../server/schemas/checklists.schema";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
@@ -15,7 +16,8 @@ export async function decidirSalida(
   tenantId: string,
   usuarioId: string,
   checklistId: number,
-  data: DecidirSalidaInput
+  data: DecidirSalidaInput,
+  visibilidad: Visibilidad | null = null
 ) {
   // La fila bloqueada: de dos decisiones a la vez, la segunda ve la primera y recibe su 409.
   const actual = await client.query<{
@@ -30,6 +32,14 @@ export async function decidirSalida(
   );
   const checklist = actual.rows[0];
   if (!checklist) return null;
+  // Solo lo suyo: un checklist que quien decide no alcanza es, para él, como si no existiera.
+  if (
+    visibilidad &&
+    !visibilidad.usuarioIds.includes(checklist.usuario_id) &&
+    !(checklist.equipo_id !== null && visibilidad.equipoIds.includes(checklist.equipo_id))
+  ) {
+    return null;
+  }
   if (checklist.salida !== "por_autorizar") {
     throw new AppError(409, "Este checklist no está esperando autorización");
   }

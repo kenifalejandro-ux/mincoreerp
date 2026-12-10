@@ -18,10 +18,15 @@ export function tieneModulo(
 // mantenga unidades se agrega en los dos archivos y en ningún otro sitio.
 const MODULOS_DUENOS_DE_UNIDADES = ["flota", "mantenimiento"];
 
+// Perfiles del flujo de mina: sin Flota ni Mantenimiento, pero eligen la unidad al llenar un checklist. Espejo de
+// ROLES_QUE_ELIGEN_UNIDADES en src/server/shared/utils/modulos.ts.
+const ROLES_QUE_ELIGEN_UNIDADES = ["conductor_mina", "leader_mina"];
+
 // ¿Este usuario tiene algún módulo que mantiene unidades? Decide si Checklists, Órdenes de trabajo
 // e IPERC piden y ofrecen unidades para elegir; sin ninguno se identifica el activo por texto.
 export function tieneUnidades(
-  usuario: { modulosPermitidos: string[] } | null | undefined
+  usuario: { modulosPermitidos: string[]; rol?: string } | null | undefined
 ): boolean {
+  if (usuario?.rol && ROLES_QUE_ELIGEN_UNIDADES.includes(usuario.rol)) return true;
   return MODULOS_DUENOS_DE_UNIDADES.some((modulo) => tieneModulo(usuario, modulo));
 }
