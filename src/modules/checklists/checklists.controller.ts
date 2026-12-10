@@ -259,13 +259,22 @@ export const ChecklistsController = {
       const id = Number(req.params.id);
       const data = req.validatedBody as DecidirSalidaInput;
       const resultado = await withTenant(tenantId, async (client) => {
-        const decidido = await decidirSalida(client, tenantId, req.usuario!.id, id, data);
+        const visibilidad = await visibilidadDe(client, tenantId, req.usuario!);
+        const decidido = await decidirSalida(
+          client,
+          tenantId,
+          req.usuario!.id,
+          id,
+          data,
+          visibilidad
+        );
         if (!decidido) return null;
         const checklist = await ChecklistsService.getById(
           client,
           tenantId,
           id,
-          tieneUnidades(req.usuario)
+          tieneUnidades(req.usuario),
+          visibilidad
         );
         return { ...decidido, checklist };
       });

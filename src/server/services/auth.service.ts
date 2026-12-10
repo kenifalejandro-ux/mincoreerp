@@ -159,10 +159,11 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   // módulo (con «solo lo suyo») les suma aquí ese módulo.
   mecanico: [],
   operario: [],
-  // Perfiles del flujo de mina (migración 0218): también nacen SIN módulos, por la misma razón. Cada entrega que
-  // les abra una pantalla (con «solo lo suyo») les suma aquí su módulo.
-  conductor_mina: [],
-  leader_mina: [],
+  // Perfiles del flujo de mina (migración 0218). Nacieron sin módulos; cada entrega que les abre una pantalla (con
+  // «solo lo suyo») les suma aquí su módulo. Checklists (F2b-2b): el conductor llena el suyo y el líder ve y
+  // autoriza los de su gente. IPERC y Órdenes de trabajo siguen cerrados para ellos.
+  conductor_mina: ["checklists"],
+  leader_mina: ["checklists"],
   supervisor_ssoma: [],
   jefe_mantenimiento: [],
 };
