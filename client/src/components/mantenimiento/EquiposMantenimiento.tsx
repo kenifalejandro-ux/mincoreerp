@@ -38,6 +38,7 @@ import {
 } from "./mantenimientoApi";
 import { parsearPlanillaEquipos } from "./parsearPlanillaEquipos";
 import QuitarEquipo from "./QuitarEquipo";
+import { useAuth } from "../../context/AuthContext";
 import {
   BannerImportacion,
   ModalVistaPreviaImportacion,
@@ -78,7 +79,9 @@ export default function EquiposMantenimiento({
     busqueda: busquedaInicial,
     area: areaInicial ?? TODAS_LAS_AREAS,
   });
-  const puedeEscribir = usePuedeEscribir("mantenimiento");
+  // El jefe de mantenimiento escribe en el preventivo, no en el maestro de equipos (el servidor le responde 403).
+  const rol = useAuth().usuario?.rol;
+  const puedeEscribir = usePuedeEscribir("mantenimiento") && rol !== "jefe_mantenimiento";
   // Lo que hay abierto encima de la lista: el formulario (nuevo o de un equipo), quitar o importar.
   const [ventana, setVentana] = useState<
     | { tipo: "formulario"; equipo?: EquipoMantenimiento }

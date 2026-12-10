@@ -42,11 +42,13 @@ export function moduloPorDefectoDeRol(
     return { asignado: modulo === "checklists", nivel: "operar" };
   }
   if (rol === "supervisor_ssoma") return { asignado: false, nivel: "operar" };
-  // Jefe de mantenimiento (F3): opera las órdenes y consulta Mantenimiento (equipos, preventivo) y Almacén. El
-  // administrador puede cambiar el nivel persona por persona.
+  // Jefe de mantenimiento: opera las órdenes y el preventivo (en Mantenimiento, equipos y áreas siguen siendo de
+  // admin y operador) y consulta Almacén. El administrador puede cambiar el nivel persona por persona.
   if (rol === "jefe_mantenimiento") {
-    if (modulo === "ordenes_trabajo") return { asignado: true, nivel: "operar" };
-    return { asignado: modulo === "mantenimiento" || modulo === "repuestos", nivel: "consultas" };
+    if (modulo === "ordenes_trabajo" || modulo === "mantenimiento") {
+      return { asignado: true, nivel: "operar" };
+    }
+    return { asignado: modulo === "repuestos", nivel: "consultas" };
   }
   return { asignado: modulo === "combustible", nivel: "operar" };
 }

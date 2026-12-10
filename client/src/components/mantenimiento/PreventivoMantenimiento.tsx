@@ -111,7 +111,8 @@ export default function PreventivoMantenimiento() {
   // Registrar un servicio: admin y operador (el servidor es la barrera real).
   // Escriben admin y operador con el módulo en «operar» (el servidor es la barrera real).
   const puede =
-    usePuedeEscribir("mantenimiento") && (usuario?.rol === "admin" || usuario?.rol === "operador");
+    usePuedeEscribir("mantenimiento") &&
+    ["admin", "operador", "jefe_mantenimiento"].includes(usuario?.rol ?? "");
   // Qué formulario está abierto: uno nuevo (quizá para un tipo) o la edición del plan elegido.
   const [formulario, setFormulario] = useState<{ editar?: number; tipo?: string } | null>(null);
   const [quitando, setQuitando] = useState<number | null>(null);
