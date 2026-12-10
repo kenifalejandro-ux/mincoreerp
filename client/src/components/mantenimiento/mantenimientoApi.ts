@@ -384,6 +384,15 @@ export const asignarMecanico = (id: number, asignadoA: string | null) =>
       body: JSON.stringify({ asignado_a: asignadoA }),
     })
   );
+/** Mandar la orden a un taller externo (se saca al mecánico). Solo con señal. */
+export const enviarATallerExterno = (id: number, taller: string) =>
+  conSenal("enviar la orden a un taller", () =>
+    pedirOrdenes<{ taller_externo: string | null }>(`/${id}/asignado`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ taller_externo: taller }),
+    })
+  );
 /** Solo con señal: iniciar, completar y cancelar no quedan en la cola del equipo. Al cerrar, dice qué pasó con los
  *  repuestos de la orden. */
 export async function cambiarEstadoDeOrden(

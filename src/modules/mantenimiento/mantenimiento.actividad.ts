@@ -113,7 +113,7 @@ async function deOrdenes(
       // checklist queda a veces un milisegundo «antes» que él.
       `SELECT o.${columna}::timestamptz(3) AS en, o.id::int AS orden_id, o.titulo, o.estado,
               (o.prioridad = 'urgente' OR o.unidad_no_opera) AS detiene,
-              (o.asignado_a IS NULL) AS sin_mecanico, (o.origen = 'checklist') AS desde_checklist,
+              (o.asignado_a IS NULL AND o.taller_externo IS NULL) AS sin_mecanico, (o.origen = 'checklist') AS desde_checklist,
               COALESCE(e.placa_codigo, o.activo_texto) AS unidad,
               CASE WHEN e.activo THEN e.id::int END AS equipo_id
          FROM ordenes_trabajo o

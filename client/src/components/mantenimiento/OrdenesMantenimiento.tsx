@@ -410,9 +410,12 @@ export default function OrdenesMantenimiento({
                       )}
                     </td>
                     <td className="px-4 py-3 max-w-[160px] break-words text-slate-700">
-                      {o.asignado_a_nombre ?? (
-                        <span className="font-semibold text-red-700">Sin asignar</span>
-                      )}
+                      {o.asignado_a_nombre ??
+                        (o.taller_externo ? (
+                          `Taller: ${o.taller_externo}`
+                        ) : (
+                          <span className="font-semibold text-red-700">Sin asignar</span>
+                        ))}
                     </td>
                     {conIperc && (
                       <td className="px-4 py-3">

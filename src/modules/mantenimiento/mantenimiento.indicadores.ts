@@ -169,7 +169,8 @@ async function bloquesDeOrdenes(
   }>(
     `SELECT o.id::int AS id, o.titulo, e.placa_codigo AS placa,
             floor(extract(epoch FROM now() - o.creado_en) / 86400)::int AS dias,
-            o.asignado_a AS asignado_a, m.nombre AS mecanico
+            o.asignado_a AS asignado_a,
+            COALESCE(m.nombre, 'Taller: ' || o.taller_externo) AS mecanico
        FROM ordenes_trabajo o
        JOIN equipos e ON e.tenant_id = o.tenant_id AND e.id = o.equipo_id
        LEFT JOIN usuarios m ON m.id = o.asignado_a
@@ -181,11 +182,20 @@ async function bloquesDeOrdenes(
   const rango = (min: number, max: number) =>
     abiertas.rows.filter((o) => o.dias >= min && o.dias <= max).length;
 
-  const mecanicos = new Map<string | null, { mecanico: string | null; ordenes: number }>();
+  const mecanicos = new Map<
+    string | null,
+    { asignado_a: string | null; mecanico: string | null; ordenes: number }
+  >();
   for (const o of abiertas.rows) {
-    const m = mecanicos.get(o.asignado_a) ?? { mecanico: o.mecanico, ordenes: 0 };
+    // Cada taller externo es su propia fila; sin mecánico ni taller, la clave es null («sin asignar»).
+    const clave = o.asignado_a ?? o.mecanico;
+    const m = mecanicos.get(clave) ?? {
+      asignado_a: o.asignado_a,
+      mecanico: o.mecanico,
+      ordenes: 0,
+    };
     m.ordenes += 1;
-    mecanicos.set(o.asignado_a, m);
+    mecanicos.set(clave, m);
   }
 
   return {
@@ -212,7 +222,7 @@ async function bloquesDeOrdenes(
             ? -1
             : b.ordenes - a.ordenes || (a.mecanico ?? "").localeCompare(b.mecanico ?? "")
       )
-      .map(([asignado_a, v]) => ({ asignado_a, mecanico: v.mecanico, ordenes: v.ordenes })),
+      .map(([, v]) => v),
   };
 }
 

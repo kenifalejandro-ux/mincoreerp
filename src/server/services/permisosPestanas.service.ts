@@ -489,8 +489,10 @@ function defaultsDeRol(rol: UsuarioPayload["rol"]): Set<string> {
     case "operario":
     case "conductor_mina":
     case "supervisor_ssoma":
-    case "jefe_mantenimiento":
       return new Set<string>();
+    // El jefe de mantenimiento da la conformidad de las reparaciones (F3).
+    case "jefe_mantenimiento":
+      return new Set(["conformidad:dar"]);
     // El líder autoriza la salida de las unidades de su gente (F2b-2b); lo demás no trae pestañas.
     case "leader_mina":
       return new Set(["salida:autorizar"]);
@@ -522,15 +524,19 @@ export async function cuantosOperanConCasilla(
   modulo: string,
   pestana: string
 ): Promise<number> {
+  // El jefe de mantenimiento puede traer la casilla de fábrica: cuenta salvo que se la hayan quitado a mano.
+  const jefeLaTrae = defaultsDeRol("jefe_mantenimiento").has(pestana);
   const r = await client.query<{ total: number }>(
     `SELECT count(*)::int AS total
-       FROM usuario_permisos_pestana p
-       JOIN usuarios u ON u.id = p.usuario_id AND u.tenant_id = p.tenant_id
+       FROM usuarios u
        JOIN usuario_modulos um
-         ON um.usuario_id = u.id AND um.modulo::text = p.modulo AND um.nivel = 'operar'
-      WHERE p.tenant_id = $1 AND p.modulo = $2 AND p.pestana = $3
-        AND p.permitido AND u.activo AND u.rol IN ('admin', 'operador')`,
-    [tenantId, modulo, pestana]
+         ON um.usuario_id = u.id AND um.modulo::text = $2 AND um.nivel = 'operar'
+       LEFT JOIN usuario_permisos_pestana p
+         ON p.usuario_id = u.id AND p.tenant_id = u.tenant_id AND p.modulo = $2 AND p.pestana = $3
+      WHERE u.tenant_id = $1 AND u.activo
+        AND ((p.permitido AND u.rol IN ('admin', 'operador', 'jefe_mantenimiento'))
+             OR ($4::boolean AND u.rol = 'jefe_mantenimiento' AND p.permitido IS NULL))`,
+    [tenantId, modulo, pestana, jefeLaTrae]
   );
   return r.rows[0].total;
 }

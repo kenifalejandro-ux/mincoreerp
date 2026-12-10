@@ -76,9 +76,11 @@ export const OrdenesTrabajoController = {
     try {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
-      const { asignado_a } = req.validatedBody as AsignarOrdenInput;
+      const data = req.validatedBody as AsignarOrdenInput;
+      const asignado_a = data.asignado_a ?? null;
+      const taller = data.taller_externo ?? null;
       const resultado = await withTenant(tenantId, (client) =>
-        OrdenesTrabajoService.asignar(client, tenantId, id, asignado_a)
+        OrdenesTrabajoService.asignar(client, tenantId, id, asignado_a, taller)
       );
       if (!resultado) {
         res.status(404).json({ message: "Orden de trabajo no encontrada" });
@@ -89,7 +91,12 @@ export const OrdenesTrabajoController = {
           accion: "ordenes_trabajo.asignar",
           tenantId,
           usuarioId: req.usuario!.id,
-          detalle: { ordenTrabajoId: id, antes: resultado.antes, asignadoA: asignado_a },
+          detalle: {
+            ordenTrabajoId: id,
+            antes: resultado.antes,
+            asignadoA: asignado_a,
+            tallerExterno: taller,
+          },
           contexto: contextoAuditoriaModulo(req),
         });
         await publicarEventoTenant(tenantId, "ordenes_trabajo.actualizada", { ordenTrabajoId: id });

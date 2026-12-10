@@ -81,7 +81,8 @@ export function condicionDeLista(
   if (f.tipo) agregar(f.tipo, (p) => `ot.tipo = ${p}`);
   if (f.prioridad) agregar(f.prioridad, (p) => `ot.prioridad = ${p}`);
   if (f.asignado_a) agregar(f.asignado_a, (p) => `ot.asignado_a = ${p}`);
-  if (f.sin_asignar === "true") condiciones.push("ot.asignado_a IS NULL");
+  if (f.sin_asignar === "true")
+    condiciones.push("ot.asignado_a IS NULL AND ot.taller_externo IS NULL");
   if (f.por_conformar === "true") {
     condiciones.push("ot.requiere_conformidad AND ot.conformidad_en IS NULL");
   }
@@ -95,7 +96,7 @@ export function condicionDeLista(
     agregar(
       contiene(f.q),
       (p) =>
-        `lower(concat_ws(' ', '#' || ot.id, ot.titulo, ot.activo_texto, asig.nombre${placa})) LIKE ${p}`
+        `lower(concat_ws(' ', '#' || ot.id, ot.titulo, ot.activo_texto, asig.nombre, ot.taller_externo${placa})) LIKE ${p}`
     );
   }
   return { where: condiciones.join(" AND "), params };
@@ -123,7 +124,7 @@ export async function resumenDeOrdenes(
             count(*) FILTER (WHERE estado IN ('abierta', 'en_progreso')
                                AND prioridad = 'urgente')::int AS urgentes,
             count(*) FILTER (WHERE estado IN ('abierta', 'en_progreso')
-                               AND asignado_a IS NULL)::int AS sin_asignar,
+                               AND asignado_a IS NULL AND taller_externo IS NULL)::int AS sin_asignar,
             count(*) FILTER (WHERE estado = 'completada'
                                AND fecha_cierre >= date_trunc('month', now(), 'America/Lima')
                             )::int AS completadas_del_mes

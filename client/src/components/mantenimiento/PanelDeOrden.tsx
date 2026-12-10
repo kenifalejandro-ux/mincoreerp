@@ -337,20 +337,21 @@ export default function PanelDeOrden({
                 )}
                 <div className="mt-4">
                   <span className="block text-xs text-slate-500">Mecánico</span>
-                  {abierta && puedeEscribir && o.asignado_a ? (
+                  {abierta && puedeEscribir && (o.asignado_a || o.taller_externo) ? (
                     <button
                       type="button"
                       onClick={() => setVentana("asignar")}
                       className={`${boton} flex max-w-full items-center gap-2`}
                     >
                       <span className="min-w-0 break-words text-left [overflow-wrap:anywhere]">
-                        {o.asignado_a_nombre}
+                        {o.asignado_a_nombre ?? `Taller externo: ${o.taller_externo}`}
                       </span>
                       <small className="text-[#4d7c0f]">Cambiar</small>
                     </button>
                   ) : (
                     <b className="block break-words text-sm text-slate-900">
-                      {o.asignado_a_nombre ?? "Sin asignar"}
+                      {o.asignado_a_nombre ??
+                        (o.taller_externo ? `Taller externo: ${o.taller_externo}` : "Sin asignar")}
                     </b>
                   )}
                 </div>

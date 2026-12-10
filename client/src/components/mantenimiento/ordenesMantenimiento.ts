@@ -25,6 +25,8 @@ export interface FilaDeOrden {
   area: string | null;
   asignado_a: string | null;
   asignado_a_nombre: string | null;
+  /** La orden fue a un taller de fuera (no tiene mecánico propio). */
+  taller_externo?: string | null;
   fecha_programada: string | null;
   creado_en: string;
   /** Se completó con la regla de conformidad encendida. */
@@ -170,8 +172,9 @@ export function pasosDeLaOrden(
     paso(
       "mecanico",
       "Mecánico asignado",
-      o.asignado_a_nombre ?? "Falta asignar",
-      o.asignado_a ? "hecho" : "pendiente"
+      o.asignado_a_nombre ??
+        (o.taller_externo ? `Taller externo: ${o.taller_externo}` : "Falta asignar"),
+      o.asignado_a || o.taller_externo ? "hecho" : "pendiente"
     ),
   ];
   if (iperc) {

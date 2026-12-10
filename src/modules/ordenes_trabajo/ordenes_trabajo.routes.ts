@@ -33,14 +33,14 @@ router.get(
 router.get("/resumen", asyncHandler(OrdenesTrabajoController.getResumen));
 router.get(
   "/mecanicos",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "jefe_mantenimiento"),
   asyncHandler(OrdenesTrabajoController.getMecanicos)
 );
 // Va ANTES que GET /:id a propósito -- si no, Express matchea
 // "usuarios-asignables" como si fuera un :id.
 router.get(
   "/usuarios-asignables",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "jefe_mantenimiento"),
   asyncHandler(OrdenesTrabajoController.getUsuariosAsignables)
 );
 router.get(
@@ -55,14 +55,14 @@ router.get("/:id", asyncHandler(OrdenesTrabajoController.getById));
 
 router.post(
   "/",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "jefe_mantenimiento"),
   validate(crearOrdenTrabajoSchema),
   asyncHandler(OrdenesTrabajoController.crear)
 );
 
 router.put(
   "/:id",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "jefe_mantenimiento"),
   validate(actualizarOrdenTrabajoSchema),
   asyncHandler(OrdenesTrabajoController.actualizar)
 );
@@ -73,7 +73,7 @@ router.put(
 // trabajo por quien lo hace.
 router.patch(
   "/:id/estado",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "jefe_mantenimiento"),
   validate(cambiarEstadoOrdenTrabajoSchema),
   asyncHandler(OrdenesTrabajoController.cambiarEstado)
 );
@@ -82,7 +82,7 @@ router.patch(
 router.patch(
   // Hasta 9 cifras: un id mayor no cabe en la columna y debe dar 404, no un 500 de la base.
   "/:id(\\d{1,9})/tareas",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "jefe_mantenimiento"),
   validate(cambiarTareasSchema),
   asyncHandler(OrdenesTrabajoController.cambiarTareas)
 );
@@ -90,7 +90,7 @@ router.patch(
 // Asignar o quitar el mecánico, sin tocar el resto de la orden (solo con señal).
 router.patch(
   "/:id(\\d{1,9})/asignado",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "jefe_mantenimiento"),
   validate(asignarOrdenSchema),
   asyncHandler(OrdenesTrabajoController.asignar)
 );

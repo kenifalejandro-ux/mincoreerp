@@ -50,8 +50,14 @@ export const OrdenesTrabajoService = {
     return mecanicosConCarga(client, tenantId);
   },
 
-  asignar(client: PoolClient, tenantId: string, id: number, asignadoA: string | null) {
-    return asignarOrden(client, tenantId, id, asignadoA);
+  asignar(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    asignadoA: string | null,
+    tallerExterno: string | null = null
+  ) {
+    return asignarOrden(client, tenantId, id, asignadoA, tallerExterno);
   },
 
   /** `conUnidades`: el usuario tiene un módulo que mantiene unidades (Flota o Mantenimiento). Sin él no se lee `equipos` (ver `opcionales`). */

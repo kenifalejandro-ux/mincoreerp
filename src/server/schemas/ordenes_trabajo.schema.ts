@@ -122,8 +122,20 @@ export const filtrosDeOrdenesSchema = z.object({
 });
 export type FiltrosDeOrdenesInput = z.infer<typeof filtrosDeOrdenesSchema>;
 
-/** Asignar un mecánico, o quitarlo con null. Hay que mandarlo siempre: un cuerpo vacío no desasigna. */
-export const asignarOrdenSchema = z.object({ asignado_a: z.string().uuid().nullable() });
+/** Asignar un mecánico (o quitarlo con null) O mandar la orden a un taller externo, una de las dos cosas. Quitar
+ *  (`asignado_a: null`) saca también el taller. Hay que mandar una: un cuerpo vacío no desasigna. */
+export const asignarOrdenSchema = z
+  .object({
+    asignado_a: z.string().uuid().nullable().optional(),
+    taller_externo: z
+      .string()
+      .transform(sanitizeSingleLine)
+      .pipe(z.string().min(2, "Escribe el nombre del taller").max(150))
+      .optional(),
+  })
+  .refine((d) => (d.asignado_a === undefined) !== (d.taller_externo === undefined), {
+    message: "Elige un mecánico o escribe el taller externo",
+  });
 export type AsignarOrdenInput = z.infer<typeof asignarOrdenSchema>;
 
 /** Un repuesto usado en la orden: del catálogo de Almacén (`repuesto_id`) o en texto libre (`descripcion`), no ambos. */

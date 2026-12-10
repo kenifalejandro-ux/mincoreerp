@@ -575,8 +575,8 @@ export default function ConfiguracionView() {
                   </h4>
                   <p className="mt-1 text-xs text-slate-500">
                     Quien la tenga prueba el equipo y lo libera cuando Mantenimiento exige
-                    conformidad. Nadie la trae por defecto. Los cambios rigen desde que la persona
-                    vuelve a entrar.
+                    conformidad. El jefe de mantenimiento la trae por defecto. Los cambios rigen
+                    desde que la persona vuelve a entrar.
                   </p>
                   <ul className="mt-2">
                     {casillasDeOrdenes.map((item) => (

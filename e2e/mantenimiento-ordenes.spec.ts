@@ -558,3 +558,33 @@ test("en el celular, con textos largos, nada se sale", async ({ page, request })
   await expect(panel(page)).toContainText("Lista para iniciar");
   await dentro("panel");
 });
+
+test("la orden se manda a un taller externo y se puede quitar", async ({ page, request }) => {
+  test.setTimeout(180_000);
+  const empresa = await crearEmpresaSola(request, BASE, "ot-taller");
+  const fallos = vigilar(page);
+  let id = 0;
+  await aOrdenes(page, empresa, async () => {
+    id = await orden(page, { titulo: "Embrague" });
+  });
+
+  await verOrden(page, id).click();
+  await panel(page)
+    .getByRole("button", { name: /Asignar/ })
+    .first()
+    .click();
+  await ventana(page)
+    .getByRole("textbox", { name: /taller externo/ })
+    .fill("Taller San José");
+  await ventana(page).getByRole("button", { name: "Enviar al taller" }).click();
+  await expect(panel(page).getByText("Taller externo: Taller San José").first()).toBeVisible();
+  expect(await leer(page, id)).toMatchObject({ taller_externo: "Taller San José" });
+
+  await panel(page)
+    .getByRole("button", { name: /Taller San José/ })
+    .click();
+  await ventana(page).getByRole("button", { name: "Quitar el taller" }).click();
+  await expect(panel(page).getByText("Sin asignar").first()).toBeVisible();
+  expect(await leer(page, id)).toMatchObject({ taller_externo: null });
+  expect(fallos).toEqual([]);
+});

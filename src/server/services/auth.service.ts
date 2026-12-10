@@ -165,7 +165,8 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   conductor_mina: ["checklists"],
   leader_mina: ["checklists"],
   supervisor_ssoma: [],
-  jefe_mantenimiento: [],
+  // Jefe de mantenimiento (F3): opera las órdenes; Mantenimiento y Almacén nacen en «Consultas» (ver perfilesDefaults).
+  jefe_mantenimiento: ["ordenes_trabajo", "mantenimiento", "repuestos"],
 };
 
 export async function obtenerModulosPermitidos(
