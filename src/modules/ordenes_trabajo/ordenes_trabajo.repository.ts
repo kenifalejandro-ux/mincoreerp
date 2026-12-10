@@ -109,7 +109,7 @@ export const OrdenesTrabajoRepository = {
       `
       SELECT ot.id, ot.equipo_id, ${extra.columnas}, ot.activo_texto, ot.titulo, ot.descripcion,
         ot.tipo, ot.prioridad, ot.estado, ot.iperc_id, ot.creado_por,
-        u.nombre AS creado_por_nombre, ot.asignado_a, asig.nombre AS asignado_a_nombre, ot.taller_externo,
+        u.nombre AS creado_por_nombre, ot.asignado_a, asig.nombre AS asignado_a_nombre, ot.taller_externo, ot.espera_desde, ot.espera_motivo, ot.cronometro_desde,
         ot.fecha_programada, ot.fecha_cierre, ot.observaciones_cierre, ot.creado_en, ot.origen,
         ot.checklist_id, ot.inicio_en, ot.unidad_no_opera, ${DURACION("ot")}, ${CONFORMIDAD},
         (SELECT count(*)::int FROM orden_trabajo_tareas t
@@ -143,7 +143,7 @@ export const OrdenesTrabajoRepository = {
     const result = await client.query(
       `SELECT ot.id, ot.equipo_id, ${unidad.columna}, ot.activo_texto, ot.titulo, ot.descripcion,
          ot.tipo, ot.prioridad, ot.estado, ot.iperc_id, ot.creado_por,
-         u.nombre AS creado_por_nombre, ot.asignado_a, asig.nombre AS asignado_a_nombre, ot.taller_externo,
+         u.nombre AS creado_por_nombre, ot.asignado_a, asig.nombre AS asignado_a_nombre, ot.taller_externo, ot.espera_desde, ot.espera_motivo, ot.cronometro_desde,
          ot.fecha_programada, ot.fecha_cierre, ot.observaciones_cierre, ot.creado_en, ot.origen,
         ot.checklist_id, ot.inicio_en, ot.unidad_no_opera, ${DURACION("ot")}, ${CONFORMIDAD}
        FROM ordenes_trabajo ot

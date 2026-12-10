@@ -17,8 +17,10 @@ import type {
   CambiarTareasInput,
   AsignarOrdenInput,
   FiltrosDeOrdenesInput,
+  PausaOrdenInput,
 } from "../../server/schemas/ordenes_trabajo.schema";
 import { HorasInvalidasError, OrdenSinActivoError } from "./ordenes_trabajo.repository";
+import { iniciarCronometro, pausarOrden, reanudarOrden } from "./ordenes_trabajo.cronometro";
 import { esMecanico, exigirAsignada } from "./ordenes_trabajo.mecanico";
 import { OrdenesTrabajoService } from "./ordenes_trabajo.service";
 
@@ -317,7 +319,18 @@ export const OrdenesTrabajoController = {
       }
       const resultado = await withTenant(tenantId, async (client) => {
         if (mecanico) await exigirAsignada(client, tenantId, id, req.usuario!.id);
-        return OrdenesTrabajoService.cambiarEstado(client, tenantId, id, data, req.usuario!.id);
+        const r = await OrdenesTrabajoService.cambiarEstado(
+          client,
+          tenantId,
+          id,
+          data,
+          req.usuario!.id
+        );
+        // «Empezar» del mecánico pone a correr su cronómetro.
+        if (mecanico && r.ok && estado === "en_progreso") {
+          await iniciarCronometro(client, tenantId, id, req.usuario!.id);
+        }
+        return r;
       });
       if (!resultado.ok) {
         if (resultado.motivo === "no_encontrado") {
@@ -376,7 +389,46 @@ export const OrdenesTrabajoController = {
         res.status(err.statusCode).json({ message: err.message });
         return;
       }
+      if ((err as { code?: string }).code === "23505") {
+        res.status(409).json({ message: "Ya estás contando tiempo en otra orden" });
+        return;
+      }
       res.status(500).json({ message: "Error al cambiar el estado de la orden de trabajo" });
+    }
+  },
+
+  async pausa(req: Request, res: Response) {
+    try {
+      const tenantId = getTenantId(req);
+      const id = Number(req.params.id);
+      const data = req.validatedBody as PausaOrdenInput;
+      const usuario = req.usuario!;
+      const resultado = await withTenant(tenantId, async (client) => {
+        if (esMecanico(usuario)) await exigirAsignada(client, tenantId, id, usuario.id);
+        return data.accion === "pausar"
+          ? pausarOrden(client, tenantId, id, data.motivo)
+          : reanudarOrden(client, tenantId, id, usuario);
+      });
+      await registrarAuditoria({
+        accion: `ordenes_trabajo.${data.accion}`,
+        tenantId,
+        usuarioId: usuario.id,
+        detalle: { ordenTrabajoId: id, ...data, horas: resultado.horas },
+        contexto: contextoAuditoriaModulo(req),
+      });
+      await publicarEventoTenant(tenantId, "ordenes_trabajo.actualizada", { ordenTrabajoId: id });
+      res.json({ ok: true });
+    } catch (err) {
+      if (err instanceof AppError) {
+        res.status(err.statusCode).json({ message: err.message });
+        return;
+      }
+      // Dos «empezar» a la vez en órdenes distintas: la segunda la frena el índice único.
+      if ((err as { code?: string }).code === "23505") {
+        res.status(409).json({ message: "Ya estás contando tiempo en otra orden" });
+        return;
+      }
+      res.status(500).json({ message: "Error al pausar o reanudar la orden" });
     }
   },
 

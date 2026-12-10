@@ -9,6 +9,7 @@ import {
   activoDe,
   pendientes,
   terminadas,
+  tiempoContado,
   type OrdenDeMiTrabajo,
 } from "../client/src/components/ordenes_trabajo/miTrabajo";
 
@@ -37,6 +38,17 @@ const todas = [
 describe("Mi trabajo", () => {
   it("lo empezado va primero, después por prioridad y la más antigua", () => {
     expect(pendientes(todas).map((o) => o.id)).toEqual([4, 3, 6, 1]);
+  });
+
+  it("lo que está en espera va al final", () => {
+    const enEspera = { ...orden(7, "en_progreso", "urgente"), espera_motivo: "Falta repuesto" };
+    expect(pendientes([enEspera, ...todas]).map((o) => o.id)).toEqual([4, 3, 6, 1, 7]);
+  });
+
+  it("muestra el tiempo contado sin negativos", () => {
+    const desde = "2026-12-10T12:00:00Z";
+    expect(tiempoContado(desde, Date.parse("2026-12-10T13:07:05Z"))).toBe("1:07:05");
+    expect(tiempoContado(desde, Date.parse("2026-12-10T11:59:00Z"))).toBe("0:00:00");
   });
 
   it("las terminadas son solo las completadas", () => {

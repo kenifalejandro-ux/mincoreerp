@@ -19,6 +19,12 @@ import {
   type Vecinos,
 } from "./ordenes_trabajo.consulta";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
+import {
+  descartarCronometro,
+  detenerCronometro,
+  detenerSiCambioElResponsable,
+  quitarEspera,
+} from "./ordenes_trabajo.cronometro";
 import { OrdenesTrabajoRepository } from "./ordenes_trabajo.repository";
 import { cerrarRepuestosDeLaOrden } from "./ordenes_trabajo.repuestos";
 import { cambiarTareas } from "./ordenes_trabajo.tareas";
@@ -57,7 +63,10 @@ export const OrdenesTrabajoService = {
     asignadoA: string | null,
     tallerExterno: string | null = null
   ) {
-    return asignarOrden(client, tenantId, id, asignadoA, tallerExterno);
+    return asignarOrden(client, tenantId, id, asignadoA, tallerExterno).then(async (r) => {
+      if (r?.cambio) await detenerSiCambioElResponsable(client, tenantId, id);
+      return r;
+    });
   },
 
   /** `conUnidades`: el usuario tiene un módulo que mantiene unidades (Flota o Mantenimiento). Sin él no se lee `equipos` (ver `opcionales`). */
@@ -97,8 +106,15 @@ export const OrdenesTrabajoService = {
     });
   },
 
-  actualizar(client: PoolClient, tenantId: string, id: number, data: ActualizarOrdenTrabajoInput) {
-    return OrdenesTrabajoRepository.actualizar(client, tenantId, id, data);
+  async actualizar(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    data: ActualizarOrdenTrabajoInput
+  ) {
+    const resultado = await OrdenesTrabajoRepository.actualizar(client, tenantId, id, data);
+    if (resultado) await detenerSiCambioElResponsable(client, tenantId, id);
+    return resultado;
   },
 
   /** Cambia el estado y, si la orden se cierra, aplica sus repuestos (en la misma transacción). */
@@ -113,6 +129,10 @@ export const OrdenesTrabajoService = {
     if (!resultado.ok || (data.estado !== "completada" && data.estado !== "cancelada")) {
       return { ...resultado, repuestos: null };
     }
+    // Al cerrar: lo contado queda como horas (cancelada no tiene costo) y se quita la espera.
+    if (data.estado === "completada") await detenerCronometro(client, tenantId, id);
+    else await descartarCronometro(client, tenantId, id);
+    await quitarEspera(client, tenantId, id);
     const cerradaEn = resultado.fila.fecha_cierre
       ? new Date(resultado.fila.fecha_cierre)
       : new Date();

@@ -10,6 +10,7 @@ import {
   actualizarOrdenTrabajoSchema,
   cambiarEstadoOrdenTrabajoSchema,
   cambiarTareasSchema,
+  pausaOrdenSchema,
   asignarOrdenSchema,
   filtrosDeOrdenesSchema,
 } from "../../server/schemas/ordenes_trabajo.schema";
@@ -76,6 +77,14 @@ router.patch(
   requireRole("admin", "operador", "jefe_mantenimiento", "mecanico"),
   validate(cambiarEstadoOrdenTrabajoSchema),
   asyncHandler(OrdenesTrabajoController.cambiarEstado)
+);
+
+// «En espera» y reanudar (0221). PATCH: solo con señal.
+router.patch(
+  "/:id(\\d{1,9})/pausa",
+  requireRole("admin", "operador", "jefe_mantenimiento", "mecanico"),
+  validate(pausaOrdenSchema),
+  asyncHandler(OrdenesTrabajoController.pausa)
 );
 
 // Agregar, marcar y quitar tareas (solo con señal). PATCH: no cuenta contra la cuota de órdenes.

@@ -1031,6 +1031,7 @@ export const MODULOS: ModuloDefinicion[] = [
           creado_por: "usuarios",
           asignado_a: "usuarios",
           conformidad_por: "usuarios",
+          cronometro_por: "usuarios",
         },
       },
       // Cascadea desde su orden (0208): no necesita raíz.

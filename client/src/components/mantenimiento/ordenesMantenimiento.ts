@@ -27,6 +27,8 @@ export interface FilaDeOrden {
   asignado_a_nombre: string | null;
   /** La orden fue a un taller de fuera (no tiene mecánico propio). */
   taller_externo?: string | null;
+  /** Con motivo, el mecánico la dejó «En espera». */
+  espera_motivo?: string | null;
   fecha_programada: string | null;
   creado_en: string;
   /** Se completó con la regla de conformidad encendida. */
