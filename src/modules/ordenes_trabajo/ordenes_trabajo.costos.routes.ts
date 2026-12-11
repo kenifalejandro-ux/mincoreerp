@@ -27,7 +27,7 @@ import {
   quitarCosto,
   type TipoDeCosto,
 } from "./ordenes_trabajo.costos";
-import { esMecanico } from "./ordenes_trabajo.mecanico";
+import { noVeCostosNiPrecios } from "./ordenes_trabajo.mecanico";
 import { exigirOrdenVisible } from "./ordenes_trabajo.consulta";
 
 const router = Router();
@@ -54,7 +54,8 @@ const auditar = (req: Request, accion: string, detalle: Record<string, unknown>)
 router.get(
   "/:id(\\d{1,15})/costos",
   asyncHandler(async (req: Request, res: Response) => {
-    if (esMecanico(req.usuario)) throw new AppError(403, "El mecánico no ve los costos");
+    if (noVeCostosNiPrecios(req.usuario))
+      throw new AppError(403, "Los costos no están disponibles para este perfil");
     const tenantId = getTenantId(req);
     const ordenId = ordenDe(req);
     res.json(

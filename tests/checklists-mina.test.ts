@@ -3,7 +3,7 @@
  * Checklists abierto al flujo de mina (F2b-2b), por HTTP:
  *   · el conductor de mina llena el checklist de cualquier unidad y ve solo los suyos;
  *   · el líder ve los de su gente y autoriza su salida; los de otros le dan 404;
- *   · nadie de mina edita formatos ni entra a otros módulos.
+ *   · nadie de mina edita formatos ni entra a módulos que no tiene.
  */
 import request from "supertest";
 import { describe, it, expect, afterAll, beforeAll } from "vitest";

@@ -160,11 +160,10 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   // El mecánico (perfil del mecánico) ve y trabaja las órdenes que tiene asignadas.
   mecanico: ["ordenes_trabajo"],
   operario: [],
-  // Perfiles del flujo de mina (migración 0218). Nacieron sin módulos; cada entrega que les abre una pantalla (con
-  // «solo lo suyo») les suma aquí su módulo. Checklists (F2b-2b): el conductor llena el suyo y el líder ve y
-  // autoriza los de su gente. IPERC y Órdenes de trabajo siguen cerrados para ellos.
-  conductor_mina: ["checklists"],
-  leader_mina: ["checklists"],
+  // Perfiles del flujo de mina (migración 0218). Cada entrega que les abre una pantalla (con «solo lo suyo»)
+  // les suma su módulo. Órdenes de trabajo queda en nivel «consultas» en perfilesDefaults.
+  conductor_mina: ["checklists", "ordenes_trabajo"],
+  leader_mina: ["checklists", "ordenes_trabajo"],
   supervisor_ssoma: [],
   // Jefe de mantenimiento (F3): opera las órdenes; Mantenimiento y Almacén nacen en «Consultas» (ver perfilesDefaults).
   jefe_mantenimiento: ["ordenes_trabajo", "mantenimiento", "repuestos"],

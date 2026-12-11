@@ -23,7 +23,12 @@ import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { buscarEnElCatalogo } from "../repuestos/repuestos.catalogo";
 import { anotarRepuesto, quitarRepuesto, repuestosDeLaOrden } from "./ordenes_trabajo.repuestos";
 import { exigirOrdenVisible } from "./ordenes_trabajo.consulta";
-import { esMecanico, exigirAsignada, exigirLineaPropia } from "./ordenes_trabajo.mecanico";
+import {
+  esMecanico,
+  exigirAsignada,
+  exigirLineaPropia,
+  noVeCostosNiPrecios,
+} from "./ordenes_trabajo.mecanico";
 
 const router = Router();
 const escribe = requireRole("admin", "operador", "jefe_mantenimiento", "mecanico");
@@ -57,7 +62,7 @@ router.get(
     const catalogo = await withTenant(tenantId, (client) =>
       buscarEnElCatalogo(client, tenantId, q)
     );
-    if (esMecanico(req.usuario)) {
+    if (noVeCostosNiPrecios(req.usuario)) {
       res.json({ ...catalogo, items: catalogo.items.map(({ precio: _precio, ...i }) => i) });
       return;
     }
@@ -79,8 +84,8 @@ router.get(
       );
       return repuestosDeLaOrden(client, tenantId, ordenId);
     });
-    // El mecánico ve qué se usó, no cuánto cuesta.
-    if (esMecanico(req.usuario)) {
+    // Los perfiles de consulta ven qué se usó, no cuánto cuesta.
+    if (noVeCostosNiPrecios(req.usuario)) {
       res.json({
         ...datos,
         lineas: datos.lineas.map(({ precio_unitario: _precio, ...l }) => l),
