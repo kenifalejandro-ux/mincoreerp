@@ -21,6 +21,7 @@ import {
   agregarFoto,
   borrarArchivos,
   leerFoto,
+  leerFotoDeUnaFalla,
   listarFotos,
   quitarFoto,
 } from "./ordenes_trabajo.fotos";
@@ -83,6 +84,25 @@ router.get(
       const visible = await visibilidadDe(client, tenantId, req.usuario!);
       await exigirOrdenVisible(client, tenantId, ordenId, visible);
       return leerFoto(client, tenantId, ordenId, fotoId);
+    });
+    const contenido = await leerArchivoDocumento(foto.storage_driver, foto.storage_key);
+    res.setHeader("Content-Type", foto.mime);
+    res.setHeader("Cache-Control", "private, max-age=300");
+    res.send(contenido);
+  })
+);
+
+// La foto de una falla del checklist, vista desde la orden que la atiende.
+router.get(
+  "/:id(\\d{1,15})/fotos/falla/:fotoId(\\d{1,15})",
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const ordenId = ordenDe(req);
+    const fotoId = fotoDe(req);
+    const foto = await withTenant(tenantId, async (client) => {
+      const visible = await visibilidadDe(client, tenantId, req.usuario!);
+      await exigirOrdenVisible(client, tenantId, ordenId, visible);
+      return leerFotoDeUnaFalla(client, tenantId, ordenId, fotoId);
     });
     const contenido = await leerArchivoDocumento(foto.storage_driver, foto.storage_key);
     res.setHeader("Content-Type", foto.mime);

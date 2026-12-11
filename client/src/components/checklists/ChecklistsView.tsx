@@ -1,5 +1,5 @@
 // client/src/components/checklists/ChecklistsView.tsx
-import { ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
+import { Camera, ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useState, useEffect, useCallback, useRef } from "react";
 
 import DecidirSalida from "./DecidirSalida";
@@ -12,6 +12,8 @@ import {
   type Plantilla,
   type PlantillaConItems,
 } from "./formatos";
+import { enviarFotosDeFalla, fotosParaEnviar } from "./fotosDeFalla";
+import FotosDelChecklist from "./FotosDelChecklist";
 import {
   avisoDelRegistro,
   avisoSinSenal,
@@ -29,6 +31,7 @@ import { useAuth } from "../../context/AuthContext";
 import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
+import { comprimirImagen } from "../combustible/comprimirImagen";
 import { opcionesDeUnidad } from "../comunes/opcionesDeUnidad";
 import { SelectorBuscable } from "../comunes/SelectorBuscable";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
@@ -56,12 +59,17 @@ interface Checklist {
   salida_por_nombre?: string | null;
   salida_motivo?: string | null;
   creado_en: string;
+  /** Cuántas fotos de fallas tiene. */
+  fotos?: number;
 }
 
 interface Equipo {
   id: number;
   placa_codigo: string;
 }
+
+/** La etiqueta «Nuevo» de la foto de una falla, 24 horas desde la primera vez que se ve. */
+const NOVEDAD_FOTO = "checklists-foto-falla-2026-12";
 
 /** La etiqueta «Nuevo» de «Plantillas» (editar y versiones), 24 horas desde el primer clic. */
 const NOVEDAD_VERSIONES = "checklists-versiones-2026-11";
@@ -131,6 +139,10 @@ export default function ChecklistsView() {
     Record<number, { estado: Respuesta; observacion: string }>
   >({});
   const [guardando, setGuardando] = useState(false);
+  /** La foto (opcional) de cada pregunta fallada, por id de pregunta. */
+  const [fotosFalla, setFotosFalla] = useState<Record<number, File>>({});
+  const [verFotos, setVerFotos] = useState<number | null>(null);
+  const [fotoEsNueva] = useState(() => novedadVigente(Date.now(), undefined, NOVEDAD_FOTO));
 
   // El cliente_uuid se fija al ABRIR el modal, no al apretar "Registrar".
   // Generarlo en el submit hacía que un doble tap en la tablet mandara DOS
@@ -147,6 +159,7 @@ export default function ChecklistsView() {
 
   const abrirModalChecklist = () => {
     setClienteUuid(crypto.randomUUID());
+    setFotosFalla({});
     marcarLecturaVista();
     setModalChecklistAbierto(true);
   };
@@ -277,6 +290,7 @@ export default function ChecklistsView() {
       const plantilla = await res.json();
       setPlantillaSeleccionada(plantilla);
       const iniciales: Record<number, { estado: Respuesta; observacion: string }> = {};
+      setFotosFalla({});
       for (const item of plantilla.items) {
         iniciales[item.id] = { estado: respuestaInicial(item.critica), observacion: "" };
       }
@@ -319,6 +333,7 @@ export default function ChecklistsView() {
       return;
     }
     const { items, fallaCritica, fallaMenor } = respuestas;
+    const fotos = fotosParaEnviar(plantillaSeleccionada.items, estadosItems, fotosFalla);
 
     setGuardando(true);
     try {
@@ -362,12 +377,21 @@ export default function ChecklistsView() {
         // apiFetch). No se recarga el listado: sin señal el GET también
         // falla, y el checklist todavía no existe del lado del servidor.
         if (res.status === 202) {
+          const perdidas = await enviarFotosDeFalla(clienteUuid, fotos, true);
           alert(avisoSinSenal(fallaCritica, fallaMenor));
+          if (perdidas.length > 0) {
+            alert(`No se pudo guardar en el equipo la foto de: ${perdidas.join(", ")}.`);
+          }
           return;
         }
 
-        const aviso = avisoDelRegistro(await res.json().catch(() => ({})));
+        const registrado = await res.json().catch(() => ({}));
+        const rechazadas = await enviarFotosDeFalla(clienteUuid, fotos, false);
+        const aviso = avisoDelRegistro(registrado);
         if (aviso) alert(aviso);
+        if (rechazadas.length > 0) {
+          alert(`El checklist se registró, pero no se subió la foto de: ${rechazadas.join(", ")}.`);
+        }
         setHistorialCursorChecklists([]);
         cargarChecklists();
       } else {
@@ -555,6 +579,16 @@ export default function ChecklistsView() {
                               Decidir salida
                             </button>
                           ))}
+                        {!!c.fotos && (
+                          <button
+                            type="button"
+                            onClick={() => setVerFotos(c.id)}
+                            aria-label={`Ver las fotos del checklist #${c.id}`}
+                            className="flex items-center min-h-[44px] sm:min-h-0 sm:mt-1 text-xs font-bold text-blue-600 underline underline-offset-2"
+                          >
+                            Fotos ({c.fotos})
+                          </button>
+                        )}
                         {!!c.ordenes_trabajo?.length && (
                           <span className="block mt-1 text-[10px] sm:text-xs text-slate-500">
                             Orden de trabajo {c.ordenes_trabajo.map((o) => `#${o}`).join(", ")}
@@ -687,6 +721,10 @@ export default function ChecklistsView() {
             </div>
           </div>
         </>
+      )}
+
+      {verFotos !== null && (
+        <FotosDelChecklist checklistId={verFotos} onCerrar={() => setVerFotos(null)} />
       )}
 
       {decidiendo && (
@@ -854,7 +892,7 @@ export default function ChecklistsView() {
                   {plantillaSeleccionada.items.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between gap-3 bg-slate-50 rounded-xl p-3"
+                      className="flex flex-wrap items-center justify-between gap-3 bg-slate-50 rounded-xl p-3"
                     >
                       <span className="text-sm text-slate-700">
                         {item.descripcion}
@@ -883,6 +921,49 @@ export default function ChecklistsView() {
                         <option value="malo">Malo</option>
                         <option value="na">N/A</option>
                       </select>
+                      {estadosItems[item.id]?.estado === "malo" && (
+                        <div className="basis-full flex flex-wrap items-center gap-2">
+                          <label className="inline-flex min-h-[44px] cursor-pointer items-center gap-2 rounded-lg border border-dashed border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700">
+                            <Camera className="w-4 h-4" />
+                            {fotosFalla[item.id] ? "Cambiar la foto" : "Foto de la falla"}
+                            {fotoEsNueva && (
+                              <span className="px-1.5 py-0.5 rounded-full bg-[#BADC1E] text-[#0A1014] text-[9px] font-extrabold">
+                                Nuevo
+                              </span>
+                            )}
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/png"
+                              className="sr-only"
+                              aria-label={`Foto de la falla: ${item.descripcion}`}
+                              onChange={async (e) => {
+                                const archivo = e.target.files?.[0];
+                                e.target.value = "";
+                                if (!archivo) return;
+                                marcarNovedadVista(Date.now(), undefined, NOVEDAD_FOTO);
+                                const lista = await comprimirImagen(archivo);
+                                setFotosFalla((f) => ({ ...f, [item.id]: lista }));
+                              }}
+                            />
+                          </label>
+                          {fotosFalla[item.id] ? (
+                            <>
+                              <span className="text-xs text-slate-500">Foto lista</span>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setFotosFalla(({ [item.id]: _quitada, ...resto }) => resto)
+                                }
+                                className="min-h-[44px] px-2 text-xs font-bold text-red-600"
+                              >
+                                Quitar la foto
+                              </button>
+                            </>
+                          ) : (
+                            <span className="text-xs text-slate-500">Opcional</span>
+                          )}
+                        </div>
+                      )}
                     </div>
                   ))}
                 </div>

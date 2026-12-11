@@ -18,6 +18,7 @@ import { leerRegistro } from "./mantenimientoApi";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import DecidirSalida from "../checklists/DecidirSalida";
+import { ListaDeFotosDeFallas } from "../checklists/FotosDelChecklist";
 import { puedeAutorizarSalida } from "../checklists/registro";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 import PanelDeDetalle from "../proveedores/PanelDeDetalle";
@@ -154,6 +155,11 @@ export default function PanelDeChecklist({
                   </li>
                 ))}
               </ul>
+              {fallas > 0 && (
+                <div className="px-5 py-3">
+                  <ListaDeFotosDeFallas checklistId={c.id} />
+                </div>
+              )}
             </section>
 
             <aside className="space-y-4">

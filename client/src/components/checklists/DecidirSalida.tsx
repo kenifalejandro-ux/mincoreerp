@@ -5,6 +5,7 @@
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import { ListaDeFotosDeFallas } from "./FotosDelChecklist";
 import { apiFetch } from "../../services/apiClient";
 
 const SIN_SENAL = "Sin conexión: autorizar o negar una salida necesita señal.";
@@ -131,6 +132,7 @@ export default function DecidirSalida({
                       </li>
                     ))}
                 </ul>
+                <ListaDeFotosDeFallas checklistId={id} />
               </section>
               <div className="space-y-1">
                 <label

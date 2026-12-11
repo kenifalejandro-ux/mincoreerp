@@ -14,6 +14,7 @@ import {
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
+import { borrarArchivoDocumento } from "../../server/services/documentStorage";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { pestanaPermitida } from "../../server/services/permisosPestanas.service";
 import type {
@@ -22,6 +23,7 @@ import type {
   DecidirSalidaInput,
   FiltrosDeListaInput,
 } from "../../server/schemas/checklists.schema";
+import { quitarFotosDelChecklist } from "./checklists.fotos";
 import { ChecklistsService } from "./checklists.service";
 import { decidirSalida } from "./checklists.salida";
 
@@ -310,9 +312,16 @@ export const ChecklistsController = {
     try {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
-      const eliminado = await withTenant(tenantId, (client) =>
-        ChecklistsService.eliminar(client, tenantId, id)
-      );
+      let fotos: Awaited<ReturnType<typeof quitarFotosDelChecklist>> = [];
+      const eliminado = await withTenant(tenantId, async (client) => {
+        const borrado = await ChecklistsService.eliminar(client, tenantId, id);
+        if (borrado) fotos = await quitarFotosDelChecklist(client, tenantId, id);
+        return borrado;
+      });
+      // Los archivos se borran después del commit.
+      await Promise.all(
+        fotos.map((f) => borrarArchivoDocumento(f.storage_driver, f.storage_key))
+      ).catch(() => {});
       if (!eliminado) {
         res.status(404).json({ message: "Checklist no encontrado" });
         return;
