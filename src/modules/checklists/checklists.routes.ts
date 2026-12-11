@@ -15,6 +15,7 @@ import {
   decidirSalidaSchema,
 } from "../../server/schemas/checklists.schema";
 import { ChecklistsController } from "./checklists.controller";
+import fotosRouter from "./checklists.fotos.routes";
 import { FormatosController } from "./checklists.formatos.controller";
 import { listarUnidadesParaElegir } from "../equipos/unidadesParaElegir";
 
@@ -58,6 +59,9 @@ router.delete(
 // Las unidades para elegir en el formulario: vienen del maestro (Flota o Mantenimiento), no de
 // `/api/erp/equipos`. ANTES de "/:id" para que "unidades" no se tome por un id.
 router.get("/unidades", asyncHandler(listarUnidadesParaElegir));
+
+// Fotos de las fallas (0223).
+router.use(fotosRouter);
 
 // Checklists llenados
 router.get("/", validateQuery(filtrosDeListaSchema), asyncHandler(ChecklistsController.getAll));

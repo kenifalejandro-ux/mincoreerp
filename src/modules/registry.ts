@@ -939,6 +939,14 @@ export const MODULOS: ModuloDefinicion[] = [
         },
       },
       { nombre: "checklist_items", pk: "serial", fks: { checklist_id: "checklists" } },
+      // Foto de una falla (0223). La imagen vive en el almacenamiento: al clonar a otra empresa no se copia.
+      // Sin FK a `checklists` (particionada): por eso también es raíz.
+      {
+        nombre: "checklist_fotos",
+        pk: "serial",
+        fks: { checklist_id: "checklists", subido_por: "usuarios" },
+        omitirAlClonar: true,
+      },
       {
         nombre: "checklist_plantilla_versiones",
         pk: "serial",
@@ -947,7 +955,7 @@ export const MODULOS: ModuloDefinicion[] = [
     ],
     // checklist_plantilla_items, checklist_plantilla_versiones y checklist_items cascadean desde su padre
     // (ON DELETE CASCADE, ver migrations/0006) — no necesitan DELETE propio.
-    raices: ["checklist_plantillas", "checklists"],
+    raices: ["checklist_plantillas", "checklists", "checklist_fotos"],
     // Se cuentan los checklists LLENADOS, no las plantillas: las plantillas
     // son configuración (unas pocas por tenant), los llenados crecen a
     // razón de uno por equipo por turno.
@@ -960,7 +968,13 @@ export const MODULOS: ModuloDefinicion[] = [
     // Las plantillas NO están acá a propósito: son configuración, se
     // arman desde la oficina con red, y un DELETE encolado a ciegas es
     // justo el tipo de operación que no debe reintentarse sola.
-    offline: { escrituras: [{ metodo: "POST", ruta: "/" }] },
+    offline: {
+      escrituras: [
+        { metodo: "POST", ruta: "/" },
+        // La foto de una falla viaja detrás de su checklist.
+        { metodo: "POST", ruta: "/por-uuid/:clienteUuid/fotos" },
+      ],
+    },
   },
   {
     id: "iperc",
@@ -1018,7 +1032,8 @@ export const MODULOS: ModuloDefinicion[] = [
     // La orden puede asociar una evaluación de riesgo (sin FK real, se valida en la app).
     // La unidad (`equipo_id`) es opcional (admite NULL, migración 0190): sin un módulo que mantenga
     // unidades (Flota o Mantenimiento) la orden se identifica por `activo_texto` y no se lee `equipos`.
-    opcionales: ["iperc", "flota", "mantenimiento", "repuestos"],
+    // De Checklists lee la foto de las fallas que originaron la orden (0223), solo si la empresa lo tiene.
+    opcionales: ["iperc", "flota", "mantenimiento", "repuestos", "checklists"],
     tablas: [
       {
         nombre: "ordenes_trabajo",

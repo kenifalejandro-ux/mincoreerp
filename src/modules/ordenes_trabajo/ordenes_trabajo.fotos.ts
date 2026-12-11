@@ -12,6 +12,7 @@ import {
   type DriverDocumento,
 } from "../../server/services/documentStorage";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
+import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
 
 export const MAX_FOTOS_POR_ORDEN = 10;
 
@@ -63,12 +64,46 @@ export async function listarFotos(
   );
   return {
     maximo: MAX_FOTOS_POR_ORDEN,
+    de_fallas: await fotosDeLasFallas(client, tenantId, ordenId),
     abierta,
     fotos: r.rows.map(({ subido_por, ...f }) => ({
       ...f,
       puede_borrar: abierta && puedeBorrar(usuario, subido_por),
     })),
   };
+}
+
+/** Las fotos que el conductor tomó de las fallas que esta orden cubre (checklist 0223). Solo se leen si la
+ *  empresa tiene Checklists. No cuentan en el tope ni se borran desde la orden. */
+const DE_SUS_FALLAS = `FROM orden_trabajo_hallazgos h
+       JOIN checklist_fotos cf
+         ON cf.tenant_id = h.tenant_id AND cf.checklist_id = h.checklist_id
+        AND lower(btrim(cf.descripcion)) = lower(btrim(h.descripcion))
+      WHERE h.tenant_id = $1 AND h.orden_trabajo_id = $2`;
+
+async function fotosDeLasFallas(client: PoolClient, tenantId: string, ordenId: number) {
+  if (!(await empresaTieneModulo(client, tenantId, "checklists"))) return [];
+  const r = await client.query<{ id: number; descripcion: string }>(
+    `SELECT DISTINCT cf.id, cf.descripcion ${DE_SUS_FALLAS} ORDER BY cf.id`,
+    [tenantId, ordenId]
+  );
+  return r.rows;
+}
+
+export async function leerFotoDeUnaFalla(
+  client: PoolClient,
+  tenantId: string,
+  ordenId: number,
+  fotoId: number
+) {
+  const no = new AppError(404, "Esa foto no está en la orden");
+  if (!(await empresaTieneModulo(client, tenantId, "checklists"))) throw no;
+  const r = await client.query<ArchivoDeFoto & { mime: string }>(
+    `SELECT cf.storage_driver, cf.storage_key, cf.mime ${DE_SUS_FALLAS} AND cf.id = $3 LIMIT 1`,
+    [tenantId, ordenId, fotoId]
+  );
+  if (!r.rows[0]) throw no;
+  return r.rows[0];
 }
 
 export async function agregarFoto(

@@ -41,7 +41,11 @@ export const ESCRITURAS_OFFLINE: Record<string, EscrituraOffline[]> = {
   // Las plantillas NO están acá a propósito: son configuración, se arman
   // desde la oficina con red, y un DELETE encolado a ciegas es justo el
   // tipo de operación que no debe reintentarse sola.
-  checklists: [{ metodo: "POST", ruta: "/" }],
+  checklists: [
+    { metodo: "POST", ruta: "/" },
+    // La foto (opcional) de una falla: viaja detrás de su checklist.
+    { metodo: "POST", ruta: "/por-uuid/:clienteUuid/fotos" },
+  ],
 
   // Solo crear el IPERC. Las líneas base son catálogo de oficina (mismo
   // criterio que las plantillas de checklists), y aprobar/rechazar NO debe

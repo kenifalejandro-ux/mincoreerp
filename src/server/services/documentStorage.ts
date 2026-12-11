@@ -135,6 +135,17 @@ export function construirKeyFotoDeOrden(
   return construirKey(PREFIJO_FOTOS_DE_ORDEN, tenantId, ordenId, nombreOriginal);
 }
 
+/** Las fotos de las fallas de un checklist (0223). */
+export const PREFIJO_FOTOS_DE_FALLA = "checklists/fotos/tenants";
+
+export function construirKeyFotoDeFalla(
+  tenantId: string,
+  checklistId: number,
+  nombreOriginal: string
+): string {
+  return construirKey(PREFIJO_FOTOS_DE_FALLA, tenantId, checklistId, nombreOriginal);
+}
+
 /** Los bytes del archivo, para servirlo desde el propio servidor (sin enlace al bucket). */
 export async function leerArchivoDocumento(driver: DriverDocumento, key: string): Promise<Buffer> {
   validarKey(key);

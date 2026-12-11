@@ -172,7 +172,9 @@ export const ChecklistsRepository = {
       SELECT c.id, c.equipo_id, ${unidad.columna}, c.activo_texto, c.plantilla_id, c.plantilla_version, c.usuario_id,
         u.nombre AS usuario_nombre, c.fecha, c.turno, c.resultado,
         c.observaciones_generales, c.lectura_valor::float8 AS lectura_valor, c.aviso_registro,
-        c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${FALLAS}
+        c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${FALLAS},
+        (SELECT count(*)::int FROM checklist_fotos f
+          WHERE f.tenant_id = c.tenant_id AND f.checklist_id = c.id) AS fotos
       FROM checklists c
       ${unidad.join}
       JOIN usuarios u ON u.id = c.usuario_id

@@ -85,7 +85,7 @@ test("el mecánico trabaja su orden de principio a fin @celular", async ({ page,
   await expect(fotos.getByRole("img", { name: /^Foto 1 de la orden/ })).toBeVisible();
   await fotos.getByRole("button", { name: "Ver la foto 1" }).click();
   await page
-    .getByRole("dialog", { name: "Foto de la orden" })
+    .getByRole("dialog", { name: "Foto en grande" })
     .getByRole("button", { name: "Cerrar" })
     .click();
 

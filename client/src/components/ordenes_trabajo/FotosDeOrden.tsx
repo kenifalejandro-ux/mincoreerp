@@ -4,10 +4,10 @@
 // equipo antes de subirla. Necesita señal. Se usa en «Mi trabajo» y en los dos detalles de la orden.
 import { Camera, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { createPortal } from "react-dom";
 
 import { apiFetch } from "../../services/apiClient";
 import { comprimirImagen } from "../combustible/comprimirImagen";
+import MiniaturaDeFoto from "../comunes/MiniaturaDeFoto";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 
 const NOVEDAD = "ot-fotos-2026-12";
@@ -22,6 +22,8 @@ interface Lista {
   maximo: number;
   abierta: boolean;
   fotos: Foto[];
+  /** Las que el conductor tomó de las fallas que esta orden atiende. */
+  de_fallas?: { id: number; descripcion: string }[];
 }
 
 const mensaje = (e: unknown) =>
@@ -37,15 +39,6 @@ async function exigirBien(res: Response) {
   throw new Error(cuerpo.message || "No se pudo completar la acción.");
 }
 
-/** Como texto `data:`: la política de contenido del ERP no permite direcciones `blob:` en imágenes. */
-const comoDataUrl = (blob: Blob) =>
-  new Promise<string>((resolver, rechazar) => {
-    const lector = new FileReader();
-    lector.onload = () => resolver(String(lector.result));
-    lector.onerror = () => rechazar(new Error("No se pudo leer la foto."));
-    lector.readAsDataURL(blob);
-  });
-
 export default function FotosDeOrden({
   ordenId,
   puedeEscribir,
@@ -58,8 +51,6 @@ export default function FotosDeOrden({
 }) {
   const base = `/api/erp/ordenes_trabajo/${ordenId}/fotos`;
   const [lista, setLista] = useState<Lista | null>(null);
-  const [imagenes, setImagenes] = useState<Record<number, string>>({});
-  const [grande, setGrande] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [esNuevo] = useState(() => novedadVigente(Date.now(), undefined, NOVEDAD));
@@ -69,19 +60,10 @@ export default function FotosDeOrden({
       apiFetch(base)
         .then(exigirBien)
         .then((res) => res.json() as Promise<Lista>)
-        .then(async (l) => {
+        .then((l) => {
           setLista(l);
           // Si antes falló (por ejemplo sin señal), el aviso viejo ya no vale.
           setError(null);
-          await Promise.all(
-            l.fotos.map(async (f) => {
-              const url = await apiFetch(`${base}/${f.id}`)
-                .then(exigirBien)
-                .then((res) => res.blob())
-                .then(comoDataUrl);
-              setImagenes((i) => ({ ...i, [f.id]: url }));
-            })
-          );
         })
         .catch((e: unknown) => setError(mensaje(e))),
     [base]
@@ -93,19 +75,6 @@ export default function FotosDeOrden({
   useEffect(() => {
     marcarNovedadVista(Date.now(), undefined, NOVEDAD);
   }, []);
-
-  useEffect(() => {
-    if (grande === null) return;
-    const alTeclear = (e: KeyboardEvent) => {
-      if (e.key !== "Escape") return;
-      e.preventDefault();
-      e.stopPropagation();
-      setGrande(null);
-    };
-    // En captura: cierra la foto antes que el panel de atrás.
-    document.addEventListener("keydown", alTeclear, true);
-    return () => document.removeEventListener("keydown", alTeclear, true);
-  }, [grande]);
 
   const hacer = async (accion: () => Promise<unknown>) => {
     if (ocupado) return;
@@ -151,26 +120,35 @@ export default function FotosDeOrden({
           {error}
         </p>
       )}
-      {lista && lista.fotos.length === 0 && !puedeSubir && (
+      {lista && lista.fotos.length === 0 && !lista.de_fallas?.length && !puedeSubir && (
         <p className="text-sm text-slate-500">Sin fotos.</p>
+      )}
+      {!!lista?.de_fallas?.length && (
+        <ul className="flex flex-wrap gap-3">
+          {lista.de_fallas.map((f) => (
+            <li key={f.id} className="w-24">
+              <MiniaturaDeFoto
+                url={`${base}/falla/${f.id}`}
+                alt={`Falla: ${f.descripcion}`}
+                etiqueta={`Ver la foto de la falla ${f.descripcion}`}
+                pie={`Falla: ${f.descripcion}`}
+              />
+              <span className="mt-1 block break-words text-[11px] text-slate-600">
+                Falla: {f.descripcion}
+              </span>
+            </li>
+          ))}
+        </ul>
       )}
       <ul className="flex flex-wrap gap-2">
         {lista?.fotos.map((f, n) => (
           <li key={f.id} className="relative">
-            <button
-              type="button"
-              onClick={() => setGrande(f.id)}
-              aria-label={`Ver la foto ${n + 1}`}
-              className="block h-24 w-24 overflow-hidden rounded-lg border border-slate-200 bg-slate-100"
-            >
-              {imagenes[f.id] && (
-                <img
-                  src={imagenes[f.id]}
-                  alt={`Foto ${n + 1} de la orden ${ordenId}`}
-                  className="h-full w-full object-cover"
-                />
-              )}
-            </button>
+            <MiniaturaDeFoto
+              url={`${base}/${f.id}`}
+              alt={`Foto ${n + 1} de la orden ${ordenId}`}
+              etiqueta={`Ver la foto ${n + 1}`}
+              pie={f.subido_por_nombre ?? undefined}
+            />
             {puedeEscribir && f.puede_borrar && (
               <button
                 type="button"
@@ -202,35 +180,6 @@ export default function FotosDeOrden({
           />
         </label>
       )}
-
-      {grande !== null &&
-        imagenes[grande] &&
-        createPortal(
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Foto de la orden"
-            className="fixed inset-0 z-[70] flex flex-col items-center justify-center gap-3 bg-black/90 p-3"
-          >
-            <img
-              src={imagenes[grande]}
-              alt="Foto de la orden en grande"
-              className="max-h-[80vh] max-w-full object-contain"
-            />
-            <p className="text-xs text-white">
-              {lista?.fotos.find((f) => f.id === grande)?.subido_por_nombre ?? ""}
-            </p>
-            <button
-              type="button"
-              autoFocus
-              onClick={() => setGrande(null)}
-              className="min-h-[44px] rounded-lg bg-white px-6 text-sm font-bold text-slate-900"
-            >
-              Cerrar
-            </button>
-          </div>,
-          document.body
-        )}
     </section>
   );
 }
