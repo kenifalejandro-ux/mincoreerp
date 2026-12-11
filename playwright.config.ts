@@ -61,5 +61,8 @@ export default defineConfig({
     url: `${baseURL}/health`,
     timeout: 60_000,
     reuseExistingServer: !process.env.CI,
+    // Los archivos que suban las pruebas van al disco: con el `.env` de una máquina apuntando a R2 irían al
+    // bucket real (mismo motivo que tests/setup.storage.ts). dotenv no pisa lo que ya está definido.
+    env: { ...(process.env as Record<string, string>), DOCUMENTOS_STORAGE_DRIVER: "local" },
   },
 });

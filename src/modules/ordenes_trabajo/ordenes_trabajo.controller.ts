@@ -21,6 +21,7 @@ import type {
 } from "../../server/schemas/ordenes_trabajo.schema";
 import { HorasInvalidasError, OrdenSinActivoError } from "./ordenes_trabajo.repository";
 import { iniciarCronometro, pausarOrden, reanudarOrden } from "./ordenes_trabajo.cronometro";
+import { archivosDeLaOrden, borrarArchivos } from "./ordenes_trabajo.fotos";
 import { esMecanico, exigirAsignada } from "./ordenes_trabajo.mecanico";
 import { OrdenesTrabajoService } from "./ordenes_trabajo.service";
 
@@ -471,9 +472,13 @@ export const OrdenesTrabajoController = {
     try {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
-      const eliminado = await withTenant(tenantId, (client) =>
-        OrdenesTrabajoService.eliminar(client, tenantId, id)
-      );
+      let fotos: Awaited<ReturnType<typeof archivosDeLaOrden>> = [];
+      const eliminado = await withTenant(tenantId, async (client) => {
+        fotos = await archivosDeLaOrden(client, tenantId, id);
+        return OrdenesTrabajoService.eliminar(client, tenantId, id);
+      });
+      // Las filas cayeron con la orden; los archivos se borran después del commit.
+      if (eliminado) await borrarArchivos(fotos).catch(() => {});
       if (!eliminado) {
         res.status(404).json({ message: "Orden de trabajo no encontrada" });
         return;

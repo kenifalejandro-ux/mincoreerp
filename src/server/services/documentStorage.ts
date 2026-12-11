@@ -124,6 +124,35 @@ export function construirKeyComprobante(
   return construirKey(PREFIJO_COMPROBANTES, tenantId, despachoId, nombreOriginal);
 }
 
+/** Las fotos de las órdenes de trabajo (0222): mismo bucket, prefijo propio. */
+export const PREFIJO_FOTOS_DE_ORDEN = "ordenes-trabajo/fotos/tenants";
+
+export function construirKeyFotoDeOrden(
+  tenantId: string,
+  ordenId: number,
+  nombreOriginal: string
+): string {
+  return construirKey(PREFIJO_FOTOS_DE_ORDEN, tenantId, ordenId, nombreOriginal);
+}
+
+/** Los bytes del archivo, para servirlo desde el propio servidor (sin enlace al bucket). */
+export async function leerArchivoDocumento(driver: DriverDocumento, key: string): Promise<Buffer> {
+  validarKey(key);
+  try {
+    if (driver !== "s3") return await readFile(rutaLocal(key));
+    const objeto = await obtenerClienteS3().send(
+      new GetObjectCommand({ Bucket: env.s3BucketName, Key: key })
+    );
+    return Buffer.from(await objeto.Body!.transformToByteArray());
+  } catch (err) {
+    const codigo = (err as NodeJS.ErrnoException).code;
+    if (codigo === "ENOENT" || (err as Error).name === "NoSuchKey") {
+      throw new AppError(404, "El archivo ya no está en el almacenamiento");
+    }
+    throw err;
+  }
+}
+
 function rutaLocal(key: string): string {
   return path.join(env.documentosDir, key);
 }

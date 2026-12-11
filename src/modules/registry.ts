@@ -1046,6 +1046,14 @@ export const MODULOS: ModuloDefinicion[] = [
         pk: "serial",
         fks: { orden_trabajo_id: "ordenes_trabajo", checklist_id: "checklists" },
       },
+      // Fotos de la orden (0222); cascadean desde la orden. La imagen vive en el almacenamiento, aparte de la
+      // base: al clonar a otra empresa no se copian (apuntarían a los archivos de la empresa de origen).
+      {
+        nombre: "orden_trabajo_fotos",
+        pk: "serial",
+        fks: { orden_trabajo_id: "ordenes_trabajo", subido_por: "usuarios" },
+        omitirAlClonar: true,
+      },
       // Horas de taller y servicios externos (0216, M14); cascadean desde la orden.
       {
         nombre: "orden_trabajo_horas",

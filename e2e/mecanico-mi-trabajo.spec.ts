@@ -1,7 +1,7 @@
 /** e2e/mecanico-mi-trabajo.spec.ts
  *
  * La pantalla del mecánico («Mi trabajo»): entra con su DNI, ve solo su orden, la empieza (corre el cronómetro),
- * la pausa y reanuda, marca la tarea, anota un repuesto y la completa.
+ * la pausa y reanuda, sube una foto, marca la tarea, anota un repuesto y la completa.
  */
 import { randomBytes } from "node:crypto";
 
@@ -71,6 +71,23 @@ test("el mecánico trabaja su orden de principio a fin @celular", async ({ page,
   await expect(page.getByRole("timer")).toHaveCount(0);
   await page.getByRole("button", { name: "Reanudar" }).click();
   await expect(page.getByRole("timer")).toBeVisible();
+
+  // La foto de la falla: se sube, se ve la miniatura y se abre en grande.
+  const fotos = page.getByRole("region", { name: "Fotos" });
+  await fotos.locator('input[type="file"]').setInputFiles({
+    name: "falla.png",
+    mimeType: "image/png",
+    buffer: Buffer.from(
+      "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+      "base64"
+    ),
+  });
+  await expect(fotos.getByRole("img", { name: /^Foto 1 de la orden/ })).toBeVisible();
+  await fotos.getByRole("button", { name: "Ver la foto 1" }).click();
+  await page
+    .getByRole("dialog", { name: "Foto de la orden" })
+    .getByRole("button", { name: "Cerrar" })
+    .click();
 
   const tarea = page.getByRole("checkbox", { name: "Revisar pastillas" });
   await tarea.check();

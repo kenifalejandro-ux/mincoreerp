@@ -36,6 +36,7 @@ import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 import DetalleDeOrden from "../ordenes_trabajo/DetalleDeOrden";
+import FotosDeOrden from "../ordenes_trabajo/FotosDeOrden";
 import { textoDeDuracion } from "../ordenes_trabajo/horasYTareas";
 import PanelDeDetalle from "../proveedores/PanelDeDetalle";
 
@@ -361,6 +362,10 @@ export default function PanelDeOrden({
                   )}
                 </div>
               </section>
+
+              <div className={`${caja} p-5`}>
+                <FotosDeOrden ordenId={o.id} estado={o.estado} puedeEscribir={puedeEscribir} />
+              </div>
 
               <section aria-label="Horas y tareas" className={`${caja} p-5`}>
                 <div className="flex flex-wrap items-center justify-between gap-2">

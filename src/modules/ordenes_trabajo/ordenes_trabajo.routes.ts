@@ -15,6 +15,7 @@ import {
   filtrosDeOrdenesSchema,
 } from "../../server/schemas/ordenes_trabajo.schema";
 import { OrdenesTrabajoController } from "./ordenes_trabajo.controller";
+import fotosRouter from "./ordenes_trabajo.fotos.routes";
 import costosRouter from "./ordenes_trabajo.costos.routes";
 import repuestosRouter from "./ordenes_trabajo.repuestos.routes";
 import { listarUnidadesParaElegir } from "../equipos/unidadesParaElegir";
@@ -52,6 +53,7 @@ router.get(
 // Los repuestos (E5-11) y las horas y servicios (M14) de una orden: antes de «/:id».
 router.use(repuestosRouter);
 router.use(costosRouter);
+router.use(fotosRouter);
 router.get("/:id", asyncHandler(OrdenesTrabajoController.getById));
 
 router.post(
