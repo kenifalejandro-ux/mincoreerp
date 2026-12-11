@@ -22,7 +22,7 @@ export interface CumplimientoHistorico {
   semanas: { desde: Date; valor: number | null }[];
   /** El valor del día de hace `dias` días; null si ese día no tiene fotos. */
   anterior: number | null;
-  /** Cuántos días distintos tienen foto (de toda la empresa, sin filtros). */
+  /** Cuántos días distintos tienen foto dentro del alcance consultado. */
   dias_de_historial: number;
 }
 
@@ -55,9 +55,11 @@ const CONTEOS = `count(*) FILTER (WHERE d.estado_preventivo IS NOT NULL AND d.es
 export async function cumplimientoHistorico(
   client: PoolClient,
   tenantId: string,
-  filtros: FiltrosIndicadores
+  filtros: FiltrosIndicadores,
+  equipoIds?: number[]
 ): Promise<CumplimientoHistorico> {
   const semanal = condicionDeFiltros(filtros, 2);
+  const filtroDeEquipos = equipoIds ? "AND d.equipo_id = ANY($6::int[])" : "";
   // La semana 0 es la más reciente: los 7 días que acaban ayer (la foto de hoy se saca esta noche).
   const semanas = await client.query<{ desde: Date } & Conteo>(
     `WITH hoy AS (SELECT (now() AT TIME ZONE 'America/Lima')::date AS d),
@@ -66,24 +68,28 @@ export async function cumplimientoHistorico(
        FROM semanas
        LEFT JOIN mantenimiento_historial_diario d
          ON d.tenant_id = $1 AND d.fecha >= semanas.desde AND d.fecha < semanas.desde + 7
-        AND ${semanal.sql}
+        AND ${semanal.sql} ${filtroDeEquipos}
       GROUP BY semanas.s, semanas.desde
       ORDER BY semanas.s DESC`,
-    [tenantId, ...semanal.params]
+    equipoIds ? [tenantId, ...semanal.params, equipoIds] : [tenantId, ...semanal.params]
   );
 
   const puntual = condicionDeFiltros(filtros, 3);
+  const filtroDeEquiposPuntual = equipoIds ? "AND d.equipo_id = ANY($7::int[])" : "";
   const previo = await client.query<Conteo>(
     `SELECT ${CONTEOS}
        FROM mantenimiento_historial_diario d
       WHERE d.tenant_id = $1 AND d.fecha = (now() AT TIME ZONE 'America/Lima')::date - $2::int
-        AND ${puntual.sql}`,
-    [tenantId, filtros.dias, ...puntual.params]
+        AND ${puntual.sql} ${filtroDeEquiposPuntual}`,
+    equipoIds
+      ? [tenantId, filtros.dias, ...puntual.params, equipoIds]
+      : [tenantId, filtros.dias, ...puntual.params]
   );
 
   const total = await client.query<{ dias: number }>(
-    "SELECT count(DISTINCT fecha)::int AS dias FROM mantenimiento_historial_diario WHERE tenant_id = $1",
-    [tenantId]
+    `SELECT count(DISTINCT fecha)::int AS dias FROM mantenimiento_historial_diario
+      WHERE tenant_id = $1 ${equipoIds ? "AND equipo_id = ANY($2::int[])" : ""}`,
+    equipoIds ? [tenantId, equipoIds] : [tenantId]
   );
 
   return {

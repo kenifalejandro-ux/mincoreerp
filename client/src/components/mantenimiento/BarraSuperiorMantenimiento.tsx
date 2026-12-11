@@ -16,10 +16,12 @@ const MAX_SUGERENCIAS = 6;
 export default function BarraSuperiorMantenimiento({
   onAbrirMenu,
   onBuscar,
+  mostrarBuscador = true,
 }: {
   onAbrirMenu: () => void;
   /** Lleva a Equipos con este texto ya escrito en el buscador de la lista. */
   onBuscar: (texto: string) => void;
+  mostrarBuscador?: boolean;
 }) {
   const { usuario, logout } = useAuth();
   const [texto, setTexto] = useState("");
@@ -30,6 +32,7 @@ export default function BarraSuperiorMantenimiento({
 
   // Ctrl K enfoca el buscador desde cualquier pantalla del ecosistema.
   useEffect(() => {
+    if (!mostrarBuscador) return;
     const alTeclear = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -38,10 +41,11 @@ export default function BarraSuperiorMantenimiento({
     };
     window.addEventListener("keydown", alTeclear);
     return () => window.removeEventListener("keydown", alTeclear);
-  }, []);
+  }, [mostrarBuscador]);
 
   // La lista se pide la primera vez que se enfoca el buscador, no al abrir el ecosistema.
   useEffect(() => {
+    if (!mostrarBuscador) return;
     if (!enfocado || equipos !== null) return;
     let vigente = true;
     listarEquipos()
@@ -50,7 +54,7 @@ export default function BarraSuperiorMantenimiento({
     return () => {
       vigente = false;
     };
-  }, [enfocado, equipos]);
+  }, [enfocado, equipos, mostrarBuscador]);
 
   const consulta = texto.trim();
   const sugerencias =
@@ -90,61 +94,63 @@ export default function BarraSuperiorMantenimiento({
         <b className="text-sm text-slate-900">Gestión de mantenimiento</b>
       </div>
 
-      <div className="relative hidden md:block flex-1 max-w-md mx-auto">
-        <label className="flex items-center gap-2 h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 focus-within:border-[#84cc16] focus-within:bg-white">
-          <span className="sr-only">Buscar unidad</span>
-          <Search size={16} className="text-slate-400 shrink-0" />
-          <input
-            ref={entrada}
-            value={texto}
-            onChange={(e) => setTexto(e.target.value)}
-            onFocus={() => setEnfocado(true)}
-            onBlur={() => setTimeout(() => setEnfocado(false), 150)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter" && consulta) ir(consulta);
-              if (e.key === "Escape") entrada.current?.blur();
-            }}
-            placeholder="Buscar unidad, OT, checklist..."
-            className="flex-1 min-w-0 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
-          />
-          <kbd className="hidden lg:block text-[10px] font-semibold text-slate-400 border border-slate-200 rounded px-1.5 py-0.5">
-            Ctrl K
-          </kbd>
-        </label>
-        {enfocado && consulta.length >= 2 && (
-          <ul
-            role="listbox"
-            aria-label="Unidades encontradas"
-            className="absolute left-0 right-0 top-12 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden"
-          >
-            {sugerencias.length === 0 ? (
-              <li className="px-4 py-3 text-sm text-slate-500">
-                {equipos === null ? "Buscando…" : "Ninguna unidad coincide"}
-              </li>
-            ) : (
-              sugerencias.map((e) => (
-                <li key={e.id} role="option" aria-selected={false}>
-                  <button
-                    onMouseDown={(ev) => ev.preventDefault()}
-                    onClick={() => ir(e.placa_codigo)}
-                    className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-3"
-                  >
-                    <span className="w-8 h-8 rounded-lg bg-slate-100 text-[#4d7c0f] grid place-items-center text-[11px] font-bold">
-                      {e.placa_codigo.slice(0, 3).toUpperCase()}
-                    </span>
-                    <span>
-                      <b className="block text-sm text-slate-900">{e.placa_codigo}</b>
-                      <small className="text-slate-500">
-                        {[e.tipo, e.marca, e.modelo].filter(Boolean).join(" · ")}
-                      </small>
-                    </span>
-                  </button>
+      {mostrarBuscador && (
+        <div className="relative hidden md:block flex-1 max-w-md mx-auto">
+          <label className="flex items-center gap-2 h-10 rounded-lg border border-slate-200 bg-slate-50 px-3 focus-within:border-[#84cc16] focus-within:bg-white">
+            <span className="sr-only">Buscar unidad</span>
+            <Search size={16} className="text-slate-400 shrink-0" />
+            <input
+              ref={entrada}
+              value={texto}
+              onChange={(e) => setTexto(e.target.value)}
+              onFocus={() => setEnfocado(true)}
+              onBlur={() => setTimeout(() => setEnfocado(false), 150)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && consulta) ir(consulta);
+                if (e.key === "Escape") entrada.current?.blur();
+              }}
+              placeholder="Buscar unidad, OT, checklist..."
+              className="flex-1 min-w-0 bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400"
+            />
+            <kbd className="hidden lg:block text-[10px] font-semibold text-slate-400 border border-slate-200 rounded px-1.5 py-0.5">
+              Ctrl K
+            </kbd>
+          </label>
+          {enfocado && consulta.length >= 2 && (
+            <ul
+              role="listbox"
+              aria-label="Unidades encontradas"
+              className="absolute left-0 right-0 top-12 bg-white border border-slate-200 rounded-xl shadow-lg overflow-hidden"
+            >
+              {sugerencias.length === 0 ? (
+                <li className="px-4 py-3 text-sm text-slate-500">
+                  {equipos === null ? "Buscando…" : "Ninguna unidad coincide"}
                 </li>
-              ))
-            )}
-          </ul>
-        )}
-      </div>
+              ) : (
+                sugerencias.map((e) => (
+                  <li key={e.id} role="option" aria-selected={false}>
+                    <button
+                      onMouseDown={(ev) => ev.preventDefault()}
+                      onClick={() => ir(e.placa_codigo)}
+                      className="w-full text-left px-4 py-2.5 hover:bg-slate-50 flex items-center gap-3"
+                    >
+                      <span className="w-8 h-8 rounded-lg bg-slate-100 text-[#4d7c0f] grid place-items-center text-[11px] font-bold">
+                        {e.placa_codigo.slice(0, 3).toUpperCase()}
+                      </span>
+                      <span>
+                        <b className="block text-sm text-slate-900">{e.placa_codigo}</b>
+                        <small className="text-slate-500">
+                          {[e.tipo, e.marca, e.modelo].filter(Boolean).join(" · ")}
+                        </small>
+                      </span>
+                    </button>
+                  </li>
+                ))
+              )}
+            </ul>
+          )}
+        </div>
+      )}
 
       <div className="ml-auto md:ml-0 flex items-center gap-3">
         <div className="relative">

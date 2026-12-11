@@ -40,6 +40,7 @@ import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { tieneModulo } from "../../server/shared/utils/modulos";
 import { getTenantId } from "../../server/shared/utils/request";
+import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { actividadReciente } from "./mantenimiento.actividad";
 import { indicadoresDeMantenimiento } from "./mantenimiento.indicadores";
 import { recursosDeAlmacen, recursosDeIperc, resumenDeIperc } from "./mantenimiento.recursos";
@@ -54,6 +55,19 @@ const service = new MantenimientoService();
 const escribe = requireRole("admin", "operador");
 /** Las reglas y las metas las decide el administrador; las demás personas con el módulo las miran. */
 const soloAdmin = requireRole("admin");
+
+// El líder solo consulta su resumen y sus indicadores; no obtiene lecturas generales del ecosistema.
+router.use((req: Request, _res: Response, next: NextFunction) => {
+  if (
+    req.usuario?.rol === "leader_mina" &&
+    (req.method !== "GET" || !["/resumen", "/indicadores"].includes(req.path))
+  ) {
+    return next(
+      new AppError(403, "Solo puedes consultar el Centro y los Indicadores de tu equipo")
+    );
+  }
+  next();
+});
 
 const filtrosEquiposSchema = z.object({
   q: z.string().trim().max(80).optional(),
@@ -95,7 +109,7 @@ const idDe = (req: Request) => Number(req.params.id);
 /** Lo de otros módulos se calcula con lo que ESTA persona tiene: sin el módulo no se lee su tabla. */
 const fuentesDe = (req: Request) => ({
   conOrdenes: tieneModulo(req.usuario, "ordenes_trabajo"),
-  conChecklists: tieneModulo(req.usuario, "checklists"),
+  conChecklists: req.usuario?.rol !== "leader_mina" && tieneModulo(req.usuario, "checklists"),
 });
 
 router.get(
@@ -255,7 +269,16 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
     res.json(
-      await withTenant(tenantId, (client) => service.resumen(client, tenantId, fuentesDe(req)))
+      await withTenant(tenantId, async (client) =>
+        service.resumen(
+          client,
+          tenantId,
+          fuentesDe(req),
+          req.usuario?.rol === "leader_mina"
+            ? await visibilidadDe(client, tenantId, req.usuario)
+            : null
+        )
+      )
     );
   })
 );
@@ -277,14 +300,19 @@ router.get(
     const tenantId = getTenantId(req);
     const filtros = req.validatedQuery as z.infer<typeof filtrosIndicadoresSchema>;
     res.json(
-      await withTenant(tenantId, (client) =>
-        indicadoresDeMantenimiento(
+      await withTenant(tenantId, async (client) => {
+        const visibilidad =
+          req.usuario?.rol === "leader_mina"
+            ? await visibilidadDe(client, tenantId, req.usuario)
+            : null;
+        return indicadoresDeMantenimiento(
           client,
           tenantId,
           filtros as Parameters<typeof indicadoresDeMantenimiento>[2],
-          fuentesDe(req)
-        )
-      )
+          fuentesDe(req),
+          visibilidad?.equipoIds
+        );
+      })
     );
   })
 );

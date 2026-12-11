@@ -77,12 +77,19 @@ export interface ChecklistsDelCentro {
   por_autorizar: Aviso<ChecklistDelCentro>;
 }
 
+export interface AlcanceDelCentro {
+  usuarioIds: string[];
+  equipoIds: number[];
+}
+
 /** Las unidades activas con su estado, repartidas por área: las áreas por nombre y «sin área» al final. */
 async function unidadesPorArea(
   client: PoolClient,
   tenantId: string,
-  fuentes: Fuentes
+  fuentes: Fuentes,
+  alcance: AlcanceDelCentro | null
 ): Promise<AreaDelCentro[]> {
+  const filtroAlcance = alcance ? "AND e.id = ANY($2::int[])" : "";
   const r = await client.query<{
     id: number;
     placa: string;
@@ -96,9 +103,9 @@ async function unidadesPorArea(
        FROM equipos e
        LEFT JOIN mantenimiento_equipo_datos d ON d.tenant_id = e.tenant_id AND d.equipo_id = e.id
        LEFT JOIN mantenimiento_areas a ON a.tenant_id = d.tenant_id AND a.id = d.area_id
-      WHERE e.tenant_id = $1 AND e.activo
+      WHERE e.tenant_id = $1 AND e.activo ${filtroAlcance}
       ORDER BY lower(a.nombre) NULLS LAST, a.id, lower(e.placa_codigo), e.id`,
-    [tenantId]
+    alcance ? [tenantId, alcance.equipoIds] : [tenantId]
   );
   const estadoDe = await estadosDeUnidades(client, tenantId, fuentes);
   const areas = new Map<number | null, AreaDelCentro>();
@@ -113,23 +120,32 @@ async function unidadesPorArea(
 /** Las completadas sin conformidad, la más antigua primero; null con la regla apagada. */
 async function ordenesPorConformar(
   client: PoolClient,
-  tenantId: string
+  tenantId: string,
+  alcance: AlcanceDelCentro | null
 ): Promise<Aviso<OrdenPorConformar> | null> {
   const regla = await client.query(
     `SELECT 1 FROM mantenimiento_config WHERE tenant_id = $1 AND exige_conformidad`,
     [tenantId]
   );
   if (regla.rows.length === 0) return null;
+  const params: unknown[] = [tenantId];
+  const filtroAlcance = alcance
+    ? (() => {
+        params.push(alcance.usuarioIds, alcance.equipoIds);
+        return `AND (o.creado_por = ANY($2::uuid[]) OR o.asignado_a = ANY($2::uuid[])
+                     OR o.equipo_id = ANY($3::int[]))`;
+      })()
+    : "";
   const r = await client.query<OrdenPorConformar & { total: number }>(
     `SELECT o.id::int AS id, COALESCE(e.placa_codigo, o.activo_texto) AS unidad, o.titulo,
             count(*) OVER ()::int AS total
        FROM ordenes_trabajo o
        LEFT JOIN equipos e ON e.tenant_id = o.tenant_id AND e.id = o.equipo_id
       WHERE o.tenant_id = $1 AND o.requiere_conformidad AND o.conformidad_en IS NULL
-        AND o.estado = 'completada'
+        AND o.estado = 'completada' ${filtroAlcance}
       ORDER BY o.fecha_cierre, o.id
       LIMIT ${CASOS_POR_AVISO}`,
-    [tenantId]
+    params
   );
   return {
     total: r.rows[0]?.total ?? 0,
@@ -138,7 +154,19 @@ async function ordenesPorConformar(
 }
 
 /** Cuenta todas las órdenes de la empresa, también las de un activo escrito a mano (sin equipo). */
-async function ordenesDelCentro(client: PoolClient, tenantId: string): Promise<OrdenesDelCentro> {
+async function ordenesDelCentro(
+  client: PoolClient,
+  tenantId: string,
+  alcance: AlcanceDelCentro | null
+): Promise<OrdenesDelCentro> {
+  const params: unknown[] = [tenantId];
+  const filtroAlcance = alcance
+    ? (() => {
+        params.push(alcance.usuarioIds, alcance.equipoIds);
+        return `AND (o.creado_por = ANY($2::uuid[]) OR o.asignado_a = ANY($2::uuid[])
+                     OR o.equipo_id = ANY($3::int[]))`;
+      })()
+    : "";
   const cifras = await client.query<{
     abiertas: number;
     urgentes: number;
@@ -147,18 +175,18 @@ async function ordenesDelCentro(client: PoolClient, tenantId: string): Promise<O
     correctivo: number;
     preventivo: number;
   }>(
-    `SELECT count(*) FILTER (WHERE ${ORDEN_ABIERTA})::int AS abiertas,
-            count(*) FILTER (WHERE ${ORDEN_ABIERTA} AND prioridad = 'urgente')::int AS urgentes,
-            count(*) FILTER (WHERE ${ORDEN_ABIERTA} AND asignado_a IS NULL AND taller_externo IS NULL)::int AS sin_mecanico,
-            count(*) FILTER (WHERE ${ORDEN_ABIERTA} AND asignado_a IS NULL AND taller_externo IS NULL
-                               AND prioridad = 'urgente')::int AS sin_mecanico_urgentes,
-            count(*) FILTER (WHERE tipo = 'correctivo' AND estado <> 'cancelada'
-                               AND creado_en >= ${MES_DESDE})::int AS correctivo,
-            count(*) FILTER (WHERE tipo = 'preventivo' AND estado <> 'cancelada'
-                               AND creado_en >= ${MES_DESDE})::int AS preventivo
-       FROM ordenes_trabajo
-      WHERE tenant_id = $1`,
-    [tenantId]
+    `SELECT count(*) FILTER (WHERE ${ORDEN_ABIERTA.replaceAll("estado", "o.estado")})::int AS abiertas,
+            count(*) FILTER (WHERE ${ORDEN_ABIERTA.replaceAll("estado", "o.estado")} AND o.prioridad = 'urgente')::int AS urgentes,
+            count(*) FILTER (WHERE ${ORDEN_ABIERTA.replaceAll("estado", "o.estado")} AND o.asignado_a IS NULL AND o.taller_externo IS NULL)::int AS sin_mecanico,
+            count(*) FILTER (WHERE ${ORDEN_ABIERTA.replaceAll("estado", "o.estado")} AND o.asignado_a IS NULL AND o.taller_externo IS NULL
+                               AND o.prioridad = 'urgente')::int AS sin_mecanico_urgentes,
+            count(*) FILTER (WHERE o.tipo = 'correctivo' AND o.estado <> 'cancelada'
+                               AND o.creado_en >= ${MES_DESDE})::int AS correctivo,
+            count(*) FILTER (WHERE o.tipo = 'preventivo' AND o.estado <> 'cancelada'
+                               AND o.creado_en >= ${MES_DESDE})::int AS preventivo
+       FROM ordenes_trabajo o
+      WHERE o.tenant_id = $1 ${filtroAlcance}`,
+    params
   );
   const casos = await client.query<OrdenSinMecanico>(
     `SELECT o.id::int AS id, COALESCE(e.placa_codigo, o.activo_texto) AS unidad, o.titulo,
@@ -166,12 +194,13 @@ async function ordenesDelCentro(client: PoolClient, tenantId: string): Promise<O
        FROM ordenes_trabajo o
        LEFT JOIN equipos e ON e.tenant_id = o.tenant_id AND e.id = o.equipo_id
       WHERE o.tenant_id = $1 AND o.${ORDEN_ABIERTA} AND o.asignado_a IS NULL AND o.taller_externo IS NULL
+        ${filtroAlcance}
       ORDER BY urgente DESC, o.id DESC
       LIMIT ${CASOS_POR_AVISO}`,
-    [tenantId]
+    params
   );
   const c = cifras.rows[0];
-  const por_conformar = await ordenesPorConformar(client, tenantId);
+  const por_conformar = await ordenesPorConformar(client, tenantId, alcance);
   return {
     ...(por_conformar ? { por_conformar } : {}),
     abiertas: c.abiertas,
@@ -242,8 +271,13 @@ async function checklistsDelCentro(
   };
 }
 
-export async function centroDeControl(client: PoolClient, tenantId: string, fuentes: Fuentes) {
-  const estado_por_area = await unidadesPorArea(client, tenantId, fuentes);
+export async function centroDeControl(
+  client: PoolClient,
+  tenantId: string,
+  fuentes: Fuentes,
+  alcance: AlcanceDelCentro | null = null
+) {
+  const estado_por_area = await unidadesPorArea(client, tenantId, fuentes, alcance);
   const unidades = estado_por_area.flatMap((a) => a.unidades);
   const cuantas = (estado: EstadoDeUnidad) => unidades.filter((u) => u.estado === estado).length;
   return {
@@ -253,7 +287,7 @@ export async function centroDeControl(client: PoolClient, tenantId: string, fuen
       detenidas: cuantas("detenida"),
     },
     estado_por_area,
-    ordenes: fuentes.conOrdenes ? await ordenesDelCentro(client, tenantId) : null,
+    ordenes: fuentes.conOrdenes ? await ordenesDelCentro(client, tenantId, alcance) : null,
     checklists: fuentes.conChecklists ? await checklistsDelCentro(client, tenantId) : null,
   };
 }

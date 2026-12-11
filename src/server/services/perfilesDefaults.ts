@@ -41,6 +41,8 @@ export function moduloPorDefectoDeRol(
   if (rol === "conductor_mina" || rol === "leader_mina") {
     if (modulo === "checklists") return { asignado: true, nivel: "operar" };
     if (modulo === "ordenes_trabajo") return { asignado: true, nivel: "consultas" };
+    if (rol === "leader_mina" && modulo === "mantenimiento")
+      return { asignado: true, nivel: "consultas" };
     return { asignado: false, nivel: "operar" };
   }
   if (rol === "supervisor_ssoma") return { asignado: false, nivel: "operar" };

@@ -17,7 +17,7 @@ import type {
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { huellaDeRegistro, idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
-import { centroDeControl } from "./mantenimiento.centro";
+import { centroDeControl, type AlcanceDelCentro } from "./mantenimiento.centro";
 import { estadosDeUnidades, type EstadoDeUnidad, type Fuentes } from "./mantenimiento.estado";
 
 export interface FiltrosEquipos {
@@ -514,8 +514,10 @@ export class MantenimientoService {
   async resumen(
     client: PoolClient,
     tenantId: string,
-    fuentes: Fuentes = { conOrdenes: false, conChecklists: false }
+    fuentes: Fuentes = { conOrdenes: false, conChecklists: false },
+    alcance: AlcanceDelCentro | null = null
   ) {
+    const filtroAlcance = alcance ? "AND e.id = ANY($2::int[])" : "";
     const totales = await client.query<{
       total: number;
       propios: number;
@@ -528,13 +530,28 @@ export class MantenimientoService {
               count(*) FILTER (WHERE d.area_id IS NULL)::int AS sin_area
          FROM equipos e
          LEFT JOIN mantenimiento_equipo_datos d ON d.tenant_id = e.tenant_id AND d.equipo_id = e.id
-        WHERE e.tenant_id = $1 AND e.activo`,
-      [tenantId]
+        WHERE e.tenant_id = $1 AND e.activo ${filtroAlcance}`,
+      alcance ? [tenantId, alcance.equipoIds] : [tenantId]
     );
-    const areas = await this.listarAreas(client, tenantId);
-    const por_importar = (await this.pendientesDeOperaciones(client, tenantId)).length;
+    const areas = alcance
+      ? (
+          await client.query<{ id: number; nombre: string; equipos: number }>(
+            `SELECT a.id::int AS id, a.nombre, count(e.id)::int AS equipos
+               FROM equipos e
+               JOIN mantenimiento_equipo_datos d ON d.tenant_id = e.tenant_id AND d.equipo_id = e.id
+               JOIN mantenimiento_areas a ON a.tenant_id = d.tenant_id AND a.id = d.area_id
+              WHERE e.tenant_id = $1 AND e.activo AND e.id = ANY($2::int[])
+              GROUP BY a.id
+              ORDER BY lower(a.nombre)`,
+            [tenantId, alcance.equipoIds]
+          )
+        ).rows
+      : await this.listarAreas(client, tenantId);
+    const por_importar = alcance
+      ? 0
+      : (await this.pendientesDeOperaciones(client, tenantId)).length;
     const { meta_disponibilidad } = await this.obtenerConfig(client, tenantId);
-    const centro = await centroDeControl(client, tenantId, fuentes);
+    const centro = await centroDeControl(client, tenantId, fuentes, alcance);
     return { ...totales.rows[0], areas, por_importar, meta_disponibilidad, ...centro };
   }
 
