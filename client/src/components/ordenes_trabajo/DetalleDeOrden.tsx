@@ -6,6 +6,7 @@ import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { AgregarTarea, BotonQuitarTarea, CampoDeHora, CasillaNoOpera } from "./CamposDeTrabajo";
+import FotosDeOrden from "./FotosDeOrden";
 import {
   horaParaInput,
   horasCambiadas,
@@ -17,6 +18,7 @@ import { apiFetch } from "../../services/apiClient";
 
 interface Detalle {
   id: number;
+  estado: string;
   titulo: string;
   descripcion: string | null;
   activo_texto: string | null;
@@ -293,6 +295,7 @@ export default function DetalleDeOrden({
                   />
                 )}
               </section>
+              <FotosDeOrden ordenId={id} estado={orden.estado} puedeEscribir={puedeEscribir} />
             </>
           )}
         </div>
