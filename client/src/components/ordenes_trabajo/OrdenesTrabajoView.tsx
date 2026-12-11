@@ -6,6 +6,7 @@ import { EtiquetaNuevo } from "./CamposDeTrabajo";
 import DetalleDeOrden from "./DetalleDeOrden";
 import { textoDeDuracion } from "./horasYTareas";
 import MiTrabajo from "./MiTrabajo";
+import OrdenesDeMiEquipo from "./OrdenesDeMiEquipo";
 import { marcarHorasYTareasVistas } from "./novedadHorasTareas";
 import NuevaOrden from "./NuevaOrden";
 import { useCatalogosDeOrden } from "./useCatalogosDeOrden";
@@ -63,9 +64,12 @@ const ESTADO_COLOR: Record<Estado, string> = {
   cancelada: "bg-red-100 text-red-600",
 };
 
-/** El mecánico tiene su propia pantalla («Mi trabajo»); el resto, la lista de la oficina. */
+/** El mecánico tiene «Mi trabajo»; conductor y líder ven solo las órdenes de su alcance. */
 export default function OrdenesTrabajoView() {
-  return useAuth().usuario?.rol === "mecanico" ? <MiTrabajo /> : <ListaDeOrdenes />;
+  const rol = useAuth().usuario?.rol;
+  if (rol === "mecanico") return <MiTrabajo />;
+  if (rol === "conductor_mina" || rol === "leader_mina") return <OrdenesDeMiEquipo />;
+  return <ListaDeOrdenes />;
 }
 
 function ListaDeOrdenes() {

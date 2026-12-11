@@ -139,6 +139,9 @@ export default defineConfig([
       "src/components/combustible/useAlertasCombustibleStream.ts",
       "src/components/bandeja/BandejaView.tsx",
       "src/pages/LoginPage.tsx",
+      "src/components/ordenes_trabajo/OrdenesDeMiEquipo.tsx",
+      "src/components/ordenes_trabajo/OrdenesTrabajoView.tsx",
+      "src/components/ordenes_trabajo/ordenesDeMiEquipo.ts",
     ],
     rules: {
       "import/order": "off",

@@ -10,10 +10,10 @@ import { app, crearTenantDePrueba, borrarTenantDePrueba, dniUnico } from "./help
 import { closeDatabase } from "../src/server/config/database";
 
 const ROLES_DE_MINA = ["conductor_mina", "leader_mina", "supervisor_ssoma", "jefe_mantenimiento"];
-// Cada entrega que les abre una pantalla suma su módulo aquí. F2b-2b: Checklists para conductor y líder.
+// Cada entrega que les abre una pantalla suma su módulo aquí. Órdenes de trabajo queda en consultas.
 const MODULOS_ESPERADOS: Record<string, string[]> = {
-  conductor_mina: ["checklists"],
-  leader_mina: ["checklists"],
+  conductor_mina: ["checklists", "ordenes_trabajo"],
+  leader_mina: ["checklists", "ordenes_trabajo"],
   supervisor_ssoma: [],
   jefe_mantenimiento: ["mantenimiento", "ordenes_trabajo", "repuestos"],
 };
