@@ -63,6 +63,48 @@ export interface EntradaCola {
   ultimoError?: string;
 }
 
+/** Cómo queda un archivo DENTRO de IndexedDB: sus bytes, no el `Blob`. WebKit (el motor de Safari) puede negarse
+ *  a guardar un `Blob` o un `File` ("Error preparing Blob/File data to be stored in object store") y la foto se
+ *  perdía; los bytes los guarda siempre. Al leer se rearma el `Blob`, así que el resto de la app no lo nota. */
+interface ArchivoGuardado {
+  campo: string;
+  bytes: ArrayBuffer;
+  tipo: string;
+  nombreArchivo: string;
+}
+type CampoGuardado = CampoFormData | ArchivoGuardado;
+type EntradaGuardada = Omit<EntradaCola, "formData"> & { formData?: CampoGuardado[] };
+
+async function paraGuardar(entrada: EntradaCola): Promise<EntradaGuardada> {
+  if (!entrada.formData) return entrada;
+  const formData = await Promise.all(
+    entrada.formData.map(async (c): Promise<CampoGuardado> => {
+      if (!("archivo" in c)) return c;
+      return {
+        campo: c.campo,
+        bytes: await c.archivo.arrayBuffer(),
+        tipo: c.archivo.type,
+        nombreArchivo: c.nombreArchivo,
+      };
+    })
+  );
+  return { ...entrada, formData };
+}
+
+/** Las entradas que se encolaron antes con el `Blob` tal cual se devuelven como están. */
+function alLeer(entrada: EntradaGuardada): EntradaCola {
+  if (!entrada.formData) return entrada as EntradaCola;
+  const formData = entrada.formData.map((c): CampoFormData => {
+    if (!("bytes" in c)) return c;
+    return {
+      campo: c.campo,
+      archivo: new Blob([c.bytes], { type: c.tipo }),
+      nombreArchivo: c.nombreArchivo,
+    };
+  });
+  return { ...entrada, formData };
+}
+
 let dbPromesa: Promise<IDBDatabase> | null = null;
 
 function abrirDb(): Promise<IDBDatabase> {
@@ -133,14 +175,17 @@ let ultimoCreadoEn = 0;
 
 export async function encolar(entrada: EntradaCola): Promise<void> {
   ultimoCreadoEn = Math.max(entrada.creadoEn, ultimoCreadoEn + 1);
-  await conStore("readwrite", (store) => store.put({ ...entrada, creadoEn: ultimoCreadoEn }));
+  const guardada = await paraGuardar({ ...entrada, creadoEn: ultimoCreadoEn });
+  await conStore("readwrite", (store) => store.put(guardada));
   await notificar();
 }
 
 /** Solo las del usuario que está en sesión ahora (ver sesionOffline.ts).
  *  Las de otro operario quedan intactas esperando a que vuelva a entrar. */
 export async function listarPendientes(): Promise<EntradaCola[]> {
-  const todas = await conStore<EntradaCola[]>("readonly", (store) => store.getAll());
+  const todas = (await conStore<EntradaGuardada[]>("readonly", (store) => store.getAll())).map(
+    alLeer
+  );
   const actual = usuarioActivo();
   return (
     todas
@@ -164,8 +209,11 @@ export async function quitarDeLaCola(clienteUuid: string): Promise<void> {
 }
 
 export async function registrarIntentoFallido(entrada: EntradaCola, error: string): Promise<void> {
-  await conStore("readwrite", (store) =>
-    store.put({ ...entrada, intentos: entrada.intentos + 1, ultimoError: error })
-  );
+  const guardada = await paraGuardar({
+    ...entrada,
+    intentos: entrada.intentos + 1,
+    ultimoError: error,
+  });
+  await conStore("readwrite", (store) => store.put(guardada));
   await notificar();
 }
