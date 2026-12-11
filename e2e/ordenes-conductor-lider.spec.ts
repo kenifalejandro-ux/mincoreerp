@@ -33,9 +33,15 @@ test("conductor mina ve órdenes sin acciones de escritura @celular", async ({ p
   await page.getByLabel("Confirmar nueva contraseña").fill(nueva);
   await page.getByRole("button", { name: "Guardar y continuar" }).click();
 
-  await page.setViewportSize({ width: 393, height: 852 });
+  // Primero se entra con el ancho normal: a 393 px el menú es un cajón que tapa el botón.
   await expect(page.getByRole("button", { name: "Órdenes de Trabajo", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Órdenes de Trabajo", exact: true }).click();
+  await expect(page.getByText("Las órdenes que me corresponden")).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Nueva Orden|Iniciar|Completar|Cancelar|Eliminar|Reasignar/i })
+  ).toHaveCount(0);
+
+  await page.setViewportSize({ width: 393, height: 852 });
   await expect(page.getByText("Las órdenes que me corresponden")).toBeVisible();
   await expect(
     page.getByRole("button", { name: /Nueva Orden|Iniciar|Completar|Cancelar|Eliminar|Reasignar/i })
