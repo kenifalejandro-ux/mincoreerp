@@ -88,10 +88,15 @@ const GRUPOS: GrupoDelMenu[] = [
 ];
 
 /** Los grupos que esta persona ve: sin las entradas de módulos que no tiene y sin grupos que quedan vacíos. */
-export function gruposDelMenu(usuario: { modulosPermitidos: string[] } | null | undefined) {
+export function gruposDelMenu(
+  usuario: { modulosPermitidos: string[]; rol?: string } | null | undefined
+) {
   return GRUPOS.map((g) => ({
     ...g,
-    entradas: g.entradas.filter((e) => !e.requiereModulo || tieneModulo(usuario, e.requiereModulo)),
+    entradas: g.entradas.filter((e) => {
+      if (usuario?.rol === "leader_mina" && !["centro", "indicadores"].includes(e.id)) return false;
+      return !e.requiereModulo || tieneModulo(usuario, e.requiereModulo);
+    }),
   })).filter((g) => g.entradas.length > 0);
 }
 

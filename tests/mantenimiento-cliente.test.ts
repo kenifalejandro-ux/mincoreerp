@@ -614,6 +614,17 @@ describe("menú del ecosistema (como la maqueta)", () => {
     ).toContain("Recursos conectados");
   });
 
+  it("el líder de mina solo ve el Centro y los Indicadores", () => {
+    expect(
+      gruposDelMenu({
+        rol: "leader_mina",
+        modulosPermitidos: ["mantenimiento", "ordenes_trabajo", "checklists"],
+      })
+        .flatMap((g) => g.entradas)
+        .map((e) => e.id)
+    ).toEqual(["centro", "indicadores"]);
+  });
+
   it("lo construido es sección; la insignia de Equipos cuenta las unidades por completar", () => {
     expect(esSeccion("centro")).toBe(true);
     expect(esSeccion("equipos")).toBe(true);

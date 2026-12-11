@@ -174,4 +174,29 @@ describe("Conductor y líder ven sus órdenes de trabajo", () => {
     expect(lineas.status).toBe(200);
     expect(lineas.body.lineas.every((l: object) => !("precio_unitario" in l))).toBe(true);
   });
+
+  it("el líder ve solo las cifras de su alcance y el conductor no entra al Centro", async () => {
+    const resumenLider = await lider.get("/api/erp/mantenimiento/resumen");
+    expect(resumenLider.status, JSON.stringify(resumenLider.body)).toBe(200);
+    expect(resumenLider.body.total).toBe(1);
+    expect(resumenLider.body.ordenes.abiertas).toBe(2);
+
+    const indicadoresLider = await lider.get("/api/erp/mantenimiento/indicadores");
+    expect(indicadoresLider.status, JSON.stringify(indicadoresLider.body)).toBe(200);
+    expect(indicadoresLider.body.unidades).toBe(1);
+    expect(indicadoresLider.body.tarjetas.mtbf.fallas).toBe(1);
+    expect(indicadoresLider.body.costos).toBeNull();
+
+    expect((await conductor.get("/api/erp/mantenimiento/resumen")).status).toBe(403);
+    expect((await conductor.get("/api/erp/mantenimiento/indicadores")).status).toBe(403);
+    expect((await lider.get("/api/erp/mantenimiento/equipos")).status).toBe(403);
+    expect((await lider.post("/api/erp/mantenimiento/equipos").send({})).status).toBe(403);
+
+    const adminResumen = await admin.get("/api/erp/mantenimiento/resumen");
+    expect(adminResumen.status).toBe(200);
+    expect(adminResumen.body.total).toBe(2);
+    const adminIndicadores = await admin.get("/api/erp/mantenimiento/indicadores");
+    expect(adminIndicadores.status).toBe(200);
+    expect(adminIndicadores.body.unidades).toBe(2);
+  });
 });

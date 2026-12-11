@@ -274,7 +274,8 @@ export async function indicadoresDeMantenimiento(
   client: PoolClient,
   tenantId: string,
   filtros: FiltrosIndicadores,
-  fuentes: Fuentes
+  fuentes: Fuentes,
+  equipoIdsDeAlcance?: number[]
 ) {
   const { dias } = filtros;
   const ahora = new Date();
@@ -285,7 +286,10 @@ export async function indicadoresDeMantenimiento(
     tipo: filtros.tipo,
     area: filtros.area,
   });
-  const equipos = unidadesDe(todos.equipos, filtros);
+  const equipoPermitidos = equipoIdsDeAlcance ? new Set(equipoIdsDeAlcance) : null;
+  const equipos = unidadesDe(todos.equipos, filtros).filter(
+    (e) => !equipoPermitidos || equipoPermitidos.has(e.id)
+  );
   const ids = equipos.map((e) => e.id);
   const config = await service.obtenerConfig(client, tenantId);
 
@@ -315,7 +319,12 @@ export async function indicadoresDeMantenimiento(
     supuestos: { horas_de_uso_por_dia: HORAS_DE_USO_POR_DIA, disponibilidad_aproximada: true },
     cumplimiento_preventivo: conMeta(cumplimientoPm, metas.preventivo, true),
     /** Barras y variación del cumplimiento, de las fotos diarias (M13). El valor de la tarjeta sigue siendo el de hoy. */
-    cumplimiento_historial: await cumplimientoHistorico(client, tenantId, filtros),
+    cumplimiento_historial: await cumplimientoHistorico(
+      client,
+      tenantId,
+      filtros,
+      equipoIdsDeAlcance
+    ),
   };
 
   if (!fuentes.conOrdenes) {
@@ -375,7 +384,9 @@ export async function indicadoresDeMantenimiento(
       },
     },
     horas_perdidas: redondear(actual.resumen.horas_perdidas),
-    costos: await costosDelPeriodo(client, tenantId, equipos, desde, ahora, dias, config),
+    costos: equipoIdsDeAlcance
+      ? null
+      : await costosDelPeriodo(client, tenantId, equipos, desde, ahora, dias, config),
     barras,
     disponibilidad_por_area: disponibilidadPorArea(equipos, actual.porUnidad, dias),
     ordenes: ids.length

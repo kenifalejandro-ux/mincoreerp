@@ -14,6 +14,7 @@ export interface EmpresaSola {
   email: string;
   password: string;
   tenantId: string;
+  tenantSlug: string;
 }
 
 /** Crea la empresa por la API de plataforma y deja habilitado solo `modulo` (o solo esos módulos, si se
@@ -28,11 +29,12 @@ export async function crearEmpresaSola(
   const BEARER = { Authorization: `Bearer ${leerEnv("PLATFORM_ADMIN_TOKEN")}` };
   const password = `Solo!${marca}2026`;
   const email = `${etiqueta}-${marca}@mincoreerp.test`;
+  const tenantSlug = `solo-${etiqueta}-${marca}`;
   const creada = await request.post("/api/platform/tenants", {
     headers: BEARER,
     data: {
       tenantNombre: `Solo ${habilitados.join("+")} ${etiqueta} ${marca}`,
-      tenantSlug: `solo-${etiqueta}-${marca}`,
+      tenantSlug,
       adminNombre: `Admin ${etiqueta}`,
       adminEmail: email,
       adminPassword: password,
@@ -54,7 +56,7 @@ export async function crearEmpresaSola(
     },
   });
   expect(apagar.ok(), await apagar.text()).toBeTruthy();
-  return { email, password, tenantId };
+  return { email, password, tenantId, tenantSlug };
 }
 
 /** Entra con la clave temporal de la cuenta nueva (cambio obligatorio la primera vez) y espera a que

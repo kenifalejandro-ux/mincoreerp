@@ -38,11 +38,13 @@ const COLUMNAS: Record<number, string> = {
 export default function CentroDeMantenimiento({
   resumen,
   error,
+  vistaLider = false,
   onIr,
   onAbrirArea,
 }: {
   resumen: ResumenMantenimiento | null;
   error: string | null;
+  vistaLider?: boolean;
   onIr: (destino: DestinoDelCentro) => void;
   onAbrirArea: (area: string) => void;
 }) {
@@ -58,33 +60,37 @@ export default function CentroDeMantenimiento({
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">
-            Mantenimiento / Centro de mantenimiento
+            Mantenimiento / {vistaLider ? "Resumen de tu equipo" : "Centro de mantenimiento"}
           </p>
           <h1 className="text-3xl font-semibold text-slate-900 mt-1">
             {saludoSegunHora(ahora.getHours())}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Situación de tus unidades al {fechaLarga(ahora)}.
+            {vistaLider
+              ? `Cifras de tu alcance al ${fechaLarga(ahora)}.`
+              : `Situación de tus unidades al ${fechaLarga(ahora)}.`}
           </p>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          {ordenes && (
+        {!vistaLider && (
+          <div className="flex flex-wrap items-center gap-2">
+            {ordenes && (
+              <button
+                disabled
+                title="Llega cuando Órdenes de trabajo esté dentro del ecosistema"
+                className="flex items-center gap-2 h-10 px-4 rounded-lg bg-[#BADC1E]/50 text-[#0A1014]/60 text-sm font-semibold cursor-default"
+              >
+                <Plus size={16} /> Nueva OT
+              </button>
+            )}
             <button
               disabled
-              title="Llega cuando Órdenes de trabajo esté dentro del ecosistema"
-              className="flex items-center gap-2 h-10 px-4 rounded-lg bg-[#BADC1E]/50 text-[#0A1014]/60 text-sm font-semibold cursor-default"
+              title="Llega con Mantenimiento preventivo"
+              className="flex items-center gap-2 h-10 px-4 rounded-lg border border-slate-300 bg-white text-slate-400 text-sm font-semibold cursor-default"
             >
-              <Plus size={16} /> Nueva OT
+              <CalendarClock size={16} /> Programar MP
             </button>
-          )}
-          <button
-            disabled
-            title="Llega con Mantenimiento preventivo"
-            className="flex items-center gap-2 h-10 px-4 rounded-lg border border-slate-300 bg-white text-slate-400 text-sm font-semibold cursor-default"
-          >
-            <CalendarClock size={16} /> Programar MP
-          </button>
-        </div>
+          </div>
+        )}
       </header>
 
       {error && (
@@ -97,7 +103,7 @@ export default function CentroDeMantenimiento({
         </p>
       )}
 
-      {resumen && resumen.total === 0 && (
+      {resumen && resumen.total === 0 && !vistaLider && (
         <section className="bg-white border border-slate-200 rounded-xl shadow-sm p-8 text-center">
           <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-[#BADC1E]/25 text-[#3f6212]">
             <Truck size={22} />
@@ -115,7 +121,46 @@ export default function CentroDeMantenimiento({
         </section>
       )}
 
-      {resumen && resumen.total > 0 && (
+      {vistaLider && resumen && (
+        <section aria-label="Resumen del equipo" className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <Tarjeta
+              etiqueta="Unidades de tu alcance"
+              valor={resumen.total}
+              nota={`${resumen.estados.operativas} operativas · ${resumen.estados.en_mantenimiento} en mantenimiento · ${resumen.estados.detenidas} detenidas`}
+              Icono={Tractor}
+              tono="green"
+            />
+            {ordenes && (
+              <Tarjeta
+                etiqueta="Órdenes abiertas"
+                valor={ordenes.abiertas}
+                nota={notaDeUrgentes(ordenes.urgentes)}
+                Icono={Wrench}
+                tono="amber"
+              />
+            )}
+            {ordenes && (
+              <article className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
+                <h2 className="text-xs font-semibold text-slate-500">Órdenes de este mes</h2>
+                <p className="mt-2 text-sm text-slate-700">
+                  Correctivas: <b className="text-slate-900">{ordenes.del_mes.correctivo}</b>
+                </p>
+                <p className="mt-1 text-sm text-slate-700">
+                  Preventivas: <b className="text-slate-900">{ordenes.del_mes.preventivo}</b>
+                </p>
+              </article>
+            )}
+          </div>
+          {resumen.total === 0 && (
+            <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
+              No hay unidades dentro de tu alcance.
+            </p>
+          )}
+        </section>
+      )}
+
+      {!vistaLider && resumen && resumen.total > 0 && (
         <>
           <section
             aria-label="Resumen del mantenimiento"

@@ -102,9 +102,15 @@ const marcarOrdenesVisto = () => marcarNovedadVista(Date.now(), undefined, NOVED
 
 export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => void }) {
   const { usuario } = useAuth();
+  const esLiderMina = usuario?.rol === "leader_mina";
   useBarraLima();
   // La dirección manda al abrir: `/mantenimiento/equipos` abre Equipos.
-  const [rutaInicial] = useState(() => leerRuta(window.location.pathname));
+  const [rutaInicial] = useState(() => {
+    const ruta = leerRuta(window.location.pathname);
+    return esLiderMina && ruta && !["centro", "indicadores"].includes(ruta.seccion)
+      ? { seccion: "centro" as const }
+      : ruta;
+  });
   const [seccion, setSeccion] = useState<SeccionDeRuta>(rutaInicial?.seccion ?? "centro");
   const [menuAbierto, setMenuAbierto] = useState(false);
   // El resumen vive aquí porque lo usan el menú (la insignia de Equipos) y el Centro.
@@ -133,7 +139,8 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
     (seccion === "ordenes" && !tieneModulo(usuario, "ordenes_trabajo")) ||
     (seccion === "almacen" && !tieneModulo(usuario, "repuestos")) ||
     (seccion === "iperc" && !tieneModulo(usuario, "iperc"));
-  const visible: SeccionDeRuta = sinModulo ? "centro" : seccion;
+  const restringidaParaLider = esLiderMina && !["centro", "indicadores"].includes(seccion);
+  const visible: SeccionDeRuta = sinModulo || restringidaParaLider ? "centro" : seccion;
 
   // Solo vale la última lectura pedida: una respuesta lenta de antes no pisa a la nueva.
   const ultimaLectura = useRef(0);
@@ -198,18 +205,34 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  useEffect(() => {
+    if (esLiderMina && !["centro", "indicadores"].includes(seccion)) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSeccion("centro");
+      publicar({ seccion: "centro" }, true);
+    }
+  }, [esLiderMina, publicar, seccion]);
+
   // «Atrás» y «adelante» dentro del ecosistema. Si la dirección ya no es del ecosistema, lo atiende App.
   useEffect(() => {
     const alVolver = () => {
       const estado = leerRuta(window.location.pathname);
       if (!estado) return;
-      setSeccion(estado.seccion);
+      const seccionPermitida =
+        esLiderMina && !["centro", "indicadores"].includes(estado.seccion)
+          ? "centro"
+          : estado.seccion;
+      setSeccion(seccionPermitida);
       setMenuAbierto(false);
+      if (seccionPermitida !== estado.seccion) {
+        publicar({ seccion: seccionPermitida }, true);
+        return;
+      }
       document.title = tituloDeRuta(estado);
     };
     window.addEventListener("popstate", alVolver);
     return () => window.removeEventListener("popstate", alVolver);
-  }, []);
+  }, [esLiderMina, publicar]);
 
   const mostrar = (destino: SeccionDeRuta) => {
     setSeccion(destino);
@@ -247,13 +270,14 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
   };
 
   const grupos = gruposDelMenu(usuario);
-  const integrados = modulosIntegrados(usuario);
+  const integrados = esLiderMina ? 0 : modulosIntegrados(usuario);
 
   return (
     <div className="min-h-screen bg-[#f4f6f9] text-slate-700 font-sans">
       <BarraSuperiorMantenimiento
         onAbrirMenu={() => setMenuAbierto(true)}
         onBuscar={(texto) => abrirEquipos({ texto })}
+        mostrarBuscador={!esLiderMina}
       />
 
       {menuAbierto && (
@@ -385,34 +409,36 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
         </nav>
 
         <div className="border-t border-white/10 py-3">
-          <button
-            onClick={() => {
-              marcarConfiguracionVista();
-              irA("configuracion");
-            }}
-            aria-current={seccion === "configuracion" ? "page" : undefined}
-            className={`group w-full text-left px-6 py-3 flex items-center gap-3 text-sm transition-all ${
-              seccion === "configuracion"
-                ? "bg-[#BADC1E] text-[#0A1014] font-semibold"
-                : "text-slate-400 hover:bg-[#BADC1E] hover:text-[#0A1014] font-medium"
-            }`}
-          >
-            <Settings
-              size={18}
-              className={`shrink-0 ${
+          {!esLiderMina && (
+            <button
+              onClick={() => {
+                marcarConfiguracionVista();
+                irA("configuracion");
+              }}
+              aria-current={seccion === "configuracion" ? "page" : undefined}
+              className={`group w-full text-left px-6 py-3 flex items-center gap-3 text-sm transition-all ${
                 seccion === "configuracion"
-                  ? "text-[#0A1014]"
-                  : "text-slate-500 group-hover:text-[#0A1014]"
+                  ? "bg-[#BADC1E] text-[#0A1014] font-semibold"
+                  : "text-slate-400 hover:bg-[#BADC1E] hover:text-[#0A1014] font-medium"
               }`}
-            />
-            <span className="tracking-tight flex-1">Configuración</span>
-            {configuracionEsNueva() && (
-              <span className="px-2 py-0.5 rounded-full bg-[#BADC1E] text-[#0A1014] text-[10px] font-extrabold border border-[#0A1014]/20">
-                Nuevo
-              </span>
-            )}
-          </button>
-          {integrados > 0 && (
+            >
+              <Settings
+                size={18}
+                className={`shrink-0 ${
+                  seccion === "configuracion"
+                    ? "text-[#0A1014]"
+                    : "text-slate-500 group-hover:text-[#0A1014]"
+                }`}
+              />
+              <span className="tracking-tight flex-1">Configuración</span>
+              {configuracionEsNueva() && (
+                <span className="px-2 py-0.5 rounded-full bg-[#BADC1E] text-[#0A1014] text-[10px] font-extrabold border border-[#0A1014]/20">
+                  Nuevo
+                </span>
+              )}
+            </button>
+          )}
+          {!esLiderMina && integrados > 0 && (
             <div className="mx-4 mt-2 flex items-center gap-3 rounded-xl bg-black/25 border border-white/10 p-3">
               <span className="text-[#BADC1E]">
                 <Sparkles size={17} />
@@ -434,6 +460,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
             <CentroDeMantenimiento
               resumen={resumen}
               error={errorDelResumen}
+              vistaLider={esLiderMina}
               onIr={irDesdeElCentro}
               onAbrirArea={(area) => {
                 marcarCentroVisto();
@@ -461,7 +488,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
             />
           )}
           {visible === "preventivo" && <PreventivoMantenimiento />}
-          {visible === "indicadores" && <IndicadoresMantenimiento />}
+          {visible === "indicadores" && <IndicadoresMantenimiento vistaLider={esLiderMina} />}
           {visible === "almacen" && <AlmacenMantenimiento />}
           {visible === "iperc" && <IpercMantenimiento />}
           {visible === "equipos" && (

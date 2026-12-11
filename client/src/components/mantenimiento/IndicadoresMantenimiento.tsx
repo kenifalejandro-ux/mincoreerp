@@ -132,7 +132,7 @@ function Tarjeta({
 
 type ReactNodeLike = React.ReactNode;
 
-export default function IndicadoresMantenimiento() {
+export default function IndicadoresMantenimiento({ vistaLider = false }: { vistaLider?: boolean }) {
   const [filtros, setFiltros] = useState<FiltrosDeIndicadores>(FILTROS_INICIALES);
   const [datos, setDatos] = useState<Indicadores | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
@@ -160,13 +160,14 @@ export default function IndicadoresMantenimiento() {
 
   // Las listas de los filtros: si no se pueden leer, el filtro queda con «Todos» y no estorba.
   useEffect(() => {
+    if (vistaLider) return;
     listarEquipos()
       .then((l) => setTipos(l.tipos))
       .catch(() => undefined);
     listarAreas()
       .then(setAreas)
       .catch(() => undefined);
-  }, []);
+  }, [vistaLider]);
 
   const cambiar = (parcial: Partial<FiltrosDeIndicadores>) => {
     marcarIndicadoresVisto();
@@ -205,45 +206,49 @@ export default function IndicadoresMantenimiento() {
               </button>
             ))}
           </div>
-          <select
-            aria-label="Tipo de unidad"
-            className={control}
-            value={filtros.tipo}
-            onChange={(e) => cambiar({ tipo: e.target.value })}
-          >
-            <option value="">Todos los tipos</option>
-            {tipos.map((x) => (
-              <option key={x} value={x}>
-                {x}
-              </option>
-            ))}
-          </select>
-          <select
-            aria-label="Área"
-            className={control}
-            value={filtros.area}
-            onChange={(e) => cambiar({ area: e.target.value })}
-          >
-            <option value="">Todas las áreas</option>
-            {areas.map((a) => (
-              <option key={a.id} value={String(a.id)}>
-                {a.nombre}
-              </option>
-            ))}
-            <option value="sin_area">Sin área</option>
-          </select>
-          <select
-            aria-label="Propiedad"
-            className={control}
-            value={filtros.propiedad}
-            onChange={(e) =>
-              cambiar({ propiedad: e.target.value as FiltrosDeIndicadores["propiedad"] })
-            }
-          >
-            <option value="">Propias y alquiladas</option>
-            <option value="propia">Propias</option>
-            <option value="alquilada">Alquiladas</option>
-          </select>
+          {!vistaLider && (
+            <>
+              <select
+                aria-label="Tipo de unidad"
+                className={control}
+                value={filtros.tipo}
+                onChange={(e) => cambiar({ tipo: e.target.value })}
+              >
+                <option value="">Todos los tipos</option>
+                {tipos.map((x) => (
+                  <option key={x} value={x}>
+                    {x}
+                  </option>
+                ))}
+              </select>
+              <select
+                aria-label="Área"
+                className={control}
+                value={filtros.area}
+                onChange={(e) => cambiar({ area: e.target.value })}
+              >
+                <option value="">Todas las áreas</option>
+                {areas.map((a) => (
+                  <option key={a.id} value={String(a.id)}>
+                    {a.nombre}
+                  </option>
+                ))}
+                <option value="sin_area">Sin área</option>
+              </select>
+              <select
+                aria-label="Propiedad"
+                className={control}
+                value={filtros.propiedad}
+                onChange={(e) =>
+                  cambiar({ propiedad: e.target.value as FiltrosDeIndicadores["propiedad"] })
+                }
+              >
+                <option value="">Propias y alquiladas</option>
+                <option value="propia">Propias</option>
+                <option value="alquilada">Alquiladas</option>
+              </select>
+            </>
+          )}
           {datos && (
             <span className="text-xs text-slate-500">
               {datos.unidades === 1 ? "1 unidad" : `${datos.unidades} unidades`}
@@ -279,6 +284,9 @@ export default function IndicadoresMantenimiento() {
               tiene el módulo de Órdenes de trabajo, por eso solo se muestra el cumplimiento del
               preventivo.
             </p>
+          )}
+          {vistaLider && (
+            <h2 className="text-sm font-semibold text-slate-600">Indicadores de tu equipo</h2>
           )}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             {t && (
@@ -351,7 +359,7 @@ export default function IndicadoresMantenimiento() {
               }
             />
           </div>
-          <BloquesDeIndicadores datos={datos} />
+          {!vistaLider && <BloquesDeIndicadores datos={datos} />}
         </>
       )}
     </div>

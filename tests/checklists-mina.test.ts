@@ -101,7 +101,7 @@ describe("Checklists para el personal de mina", () => {
     c1Id = u1.id;
     liderId = l1.id;
     expect(u1.usuario.modulosPermitidos).toEqual(["checklists"]);
-    expect(l1.usuario.modulosPermitidos).toEqual(["checklists"]);
+    expect(l1.usuario.modulosPermitidos).toEqual(["checklists", "mantenimiento"]);
   }, 120_000);
 
   afterAll(async () => {
