@@ -55,6 +55,7 @@ export interface OrdenesDelCentro {
   abiertas: number;
   urgentes: number;
   sin_mecanico: Aviso<OrdenSinMecanico> & { urgentes: number };
+  ordenes_de_checklist: number;
   /** Completadas que esperan conformidad. Solo con la regla encendida. */
   por_conformar?: Aviso<OrdenPorConformar>;
   /** Creadas este mes, sin contar las canceladas. */
@@ -174,6 +175,7 @@ async function ordenesDelCentro(
     sin_mecanico_urgentes: number;
     correctivo: number;
     preventivo: number;
+    checklist: number;
   }>(
     `SELECT count(*) FILTER (WHERE ${ORDEN_ABIERTA.replaceAll("estado", "o.estado")})::int AS abiertas,
             count(*) FILTER (WHERE ${ORDEN_ABIERTA.replaceAll("estado", "o.estado")} AND o.prioridad = 'urgente')::int AS urgentes,
@@ -183,7 +185,8 @@ async function ordenesDelCentro(
             count(*) FILTER (WHERE o.tipo = 'correctivo' AND o.estado <> 'cancelada'
                                AND o.creado_en >= ${MES_DESDE})::int AS correctivo,
             count(*) FILTER (WHERE o.tipo = 'preventivo' AND o.estado <> 'cancelada'
-                               AND o.creado_en >= ${MES_DESDE})::int AS preventivo
+                               AND o.creado_en >= ${MES_DESDE})::int AS preventivo,
+            count(*) FILTER (WHERE o.origen = 'checklist' AND o.estado <> 'cancelada')::int AS checklist
        FROM ordenes_trabajo o
       WHERE o.tenant_id = $1 ${filtroAlcance}`,
     params
@@ -206,6 +209,7 @@ async function ordenesDelCentro(
     abiertas: c.abiertas,
     urgentes: c.urgentes,
     sin_mecanico: { total: c.sin_mecanico, urgentes: c.sin_mecanico_urgentes, casos: casos.rows },
+    ordenes_de_checklist: c.checklist,
     del_mes: { correctivo: c.correctivo, preventivo: c.preventivo },
   };
 }
@@ -216,8 +220,16 @@ async function checklistsQue(
   client: PoolClient,
   tenantId: string,
   condicion: string,
-  soloCriticas: boolean
+  soloCriticas: boolean,
+  alcance: AlcanceDelCentro | null
 ): Promise<Aviso<ChecklistDelCentro>> {
+  const params: unknown[] = [tenantId];
+  const filtroAlcance = alcance
+    ? (() => {
+        params.push(alcance.usuarioIds, alcance.equipoIds);
+        return "AND (usuario_id = ANY($2::uuid[]) OR equipo_id = ANY($3::int[]))";
+      })()
+    : "";
   const r = await client.query<ChecklistDelCentro & { total: number }>(
     `SELECT c.id::int AS id, COALESCE(e.placa_codigo, c.activo_texto) AS unidad, c.total,
             (SELECT string_agg(i.descripcion, ', ' ORDER BY i.id) FROM checklist_items i
@@ -226,11 +238,12 @@ async function checklistsQue(
        FROM (SELECT tenant_id, id, equipo_id, activo_texto, count(*) OVER ()::int AS total
                FROM checklists
               WHERE tenant_id = $1 AND ${condicion}
+                ${filtroAlcance}
               ORDER BY id DESC
               LIMIT ${CASOS_POR_AVISO}) c
        LEFT JOIN equipos e ON e.tenant_id = c.tenant_id AND e.id = c.equipo_id
       ORDER BY c.id DESC`,
-    [tenantId]
+    params
   );
   return {
     total: r.rows[0]?.total ?? 0,
@@ -240,8 +253,10 @@ async function checklistsQue(
 
 async function checklistsDelCentro(
   client: PoolClient,
-  tenantId: string
+  tenantId: string,
+  alcance: AlcanceDelCentro | null
 ): Promise<ChecklistsDelCentro> {
+  const filtroAlcance = alcance ? "AND e.id = ANY($2::int[])" : "";
   const equipos = await client.query<{ placa: string; hecho: boolean; le_toca: boolean }>(
     `WITH hoy AS (
        SELECT DISTINCT equipo_id FROM checklists
@@ -253,9 +268,9 @@ async function checklistsDelCentro(
                             OR lower(trim(p.tipo_equipo)) = lower(trim(e.tipo)))) AS le_toca
        FROM equipos e
        LEFT JOIN hoy h ON h.equipo_id = e.id
-      WHERE e.tenant_id = $1 AND e.activo
+      WHERE e.tenant_id = $1 AND e.activo ${filtroAlcance}
       ORDER BY lower(e.placa_codigo), e.id`,
-    [tenantId]
+    alcance ? [tenantId, alcance.equipoIds] : [tenantId]
   );
   const faltan = equipos.rows.filter((e) => e.le_toca && !e.hecho).map((e) => e.placa);
   return {
@@ -265,9 +280,16 @@ async function checklistsDelCentro(
       client,
       tenantId,
       `resultado = 'no_apta' AND creado_en >= ${HOY_DESDE}`,
-      true
+      true,
+      alcance
     ),
-    por_autorizar: await checklistsQue(client, tenantId, `salida = 'por_autorizar'`, false),
+    por_autorizar: await checklistsQue(
+      client,
+      tenantId,
+      `salida = 'por_autorizar'`,
+      false,
+      alcance
+    ),
   };
 }
 
@@ -288,6 +310,6 @@ export async function centroDeControl(
     },
     estado_por_area,
     ordenes: fuentes.conOrdenes ? await ordenesDelCentro(client, tenantId, alcance) : null,
-    checklists: fuentes.conChecklists ? await checklistsDelCentro(client, tenantId) : null,
+    checklists: fuentes.conChecklists ? await checklistsDelCentro(client, tenantId, alcance) : null,
   };
 }

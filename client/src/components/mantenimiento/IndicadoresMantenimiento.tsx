@@ -132,7 +132,14 @@ function Tarjeta({
 
 type ReactNodeLike = React.ReactNode;
 
-export default function IndicadoresMantenimiento({ vistaLider = false }: { vistaLider?: boolean }) {
+export default function IndicadoresMantenimiento({
+  vistaLider = false,
+  vistaSsoma = false,
+}: {
+  vistaLider?: boolean;
+  vistaSsoma?: boolean;
+}) {
+  const vistaRestringida = vistaLider || vistaSsoma;
   const [filtros, setFiltros] = useState<FiltrosDeIndicadores>(FILTROS_INICIALES);
   const [datos, setDatos] = useState<Indicadores | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
@@ -160,14 +167,14 @@ export default function IndicadoresMantenimiento({ vistaLider = false }: { vista
 
   // Las listas de los filtros: si no se pueden leer, el filtro queda con «Todos» y no estorba.
   useEffect(() => {
-    if (vistaLider) return;
+    if (vistaRestringida) return;
     listarEquipos()
       .then((l) => setTipos(l.tipos))
       .catch(() => undefined);
     listarAreas()
       .then(setAreas)
       .catch(() => undefined);
-  }, [vistaLider]);
+  }, [vistaRestringida]);
 
   const cambiar = (parcial: Partial<FiltrosDeIndicadores>) => {
     marcarIndicadoresVisto();
@@ -206,7 +213,7 @@ export default function IndicadoresMantenimiento({ vistaLider = false }: { vista
               </button>
             ))}
           </div>
-          {!vistaLider && (
+          {!vistaRestringida && (
             <>
               <select
                 aria-label="Tipo de unidad"
@@ -249,7 +256,7 @@ export default function IndicadoresMantenimiento({ vistaLider = false }: { vista
               </select>
             </>
           )}
-          {datos && (
+          {datos?.unidades !== null && datos?.unidades !== undefined && (
             <span className="text-xs text-slate-500">
               {datos.unidades === 1 ? "1 unidad" : `${datos.unidades} unidades`}
             </span>
@@ -275,91 +282,96 @@ export default function IndicadoresMantenimiento({ vistaLider = false }: { vista
         <p className="py-10 text-center text-sm text-slate-500">Cargando…</p>
       ) : (
         <>
-          {t === null && (
+          {(!t || (!t.disponibilidad && !t.mttr && !t.mtbf)) && (
             <p
               role="status"
               className="rounded-xl border border-slate-200 bg-white p-4 text-sm text-slate-600"
             >
-              Disponibilidad, MTTR y MTBF se calculan con las órdenes de trabajo. Esta empresa no
-              tiene el módulo de Órdenes de trabajo, por eso solo se muestra el cumplimiento del
-              preventivo.
+              No hay indicadores de órdenes disponibles para tu perfil o esta empresa no tiene el
+              módulo de Órdenes de trabajo.
             </p>
           )}
-          {vistaLider && (
-            <h2 className="text-sm font-semibold text-slate-600">Indicadores de tu equipo</h2>
+          {vistaRestringida && (
+            <h2 className="text-sm font-semibold text-slate-600">
+              {vistaSsoma ? "Indicadores SSOMA" : "Indicadores de tu equipo"}
+            </h2>
           )}
           <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            {t && (
-              <>
-                <Tarjeta
-                  nombre="Disponibilidad"
-                  unidad="%"
-                  dato={t.disponibilidad}
-                  mayorEsMejor
-                  anterior={t.disponibilidad.anterior}
-                  nota="Aproximada: sale de las horas perdidas en órdenes correctivas."
-                  barras={
-                    datos.barras && (
-                      <Barras
-                        serie={puntosDe(datos.barras, "disponibilidad")}
-                        titulo="Disponibilidad, últimas 7 semanas"
-                      />
-                    )
-                  }
-                />
-                <Tarjeta
-                  nombre="MTTR (tiempo de reparación)"
-                  unidad="h"
-                  dato={t.mttr}
-                  mayorEsMejor={false}
-                  anterior={t.mttr.anterior}
-                  nota={`${t.mttr.reparaciones} reparaciones cerradas en el periodo.`}
-                  barras={
-                    datos.barras && (
-                      <Barras
-                        serie={puntosDe(datos.barras, "mttr")}
-                        titulo="MTTR, últimas 7 semanas"
-                      />
-                    )
-                  }
-                />
-                <Tarjeta
-                  nombre="MTBF (entre fallas)"
-                  unidad="h"
-                  dato={t.mtbf}
-                  mayorEsMejor
-                  anterior={t.mtbf.anterior}
-                  nota={`${t.mtbf.fallas} fallas; supone ${datos.supuestos.horas_de_uso_por_dia} h de uso por unidad y día.`}
-                  barras={
-                    datos.barras && (
-                      <Barras
-                        serie={puntosDe(datos.barras, "mtbf")}
-                        titulo="MTBF, últimas 7 semanas"
-                      />
-                    )
-                  }
-                />
-              </>
+            {t?.disponibilidad && (
+              <Tarjeta
+                nombre="Disponibilidad"
+                unidad="%"
+                dato={t.disponibilidad}
+                mayorEsMejor
+                anterior={t.disponibilidad.anterior}
+                nota="Aproximada: sale de las horas perdidas en órdenes correctivas."
+                barras={
+                  datos.barras && (
+                    <Barras
+                      serie={puntosDe(datos.barras, "disponibilidad")}
+                      titulo="Disponibilidad, últimas 7 semanas"
+                    />
+                  )
+                }
+              />
             )}
-            <Tarjeta
-              nombre="Cumplimiento del preventivo"
-              unidad="%"
-              dato={datos.cumplimiento_preventivo}
-              mayorEsMejor
-              anterior={datos.cumplimiento_historial.anterior}
-              contra={`hace ${datos.periodo.dias} días`}
-              nota={notaDeHistorial(datos.cumplimiento_historial.dias_de_historial)}
-              barras={
-                datos.cumplimiento_historial.dias_de_historial > 0 && (
-                  <Barras
-                    serie={datos.cumplimiento_historial.semanas}
-                    titulo="Cumplimiento del preventivo, últimas 7 semanas"
-                  />
-                )
-              }
-            />
+            {t?.mttr && (
+              <Tarjeta
+                nombre="MTTR (tiempo de reparación)"
+                unidad="h"
+                dato={t.mttr}
+                mayorEsMejor={false}
+                anterior={t.mttr.anterior}
+                nota={`${t.mttr.reparaciones} reparaciones cerradas en el periodo.`}
+                barras={
+                  datos.barras && (
+                    <Barras
+                      serie={puntosDe(datos.barras, "mttr")}
+                      titulo="MTTR, últimas 7 semanas"
+                    />
+                  )
+                }
+              />
+            )}
+            {t?.mtbf && datos.supuestos && (
+              <Tarjeta
+                nombre="MTBF (entre fallas)"
+                unidad="h"
+                dato={t.mtbf}
+                mayorEsMejor
+                anterior={t.mtbf.anterior}
+                nota={`${t.mtbf.fallas} fallas; supone ${datos.supuestos.horas_de_uso_por_dia} h de uso por unidad y día.`}
+                barras={
+                  datos.barras && (
+                    <Barras
+                      serie={puntosDe(datos.barras, "mtbf")}
+                      titulo="MTBF, últimas 7 semanas"
+                    />
+                  )
+                }
+              />
+            )}
+            {datos.cumplimiento_preventivo && datos.cumplimiento_historial && (
+              <Tarjeta
+                nombre="Cumplimiento del preventivo"
+                unidad="%"
+                dato={datos.cumplimiento_preventivo}
+                mayorEsMejor
+                anterior={datos.cumplimiento_historial.anterior}
+                contra={`hace ${datos.periodo.dias} días`}
+                nota={notaDeHistorial(datos.cumplimiento_historial.dias_de_historial)}
+                barras={
+                  datos.cumplimiento_historial.dias_de_historial > 0 && (
+                    <Barras
+                      serie={datos.cumplimiento_historial.semanas}
+                      titulo="Cumplimiento del preventivo, últimas 7 semanas"
+                    />
+                  )
+                }
+              />
+            )}
           </div>
-          {!vistaLider && <BloquesDeIndicadores datos={datos} />}
+          <BloquesDeIndicadores datos={datos} />
         </>
       )}
     </div>

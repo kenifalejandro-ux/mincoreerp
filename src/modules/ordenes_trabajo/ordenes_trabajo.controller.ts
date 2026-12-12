@@ -65,6 +65,19 @@ export const OrdenesTrabajoController = {
     }
   },
 
+  async getResumenDelMecanico(req: Request, res: Response) {
+    try {
+      const tenantId = getTenantId(req);
+      res.json(
+        await withTenant(tenantId, (client) =>
+          OrdenesTrabajoService.resumenDelMecanico(client, tenantId, req.usuario!.id)
+        )
+      );
+    } catch {
+      res.status(500).json({ message: "Error al obtener el resumen de tu trabajo" });
+    }
+  },
+
   async getMecanicos(req: Request, res: Response) {
     try {
       const tenantId = getTenantId(req);

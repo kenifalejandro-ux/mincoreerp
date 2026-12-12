@@ -38,6 +38,7 @@ interface OrdenTrabajo {
   taller_externo?: string | null;
   espera_motivo?: string | null;
   fecha_programada: string | null;
+  fecha_limite: string | null;
   fecha_cierre: string | null;
   observaciones_cierre: string | null;
   /** 'checklist' = la generó sola una falla crítica. */

@@ -5,7 +5,7 @@ import { test, expect } from "@playwright/test";
 import { crearEmpresaSola } from "./fixtures/empresaSola";
 import { alEcosistema, entradaDelMenu, equipo, menu } from "./fixtures/preventivo";
 
-test("el líder ve solo el resumen de su alcance y no carga catálogos generales", async ({
+test("el líder ve solo las cifras de su alcance y no carga catálogos generales", async ({
   page,
   request,
 }) => {
@@ -68,8 +68,8 @@ test("el líder ve solo el resumen de su alcance y no carga catálogos generales
   const resumen = await respuestaResumen;
   expect(resumen.status()).toBe(200);
   expect(await resumen.json()).toMatchObject({ total: 1, ordenes: { abiertas: 1 } });
-  await expect(page.getByRole("region", { name: "Resumen del equipo" })).toContainText(
-    "Unidades de tu alcance"
+  await expect(page.getByRole("region", { name: "Resumen del mantenimiento" })).toContainText(
+    "Unidades operativas"
   );
   await expect(
     menu(page).getByRole("button", { name: /Centro de mantenimiento|Indicadores/ })
@@ -87,7 +87,7 @@ test("el líder ve solo el resumen de su alcance y no carga catálogos generales
   expect(await indicadores.json()).toMatchObject({ unidades: 1, costos: null });
   await expect(page.getByRole("heading", { name: "Indicadores de tu equipo" })).toBeVisible();
   for (const filtro of ["Tipo de unidad", "Área", "Propiedad"]) {
-    await expect(page.getByLabel(filtro)).toHaveCount(0);
+    await expect(page.getByRole("combobox", { name: filtro })).toHaveCount(0);
   }
   await expect(page.getByText("Costos del periodo")).toHaveCount(0);
   expect(peticiones).toEqual([]);

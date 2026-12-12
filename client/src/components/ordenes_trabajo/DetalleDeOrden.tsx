@@ -26,6 +26,7 @@ interface Detalle {
   prioridad: string;
   iperc_id: number | null;
   fecha_programada: string | null;
+  fecha_limite: string | null;
   asignado_a: string | null;
   inicio_en: string | null;
   fecha_cierre: string | null;
@@ -67,6 +68,7 @@ export default function DetalleDeOrden({
   const [orden, setOrden] = useState<Detalle | null>(null);
   const [inicio, setInicio] = useState("");
   const [cierre, setCierre] = useState("");
+  const [limite, setLimite] = useState("");
   const [noOpera, setNoOpera] = useState(false);
   const [nueva, setNueva] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +79,7 @@ export default function DetalleDeOrden({
     setOrden(o);
     setInicio(horaParaInput(o.inicio_en));
     setCierre(horaParaInput(o.fecha_cierre));
+    setLimite(o.fecha_limite?.slice(0, 10) ?? "");
     setNoOpera(o.unidad_no_opera);
   };
 
@@ -130,6 +133,7 @@ export default function DetalleDeOrden({
         prioridad: actual.prioridad,
         iperc_id: actual.iperc_id || undefined,
         fecha_programada: actual.fecha_programada || undefined,
+        fecha_limite: limite || null,
         asignado_a: actual.asignado_a || undefined,
         unidad_no_opera: noOpera === orden.unidad_no_opera ? undefined : noOpera,
         ...horasCambiadas(orden, inicio, cierre),
@@ -208,6 +212,17 @@ export default function DetalleDeOrden({
             <>
               <form onSubmit={guardarHoras} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <label className="space-y-1 text-xs font-bold text-slate-500">
+                    Fecha límite
+                    <input
+                      type="date"
+                      aria-label="Fecha límite"
+                      value={limite}
+                      disabled={!puedeEscribir}
+                      onChange={(e) => setLimite(e.target.value)}
+                      className="block min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm font-normal text-slate-800 disabled:bg-slate-50"
+                    />
+                  </label>
                   <CampoDeHora
                     id="ot-detalle-inicio"
                     etiqueta="Hora de inicio"

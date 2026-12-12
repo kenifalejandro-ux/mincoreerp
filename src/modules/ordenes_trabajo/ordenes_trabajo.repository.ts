@@ -110,7 +110,7 @@ export const OrdenesTrabajoRepository = {
       SELECT ot.id, ot.equipo_id, ${extra.columnas}, ot.activo_texto, ot.titulo, ot.descripcion,
         ot.tipo, ot.prioridad, ot.estado, ot.iperc_id, ot.creado_por,
         u.nombre AS creado_por_nombre, ot.asignado_a, asig.nombre AS asignado_a_nombre, ot.taller_externo, ot.espera_desde, ot.espera_motivo, ot.cronometro_desde,
-        ot.fecha_programada, ot.fecha_cierre, ot.observaciones_cierre, ot.creado_en, ot.origen,
+        ot.fecha_programada, ot.fecha_limite, ot.fecha_cierre, ot.observaciones_cierre, ot.creado_en, ot.origen,
         ot.checklist_id, ot.inicio_en, ot.unidad_no_opera, ${DURACION("ot")}, ${CONFORMIDAD},
         (SELECT count(*)::int FROM orden_trabajo_tareas t
           WHERE t.tenant_id = ot.tenant_id AND t.orden_trabajo_id = ot.id) AS tareas_total,
@@ -144,7 +144,7 @@ export const OrdenesTrabajoRepository = {
       `SELECT ot.id, ot.equipo_id, ${unidad.columna}, ot.activo_texto, ot.titulo, ot.descripcion,
          ot.tipo, ot.prioridad, ot.estado, ot.iperc_id, ot.creado_por,
          u.nombre AS creado_por_nombre, ot.asignado_a, asig.nombre AS asignado_a_nombre, ot.taller_externo, ot.espera_desde, ot.espera_motivo, ot.cronometro_desde,
-         ot.fecha_programada, ot.fecha_cierre, ot.observaciones_cierre, ot.creado_en, ot.origen,
+         ot.fecha_programada, ot.fecha_limite, ot.fecha_cierre, ot.observaciones_cierre, ot.creado_en, ot.origen,
         ot.checklist_id, ot.inicio_en, ot.unidad_no_opera, ${DURACION("ot")}, ${CONFORMIDAD}
        FROM ordenes_trabajo ot
        ${unidad.join}
@@ -173,6 +173,29 @@ export const OrdenesTrabajoRepository = {
       [tenantId]
     );
     return result.rows;
+  },
+
+  async resumenDelMecanico(client: PoolClient, tenantId: string, mecanicoId: string) {
+    const result = await client.query<{
+      pendiente: number;
+      en_progreso: number;
+      vencido: number;
+      vence_hoy: number;
+    }>(
+      `SELECT count(*) FILTER (WHERE estado = 'abierta')::int AS pendiente,
+              count(*) FILTER (WHERE estado = 'en_progreso')::int AS en_progreso,
+              count(*) FILTER (
+                WHERE fecha_limite < (now() AT TIME ZONE 'America/Lima')::date
+              )::int AS vencido,
+              count(*) FILTER (
+                WHERE fecha_limite = (now() AT TIME ZONE 'America/Lima')::date
+              )::int AS vence_hoy
+         FROM ordenes_trabajo
+        WHERE tenant_id = $1 AND asignado_a = $2
+          AND estado IN ('abierta', 'en_progreso')`,
+      [tenantId, mecanicoId]
+    );
+    return result.rows[0];
   },
 
   async crear(
@@ -217,11 +240,11 @@ export const OrdenesTrabajoRepository = {
 
     const result = await client.query(
       `INSERT INTO ordenes_trabajo
-         (tenant_id, equipo_id, activo_texto, titulo, descripcion, tipo, prioridad, iperc_id, creado_por, fecha_programada, asignado_a,
+         (tenant_id, equipo_id, activo_texto, titulo, descripcion, tipo, prioridad, iperc_id, creado_por, fecha_programada, fecha_limite, asignado_a,
           inicio_en, unidad_no_opera)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        RETURNING id, equipo_id, activo_texto, titulo, descripcion, tipo, prioridad, estado, iperc_id,
-         creado_por, fecha_programada, fecha_cierre, observaciones_cierre, creado_en, asignado_a, taller_externo, origen,
+         creado_por, fecha_programada, fecha_limite, fecha_cierre, observaciones_cierre, creado_en, asignado_a, taller_externo, origen,
          checklist_id, inicio_en, unidad_no_opera`,
       [
         tenantId,
@@ -234,6 +257,7 @@ export const OrdenesTrabajoRepository = {
         data.iperc_id ?? null,
         creadoPor,
         data.fecha_programada ?? null,
+        data.fecha_limite ?? null,
         data.asignado_a ?? null,
         data.inicio_en ?? null,
         data.unidad_no_opera ?? false,
@@ -306,10 +330,11 @@ export const OrdenesTrabajoRepository = {
       `UPDATE ordenes_trabajo
        SET titulo = $1, descripcion = $2, tipo = $3, prioridad = $4, iperc_id = $5, fecha_programada = $6, asignado_a = $7,
          taller_externo = CASE WHEN $7::uuid IS NULL THEN taller_externo ELSE NULL END,
-         activo_texto = $10, inicio_en = $11, fecha_cierre = $12, unidad_no_opera = $13
+         activo_texto = $10, inicio_en = $11, fecha_cierre = $12, unidad_no_opera = $13,
+         fecha_limite = CASE WHEN $14::boolean THEN $15::date ELSE fecha_limite END
        WHERE id = $8 AND tenant_id = $9
        RETURNING id, equipo_id, activo_texto, titulo, descripcion, tipo, prioridad, estado, iperc_id,
-         creado_por, fecha_programada, fecha_cierre, observaciones_cierre, creado_en, asignado_a, taller_externo, origen,
+         creado_por, fecha_programada, fecha_limite, fecha_cierre, observaciones_cierre, creado_en, asignado_a, taller_externo, origen,
          checklist_id, inicio_en, unidad_no_opera`,
       [
         data.titulo,
@@ -325,6 +350,8 @@ export const OrdenesTrabajoRepository = {
         horas.inicio,
         horas.cierre,
         data.unidad_no_opera ?? horas.antes.unidad_no_opera,
+        data.fecha_limite !== undefined,
+        data.fecha_limite ?? null,
       ]
     );
     const orden = result.rows[0];

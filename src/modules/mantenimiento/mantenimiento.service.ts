@@ -18,6 +18,11 @@ import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { huellaDeRegistro, idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
 import { centroDeControl, type AlcanceDelCentro } from "./mantenimiento.centro";
+import {
+  AREAS_POR_CIFRA_POR_DEFECTO,
+  normalizarAreasPorCifra,
+  type AreasPorCifraCentro,
+} from "./mantenimiento.cifras";
 import { estadosDeUnidades, type EstadoDeUnidad, type Fuentes } from "./mantenimiento.estado";
 
 export interface FiltrosEquipos {
@@ -77,6 +82,8 @@ export interface ConfigMantenimiento {
   tarifa_hora: number | null;
   /** Soles al mes; null = sin presupuesto (M14). */
   presupuesto_mensual: number | null;
+  centro_areas_por_cifra: AreasPorCifraCentro;
+  lider_centro_resumido: boolean;
 }
 
 /** Lo que usa una empresa que nunca guardó su configuración. Son los mismos DEFAULT de la migración 0205. */
@@ -91,6 +98,8 @@ export const CONFIG_POR_DEFECTO: ConfigMantenimiento = {
   meta_mtbf_horas: 300,
   tarifa_hora: null,
   presupuesto_mensual: null,
+  centro_areas_por_cifra: AREAS_POR_CIFRA_POR_DEFECTO,
+  lider_centro_resumido: false,
 };
 
 /** Las columnas que se pueden guardar. La lista fija es la que arma el UPDATE: nunca un nombre que venga de fuera. */
@@ -101,6 +110,11 @@ const COLUMNAS_DE_CONFIG = CAMPOS_DE_CONFIG.map((c) =>
   EN_SOLES.has(c) ? `${c}::float8 AS ${c}` : c
 ).join(", ");
 
+const normalizarConfig = (config: ConfigMantenimiento): ConfigMantenimiento => ({
+  ...config,
+  centro_areas_por_cifra: normalizarAreasPorCifra(config.centro_areas_por_cifra),
+});
+
 export class MantenimientoService {
   /** Las reglas y metas de la empresa; si nunca guardó, las de por defecto (no se crea ninguna fila). */
   async obtenerConfig(client: PoolClient, tenantId: string): Promise<ConfigMantenimiento> {
@@ -108,7 +122,7 @@ export class MantenimientoService {
       `SELECT ${COLUMNAS_DE_CONFIG} FROM mantenimiento_config WHERE tenant_id = $1`,
       [tenantId]
     );
-    return r.rows[0] ?? { ...CONFIG_POR_DEFECTO };
+    return normalizarConfig(r.rows[0] ?? { ...CONFIG_POR_DEFECTO });
   }
 
   /**
@@ -127,16 +141,30 @@ export class MantenimientoService {
       [tenantId]
     );
     // FOR UPDATE: el «antes» se lee con la fila ya tomada, así la lista de lo cambiado es la real.
-    const antes = (
+    const filaAntes = (
       await client.query<ConfigMantenimiento>(
         `SELECT ${COLUMNAS_DE_CONFIG} FROM mantenimiento_config
           WHERE tenant_id = $1 FOR UPDATE`,
         [tenantId]
       )
     ).rows[0];
-    const campos = CAMPOS_DE_CONFIG.filter(
-      (c) => cambios[c] !== undefined && cambios[c] !== antes[c]
-    );
+    const antes = normalizarConfig(filaAntes);
+    const cambiosCompletos = cambios.centro_areas_por_cifra
+      ? {
+          ...cambios,
+          centro_areas_por_cifra: {
+            ...antes.centro_areas_por_cifra,
+            ...cambios.centro_areas_por_cifra,
+          },
+        }
+      : cambios;
+    const campos = CAMPOS_DE_CONFIG.filter((c) => {
+      const nuevo = cambiosCompletos[c];
+      if (nuevo === undefined) return false;
+      return c === "centro_areas_por_cifra"
+        ? JSON.stringify(nuevo) !== JSON.stringify(antes[c])
+        : nuevo !== antes[c];
+    });
     if (campos.length === 0) return { config: antes, campos };
     const asignaciones = campos.map((c, i) => `${c} = $${i + 3}`).join(", ");
     const r = await client.query<ConfigMantenimiento>(
@@ -144,9 +172,9 @@ export class MantenimientoService {
           SET ${asignaciones}, actualizado_en = now(), actualizado_por = $2
         WHERE tenant_id = $1
         RETURNING ${COLUMNAS_DE_CONFIG}`,
-      [tenantId, usuarioId, ...campos.map((c) => cambios[c])]
+      [tenantId, usuarioId, ...campos.map((c) => cambiosCompletos[c])]
     );
-    return { config: r.rows[0], campos };
+    return { config: normalizarConfig(r.rows[0]), campos };
   }
 
   /** Los equipos activos de la empresa, con su área, filtrados. */

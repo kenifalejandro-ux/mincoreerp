@@ -10,7 +10,7 @@ import { describe, it, expect, afterAll, beforeAll } from "vitest";
 
 import { app, crearTenantDePrueba, borrarTenantDePrueba, dniUnico } from "./helpers";
 import { MODULOS } from "../src/modules/registry";
-import { closeDatabase } from "../src/server/config/database";
+import { closeDatabase, withTenant } from "../src/server/config/database";
 import { env } from "../src/server/config/env";
 
 const BEARER = `Bearer ${env.platformAdminToken}`;
@@ -25,6 +25,7 @@ describe("El mecánico en las órdenes de trabajo", () => {
   let ana: Agente;
   let beto: Agente;
   let anaId: string;
+  let betoId: string;
   let propia: number;
   let ajena: number;
 
@@ -75,6 +76,7 @@ describe("El mecánico en las órdenes de trabajo", () => {
     ana = a.ag;
     anaId = a.id;
     beto = b.ag;
+    betoId = b.id;
     propia = await nueva("Frenos", a.id);
     ajena = await nueva("Luces", b.id);
   }, 120_000);
@@ -170,5 +172,33 @@ describe("El mecánico en las órdenes de trabajo", () => {
     await admin.patch(`${OT}/${id}/asignado`).send({ asignado_a: null });
     expect((await ana.get(`${OT}/${id}`)).status).toBe(404);
     expect((await beto.get(`${OT}/${id}`)).status).toBe(404);
+  });
+
+  it("el resumen cuenta sus pendientes y vencimientos, no los de otro mecánico", async () => {
+    const hoy = await nueva("Pendiente de hoy", anaId);
+    const vencida = await nueva("Trabajo vencido", anaId);
+    const ajenaVencida = await nueva("Vencida de Beto", betoId);
+    await admin.patch(`${OT}/${vencida}/estado`).send({ estado: "en_progreso" });
+
+    await withTenant(tenantId, (client) =>
+      client.query(
+        `UPDATE ordenes_trabajo
+            SET fecha_limite = CASE
+              WHEN id = $2 THEN (now() AT TIME ZONE 'America/Lima')::date
+              ELSE (now() AT TIME ZONE 'America/Lima')::date - 1
+            END
+          WHERE tenant_id = $1 AND id IN ($2, $3, $4)`,
+        [tenantId, hoy, vencida, ajenaVencida]
+      )
+    );
+
+    const resumen = await ana.get(`${OT}/mecanico/resumen`);
+    expect(resumen.status, JSON.stringify(resumen.body)).toBe(200);
+    expect(resumen.body).toEqual({
+      pendiente: 1,
+      en_progreso: 1,
+      vencido: 1,
+      vence_hoy: 1,
+    });
   });
 });

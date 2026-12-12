@@ -14,8 +14,16 @@ export interface OrdenDeMiTrabajo {
   estado: "abierta" | "en_progreso" | "completada" | "cancelada";
   /** Con motivo, la orden está «En espera» (sigue en progreso). */
   espera_motivo?: string | null;
+  fecha_limite?: string | null;
   /** Desde cuándo está contando el cronómetro. */
   cronometro_desde?: string | null;
+}
+
+export interface ResumenDelMecanico {
+  pendiente: number;
+  en_progreso: number;
+  vencido: number;
+  vence_hoy: number;
 }
 
 const PESO = { urgente: 0, alta: 1, media: 2, baja: 3 };
@@ -42,6 +50,6 @@ export const terminadas = <T extends OrdenDeMiTrabajo>(ordenes: T[]): T[] =>
 
 export const activoDe = (o: OrdenDeMiTrabajo) => o.placa_codigo ?? o.activo_texto ?? "Sin unidad";
 
-const NOVEDAD = "ot-mi-trabajo-2026-12";
+const NOVEDAD = "ot-mi-trabajo-contadores-2026-12";
 export const miTrabajoEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD);
 export const marcarMiTrabajoVisto = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD);

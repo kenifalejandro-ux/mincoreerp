@@ -183,9 +183,16 @@ export default function ChecklistsMantenimiento({
           <section aria-label="Checklists de hoy" className="grid grid-cols-2 xl:grid-cols-4 gap-4">
             <Cifra
               etiqueta="Hechos hoy"
-              valor={ck && resumen ? `${ck.hechos_hoy} de ${resumen.total}` : "—"}
+              valor={
+                ck?.hechos_hoy !== null &&
+                ck?.hechos_hoy !== undefined &&
+                resumen?.total !== null &&
+                resumen?.total !== undefined
+                  ? `${ck.hechos_hoy} de ${resumen.total}`
+                  : "—"
+              }
               nota={
-                ck
+                ck?.sin_checklist_hoy
                   ? `${ck.sin_checklist_hoy.total} ${ck.sin_checklist_hoy.total === 1 ? "unidad" : "unidades"} sin checklist`
                   : "Unidades con checklist"
               }
@@ -340,7 +347,7 @@ export default function ChecklistsMantenimiento({
 
             <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-slate-200">
               <p className="text-xs text-slate-500">
-                {ck && ck.sin_checklist_hoy.total > 0
+                {ck?.sin_checklist_hoy && ck.sin_checklist_hoy.total > 0
                   ? `Sin checklist hoy: ${ck.sin_checklist_hoy.casos.join(", ")}${
                       ck.sin_checklist_hoy.total > ck.sin_checklist_hoy.casos.length
                         ? ` y ${ck.sin_checklist_hoy.total - ck.sin_checklist_hoy.casos.length} más`

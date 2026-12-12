@@ -212,6 +212,7 @@ describe("Mantenimiento: importar equipos y resumen del Centro", () => {
       // Sin esos módulos los bloques van en null, no en cero.
       ordenes: null,
       checklists: null,
+      vista_lider_resumida: false,
     });
 
     await ag

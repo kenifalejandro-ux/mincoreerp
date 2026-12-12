@@ -56,6 +56,19 @@ describe("Mantenimiento: Centro de control (M6)", () => {
   };
   type Empresa = Awaited<ReturnType<typeof empresaCon>>;
   type Agente = Empresa["ag"];
+  const crearPerfil = async (e: Empresa, rol: string) => {
+    const dni = dniUnico();
+    const alta = await e.ag
+      .post("/api/erp/usuarios")
+      .send({ nombre: `Prueba ${rol}`, dni, password: PASSWORD, rol });
+    expect(alta.status, JSON.stringify(alta.body)).toBe(201);
+    const ag = request.agent(app);
+    const login = await ag
+      .post("/api/auth/login")
+      .send({ tenantSlug: e.empresa.tenant.slug, identificador: dni, password: PASSWORD });
+    expect(login.status, JSON.stringify(login.body)).toBe(200);
+    return { id: alta.body.id as string, ag };
+  };
 
   const centro = async (ag: Agente) => {
     const r = await ag.get(`${MANT}/resumen`);
@@ -101,6 +114,86 @@ describe("Mantenimiento: Centro de control (M6)", () => {
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     return Number(r.body.id);
   };
+
+  it("filtra Centro e Indicadores por área y perfil, y conserva el aislamiento de empresa", async () => {
+    const e = await empresaCon(TODO);
+    const lider = await crearPerfil(e, "leader_mina");
+    const jefe = await crearPerfil(e, "jefe_mantenimiento");
+    const ssoma = await crearPerfil(e, "supervisor_ssoma");
+    const conductor = await crearPerfil(e, "conductor_mina");
+    const mina = await unidad(e.ag, { placa_codigo: idUnico("MIN").slice(-12).toUpperCase() });
+    const cantera = await unidad(e.ag, {
+      placa_codigo: idUnico("CAN").slice(-12).toUpperCase(),
+    });
+    await orden(e.ag, { equipo_id: mina.id });
+    await orden(e.ag, { equipo_id: cantera.id });
+    const plantilla = await formato(e.ag);
+    await llenar(e.ag, plantilla, { equipo_id: mina.id }, ["Frenos"]);
+    await llenar(e.ag, plantilla, { equipo_id: cantera.id }, ["Frenos"]);
+
+    const alcance = await e.ag
+      .put(`${MANT}/lideres/${lider.id}/alcance`)
+      .send({ reglas: [{ tipo: "unidad", id: mina.id }] });
+    expect(alcance.status, JSON.stringify(alcance.body)).toBe(200);
+    const alcanceResuelto = await e.ag.get(`${MANT}/lideres/${lider.id}/alcance/resuelto`);
+    expect(alcanceResuelto.body.equipos).toEqual([mina.id]);
+
+    const centroLider = await centro(lider.ag);
+    expect(centroLider.total).toBe(1);
+    expect(centroLider.ordenes.abiertas, JSON.stringify(centroLider.ordenes)).toBe(2);
+    expect(centroLider.checklists.hechos_hoy).toBeNull();
+    expect(centroLider.checklists.no_aptos_hoy.total).toBe(1);
+    const indicadoresLider = await lider.ag.get(`${MANT}/indicadores`);
+    expect(indicadoresLider.status).toBe(200);
+    expect(indicadoresLider.body.unidades).toBe(1);
+    expect(indicadoresLider.body.costos).toBeNull();
+
+    const centroJefe = await centro(jefe.ag);
+    expect(centroJefe.total).toBe(2);
+    expect(centroJefe.ordenes.abiertas).toBe(4);
+    const indicadoresJefe = await jefe.ag.get(`${MANT}/indicadores`);
+    expect(indicadoresJefe.status).toBe(200);
+    expect(indicadoresJefe.body.unidades).toBe(2);
+    expect(indicadoresJefe.body.costos).toBeNull();
+
+    const config = await e.ag.get(`${MANT}/config`);
+    expect(config.status).toBe(200);
+    const guardarConfig = await e.ag.put(`${MANT}/config`).send({
+      centro_areas_por_cifra: {
+        ...config.body.centro_areas_por_cifra,
+        ordenes_abiertas: "ssoma",
+      },
+      lider_centro_resumido: true,
+    });
+    expect(guardarConfig.status, JSON.stringify(guardarConfig.body)).toBe(200);
+    const resumenLider = await centro(lider.ag);
+    expect(resumenLider.vista_lider_resumida).toBe(true);
+    expect(resumenLider.checklists).toBeNull();
+    expect(resumenLider.ordenes.abiertas).toBeNull();
+
+    const centroSsoma = await centro(ssoma.ag);
+    expect(centroSsoma.total).toBeNull();
+    expect(centroSsoma.ordenes.abiertas).toBe(4);
+    expect(centroSsoma.checklists.hechos_hoy).toBe(2);
+    const indicadoresSsoma = await ssoma.ag.get(`${MANT}/indicadores`);
+    expect(indicadoresSsoma.status).toBe(200);
+    expect(indicadoresSsoma.body.unidades).toBeNull();
+    expect(indicadoresSsoma.body.costos).toBeNull();
+    expect(indicadoresSsoma.body.checklists).not.toBeNull();
+
+    const centroAdmin = await centro(e.ag);
+    expect(centroAdmin.total).toBe(2);
+    expect(centroAdmin.ordenes.abiertas).toBe(4);
+    for (const ruta of [`${MANT}/resumen`, `${MANT}/indicadores`]) {
+      expect((await conductor.ag.get(ruta)).status).toBe(403);
+    }
+
+    const otra = await empresaCon(TODO);
+    expect((await centro(otra.ag)).total).toBe(0);
+    const indicadoresOtra = await otra.ag.get(`${MANT}/indicadores`);
+    expect(indicadoresOtra.status).toBe(200);
+    expect(indicadoresOtra.body.unidades).toBe(0);
+  }, 30_000);
 
   it("solo con Mantenimiento: estados por área, sin órdenes ni checklists (null, no cero)", async () => {
     const e = await empresaCon(TODO);
@@ -170,6 +263,7 @@ describe("Mantenimiento: Centro de control (M6)", () => {
     expect((await centro(e.ag)).ordenes).toEqual({
       abiertas: 3,
       urgentes: 1,
+      ordenes_de_checklist: 0,
       sin_mecanico: {
         total: 2,
         urgentes: 1,

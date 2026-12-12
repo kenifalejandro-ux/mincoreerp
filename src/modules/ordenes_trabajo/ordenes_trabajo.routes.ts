@@ -34,6 +34,11 @@ router.get(
 // «resumen» y «mecanicos» van ANTES de "/:id" para que no se tomen por un id.
 router.get("/resumen", asyncHandler(OrdenesTrabajoController.getResumen));
 router.get(
+  "/mecanico/resumen",
+  requireRole("mecanico"),
+  asyncHandler(OrdenesTrabajoController.getResumenDelMecanico)
+);
+router.get(
   "/mecanicos",
   requireRole("admin", "operador", "jefe_mantenimiento"),
   asyncHandler(OrdenesTrabajoController.getMecanicos)

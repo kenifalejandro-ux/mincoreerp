@@ -583,6 +583,31 @@ describe("Centro: lo que requiere atención", () => {
       )
     ).toEqual([]);
   });
+
+  it("las cifras ocultas como null no se presentan como avisos en cero", () => {
+    expect(
+      avisosDelCentro(
+        centro({
+          sin_area: null,
+          por_importar: null,
+          ordenes: {
+            abiertas: null,
+            urgentes: null,
+            ordenes_de_checklist: null,
+            sin_mecanico: null,
+            por_conformar: null,
+            del_mes: null,
+          },
+          checklists: {
+            hechos_hoy: null,
+            sin_checklist_hoy: null,
+            no_aptos_hoy: null,
+            por_autorizar: null,
+          },
+        })
+      )
+    ).toEqual([]);
+  });
 });
 
 describe("menú del ecosistema (como la maqueta)", () => {
@@ -619,6 +644,17 @@ describe("menú del ecosistema (como la maqueta)", () => {
       gruposDelMenu({
         rol: "leader_mina",
         modulosPermitidos: ["mantenimiento", "ordenes_trabajo", "checklists"],
+      })
+        .flatMap((g) => g.entradas)
+        .map((e) => e.id)
+    ).toEqual(["centro", "indicadores"]);
+  });
+
+  it("el supervisor SSOMA solo ve el Centro y los Indicadores", () => {
+    expect(
+      gruposDelMenu({
+        rol: "supervisor_ssoma",
+        modulosPermitidos: ["mantenimiento", "checklists", "ordenes_trabajo"],
       })
         .flatMap((g) => g.entradas)
         .map((e) => e.id)

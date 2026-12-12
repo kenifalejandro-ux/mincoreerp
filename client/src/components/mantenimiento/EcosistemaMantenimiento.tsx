@@ -103,11 +103,13 @@ const marcarOrdenesVisto = () => marcarNovedadVista(Date.now(), undefined, NOVED
 export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => void }) {
   const { usuario } = useAuth();
   const esLiderMina = usuario?.rol === "leader_mina";
+  const esSupervisorSsoma = usuario?.rol === "supervisor_ssoma";
+  const vistaRestringida = esLiderMina || esSupervisorSsoma;
   useBarraLima();
   // La dirección manda al abrir: `/mantenimiento/equipos` abre Equipos.
   const [rutaInicial] = useState(() => {
     const ruta = leerRuta(window.location.pathname);
-    return esLiderMina && ruta && !["centro", "indicadores"].includes(ruta.seccion)
+    return vistaRestringida && ruta && !["centro", "indicadores"].includes(ruta.seccion)
       ? { seccion: "centro" as const }
       : ruta;
   });
@@ -139,8 +141,8 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
     (seccion === "ordenes" && !tieneModulo(usuario, "ordenes_trabajo")) ||
     (seccion === "almacen" && !tieneModulo(usuario, "repuestos")) ||
     (seccion === "iperc" && !tieneModulo(usuario, "iperc"));
-  const restringidaParaLider = esLiderMina && !["centro", "indicadores"].includes(seccion);
-  const visible: SeccionDeRuta = sinModulo || restringidaParaLider ? "centro" : seccion;
+  const restringidaParaPerfil = vistaRestringida && !["centro", "indicadores"].includes(seccion);
+  const visible: SeccionDeRuta = sinModulo || restringidaParaPerfil ? "centro" : seccion;
 
   // Solo vale la última lectura pedida: una respuesta lenta de antes no pisa a la nueva.
   const ultimaLectura = useRef(0);
@@ -159,7 +161,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
 
   // La insignia de IPERC: solo se pide si la persona tiene el módulo; si falla, el menú queda sin número.
   const [sinAutorizacion, setSinAutorizacion] = useState<number | null>(null);
-  const conIperc = tieneModulo(usuario, "iperc");
+  const conIperc = !vistaRestringida && tieneModulo(usuario, "iperc");
   const ultimaDeIperc = useRef(0);
   useEffect(() => {
     if (!conIperc) return;
@@ -206,12 +208,12 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
   }, []);
 
   useEffect(() => {
-    if (esLiderMina && !["centro", "indicadores"].includes(seccion)) {
+    if (vistaRestringida && !["centro", "indicadores"].includes(seccion)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSeccion("centro");
       publicar({ seccion: "centro" }, true);
     }
-  }, [esLiderMina, publicar, seccion]);
+  }, [publicar, seccion, vistaRestringida]);
 
   // «Atrás» y «adelante» dentro del ecosistema. Si la dirección ya no es del ecosistema, lo atiende App.
   useEffect(() => {
@@ -270,7 +272,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
   };
 
   const grupos = gruposDelMenu(usuario);
-  const integrados = esLiderMina ? 0 : modulosIntegrados(usuario);
+  const integrados = vistaRestringida ? 0 : modulosIntegrados(usuario);
 
   return (
     <div className="min-h-screen bg-[#f4f6f9] text-slate-700 font-sans">
@@ -461,6 +463,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
               resumen={resumen}
               error={errorDelResumen}
               vistaLider={esLiderMina}
+              vistaSsoma={esSupervisorSsoma}
               onIr={irDesdeElCentro}
               onAbrirArea={(area) => {
                 marcarCentroVisto();
@@ -488,7 +491,9 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
             />
           )}
           {visible === "preventivo" && <PreventivoMantenimiento />}
-          {visible === "indicadores" && <IndicadoresMantenimiento vistaLider={esLiderMina} />}
+          {visible === "indicadores" && (
+            <IndicadoresMantenimiento vistaLider={esLiderMina} vistaSsoma={esSupervisorSsoma} />
+          )}
           {visible === "almacen" && <AlmacenMantenimiento />}
           {visible === "iperc" && <IpercMantenimiento />}
           {visible === "equipos" && (

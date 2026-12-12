@@ -13,6 +13,7 @@ import {
   terminadas,
   tiempoContado,
   type OrdenDeMiTrabajo,
+  type ResumenDelMecanico,
 } from "./miTrabajo";
 import { apiFetch } from "../../services/apiClient";
 
@@ -399,6 +400,7 @@ function Trabajo({ orden, onCambio }: { orden: OrdenDeMiTrabajo; onCambio: () =>
 
 export default function MiTrabajo() {
   const [ordenes, setOrdenes] = useState<OrdenDeMiTrabajo[] | null>(null);
+  const [contadores, setContadores] = useState<ResumenDelMecanico | null>(null);
   const [ver, setVer] = useState<"pendientes" | "terminadas">("pendientes");
   const [abierta, setAbierta] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -406,17 +408,38 @@ export default function MiTrabajo() {
 
   const cargar = useCallback(
     () =>
-      pedir<{ data: OrdenDeMiTrabajo[] }>("?pageSize=200")
-        .then((r) => {
-          setOrdenes(r.data);
-          setError(null);
-        })
-        .catch((e: unknown) => setError(mensaje(e))),
+      Promise.all([
+        pedir<{ data: OrdenDeMiTrabajo[] }>("?pageSize=200"),
+        pedir<ResumenDelMecanico>("/mecanico/resumen"),
+      ]),
     []
   );
+  const recargar = useCallback(async () => {
+    try {
+      const [lista, resumen] = await cargar();
+      setOrdenes(lista.data);
+      setContadores(resumen);
+      setError(null);
+    } catch (e: unknown) {
+      setError(mensaje(e));
+    }
+  }, [cargar]);
   useEffect(() => {
-    cargar();
+    let vigente = true;
+    cargar()
+      .then(([lista, resumen]) => {
+        if (!vigente) return;
+        setOrdenes(lista.data);
+        setContadores(resumen);
+        setError(null);
+      })
+      .catch((e: unknown) => {
+        if (vigente) setError(mensaje(e));
+      });
     marcarMiTrabajoVisto();
+    return () => {
+      vigente = false;
+    };
   }, [cargar]);
 
   const lista = (ver === "pendientes" ? pendientes : terminadas)(ordenes ?? []);
@@ -432,6 +455,28 @@ export default function MiTrabajo() {
         )}
       </h1>
       <p className="text-sm text-slate-500">Las órdenes que tienes asignadas.</p>
+
+      <section
+        aria-label="Resumen de mis órdenes"
+        className="grid grid-cols-2 gap-3 sm:grid-cols-4"
+      >
+        {(
+          [
+            ["Pendiente", contadores?.pendiente],
+            ["En progreso", contadores?.en_progreso],
+            ["Vencido", contadores?.vencido],
+            ["Vence hoy", contadores?.vence_hoy],
+          ] as const
+        ).map(([titulo, valor]) => (
+          <article
+            key={titulo}
+            className="rounded-xl border border-slate-200 bg-white p-3 shadow-sm sm:p-4"
+          >
+            <h2 className="text-xs font-semibold text-slate-500">{titulo}</h2>
+            <p className="mt-1 text-2xl font-bold text-slate-900">{valor ?? "—"}</p>
+          </article>
+        ))}
+      </section>
 
       <div className="my-4 flex gap-2">
         {(["pendientes", "terminadas"] as const).map((v) => (
@@ -451,7 +496,7 @@ export default function MiTrabajo() {
       {error && (
         <div role="alert" className="mb-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">
           {error}
-          <button type="button" onClick={() => cargar()} className={`${boton} mt-2 block`}>
+          <button type="button" onClick={() => recargar()} className={`${boton} mt-2 block`}>
             Reintentar
           </button>
         </div>
@@ -508,7 +553,10 @@ export default function MiTrabajo() {
               <span className="mt-1 block break-words text-base font-semibold text-slate-900">
                 {o.titulo}
               </span>
-              <span className="block text-sm text-slate-500">{activoDe(o)}</span>
+              <span className="block text-sm text-slate-500">
+                {activoDe(o)}
+                {o.fecha_limite && ` · Vence ${o.fecha_limite}`}
+              </span>
             </button>
             {abierta === o.id && <Trabajo orden={o} onCambio={cargar} />}
           </li>

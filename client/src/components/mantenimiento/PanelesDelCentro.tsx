@@ -131,9 +131,11 @@ export function Tarjeta({
 export function RequierenAtencion({
   avisos,
   onIr,
+  soloLectura = false,
 }: {
   avisos: AvisoDelCentro[];
   onIr: (destino: DestinoDelCentro) => void;
+  soloLectura?: boolean;
 }) {
   return (
     <Panel kicker="Prioridades" titulo="Requieren tu atención">
@@ -165,13 +167,15 @@ export function RequierenAtencion({
                   <b className="block text-sm text-slate-900">{a.titulo}</b>
                   <span className="block break-words text-xs text-slate-500">{a.detalle}</span>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => onIr(a.destino)}
-                  className="flex w-full sm:w-auto items-center justify-end gap-1 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[#4d7c0f] hover:underline shrink-0"
-                >
-                  {a.accion} <ChevronRight size={14} />
-                </button>
+                {!soloLectura && (
+                  <button
+                    type="button"
+                    onClick={() => onIr(a.destino)}
+                    className="flex w-full sm:w-auto items-center justify-end gap-1 min-h-[44px] sm:min-h-0 text-sm font-semibold text-[#4d7c0f] hover:underline shrink-0"
+                  >
+                    {a.accion} <ChevronRight size={14} />
+                  </button>
+                )}
               </li>
             );
           })}
@@ -200,6 +204,7 @@ function Medida({ nombre, valor }: { nombre: string; valor: number | null }) {
 
 export function EstadoDeLaFlota({ resumen }: { resumen: ResumenMantenimiento }) {
   const { estados, total, ordenes, checklists } = resumen;
+  if (estados === null || total === null) return null;
   const operativas = porcentaje(estados.operativas, total);
   return (
     <Panel kicker="Disponibilidad" titulo="Estado de la flota" extra={<Periodo texto="Hoy" />}>
@@ -230,7 +235,7 @@ export function EstadoDeLaFlota({ resumen }: { resumen: ResumenMantenimiento }) 
       </div>
       <div className="grid gap-3 px-5 py-4">
         <Medida nombre="Unidades operativas" valor={operativas} />
-        {checklists && (
+        {checklists?.hechos_hoy !== null && checklists?.hechos_hoy !== undefined && (
           <Medida nombre="Checklists hechos hoy" valor={porcentaje(checklists.hechos_hoy, total)} />
         )}
         <Medida nombre="Preventivos al día (propias)" valor={null} />
@@ -242,9 +247,11 @@ export function EstadoDeLaFlota({ resumen }: { resumen: ResumenMantenimiento }) 
 export function OrdenesPorTipo({
   delMes,
   onVer,
+  soloLectura = false,
 }: {
   delMes: { correctivo: number; preventivo: number };
   onVer: () => void;
+  soloLectura?: boolean;
 }) {
   const anillo = anilloDeOrdenes(delMes);
   const leyenda = [
@@ -273,21 +280,28 @@ export function OrdenesPorTipo({
           ))}
         </ul>
       </div>
-      <div className="px-5 pb-4">
-        <button
-          type="button"
-          onClick={onVer}
-          className="flex w-full min-h-[44px] sm:min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-[#4d7c0f] hover:bg-slate-100"
-        >
-          Ver órdenes de trabajo <ArrowRight size={15} />
-        </button>
-      </div>
+      {!soloLectura && (
+        <div className="px-5 pb-4">
+          <button
+            type="button"
+            onClick={onVer}
+            className="flex w-full min-h-[44px] sm:min-h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-[#4d7c0f] hover:bg-slate-100"
+          >
+            Ver órdenes de trabajo <ArrowRight size={15} />
+          </button>
+        </div>
+      )}
     </Panel>
   );
 }
 
 /** Lo que ocupa el sitio de «Órdenes por tipo» sin el módulo Órdenes de trabajo. */
-export function UnidadesPorEstado({ estados }: { estados: ResumenMantenimiento["estados"] }) {
+export function UnidadesPorEstado({
+  estados,
+}: {
+  estados: NonNullable<ResumenMantenimiento["estados"]> | null;
+}) {
+  if (!estados) return null;
   const filas = [
     { nombre: "Operativa", cuantas: estados.operativas, color: BARRA.operativa },
     {
@@ -315,10 +329,13 @@ export function UnidadesPorEstado({ estados }: { estados: ResumenMantenimiento["
 export function EstadoPorArea({
   resumen,
   onAbrir,
+  soloLectura = false,
 }: {
   resumen: Pick<ResumenMantenimiento, "estado_por_area" | "meta_disponibilidad">;
   onAbrir: (area: string) => void;
+  soloLectura?: boolean;
 }) {
+  if (!resumen.estado_por_area) return null;
   return (
     <Panel
       kicker="Salud de la operación"
@@ -332,8 +349,9 @@ export function EstadoPorArea({
             <button
               key={a.clave}
               type="button"
-              onClick={() => onAbrir(a.nombre)}
-              className="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3.5 text-left hover:border-slate-400"
+              onClick={() => !soloLectura && onAbrir(a.nombre)}
+              disabled={soloLectura}
+              className="flex min-w-0 flex-col gap-2 rounded-xl border border-slate-200 bg-white p-3.5 text-left enabled:hover:border-slate-400 disabled:cursor-default"
             >
               <span className="flex items-center gap-2">
                 <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${PUNTO[a.tono]}`} />
