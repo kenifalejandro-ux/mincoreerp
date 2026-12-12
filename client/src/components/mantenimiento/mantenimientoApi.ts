@@ -197,8 +197,8 @@ export interface ResumenMantenimiento {
   areas: AreaMantenimiento[] | null;
   /** Unidades que registró Operaciones (Flota) y Mantenimiento aún no completó. 0 sin Flota. */
   por_importar: number | null;
-  /** La meta de Configuración: tiñe cada área en el Centro. */
-  meta_disponibilidad: number;
+  /** La meta de Configuración: tiñe cada área en el Centro; null si la cifra no es visible. */
+  meta_disponibilidad: number | null;
   estados: { operativas: number; en_mantenimiento: number; detenidas: number } | null;
   /** Solo las áreas con equipos, por nombre; «sin área» al final. */
   estado_por_area: AreaDelCentro[] | null;

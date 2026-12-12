@@ -232,6 +232,7 @@ function filtrarResumenCentro(
     : null;
   return {
     ...resumen,
+    meta_disponibilidad: mostrar("disponibilidad") ? resumen.meta_disponibilidad : null,
     total: unidadVisible ? resumen.total : null,
     propios: unidadVisible ? resumen.propios : null,
     alquilados: unidadVisible ? resumen.alquilados : null,

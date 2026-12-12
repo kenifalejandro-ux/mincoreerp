@@ -117,6 +117,7 @@ describe("Mantenimiento: Centro de control (M6)", () => {
 
   it("filtra Centro e Indicadores por área y perfil, y conserva el aislamiento de empresa", async () => {
     const e = await empresaCon(TODO);
+    expect((await e.ag.put(`${MANT}/config`).send({ meta_disponibilidad: 75 })).status).toBe(200);
     const lider = await crearPerfil(e, "leader_mina");
     const jefe = await crearPerfil(e, "jefe_mantenimiento");
     const ssoma = await crearPerfil(e, "supervisor_ssoma");
@@ -140,6 +141,7 @@ describe("Mantenimiento: Centro de control (M6)", () => {
 
     const centroLider = await centro(lider.ag);
     expect(centroLider.total).toBe(1);
+    expect(centroLider.meta_disponibilidad).toBe(75);
     expect(centroLider.ordenes.abiertas, JSON.stringify(centroLider.ordenes)).toBe(2);
     expect(centroLider.checklists.hechos_hoy).toBeNull();
     expect(centroLider.checklists.no_aptos_hoy.total).toBe(1);
@@ -150,6 +152,7 @@ describe("Mantenimiento: Centro de control (M6)", () => {
 
     const centroJefe = await centro(jefe.ag);
     expect(centroJefe.total).toBe(2);
+    expect(centroJefe.meta_disponibilidad).toBe(75);
     expect(centroJefe.ordenes.abiertas).toBe(4);
     const indicadoresJefe = await jefe.ag.get(`${MANT}/indicadores`);
     expect(indicadoresJefe.status).toBe(200);
@@ -173,6 +176,7 @@ describe("Mantenimiento: Centro de control (M6)", () => {
 
     const centroSsoma = await centro(ssoma.ag);
     expect(centroSsoma.total).toBeNull();
+    expect(centroSsoma.meta_disponibilidad).toBeNull();
     expect(centroSsoma.ordenes.abiertas).toBe(4);
     expect(centroSsoma.checklists.hechos_hoy).toBe(2);
     const indicadoresSsoma = await ssoma.ag.get(`${MANT}/indicadores`);
@@ -183,13 +187,19 @@ describe("Mantenimiento: Centro de control (M6)", () => {
 
     const centroAdmin = await centro(e.ag);
     expect(centroAdmin.total).toBe(2);
+    expect(centroAdmin.meta_disponibilidad).toBe(75);
     expect(centroAdmin.ordenes.abiertas).toBe(4);
     for (const ruta of [`${MANT}/resumen`, `${MANT}/indicadores`]) {
       expect((await conductor.ag.get(ruta)).status).toBe(403);
     }
 
     const otra = await empresaCon(TODO);
-    expect((await centro(otra.ag)).total).toBe(0);
+    expect((await otra.ag.put(`${MANT}/config`).send({ meta_disponibilidad: 60 })).status).toBe(
+      200
+    );
+    const centroOtra = await centro(otra.ag);
+    expect(centroOtra.total).toBe(0);
+    expect(centroOtra.meta_disponibilidad).toBe(60);
     const indicadoresOtra = await otra.ag.get(`${MANT}/indicadores`);
     expect(indicadoresOtra.status).toBe(200);
     expect(indicadoresOtra.body.unidades).toBe(0);

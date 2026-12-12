@@ -185,11 +185,17 @@ export const TONOS: Record<Tono, string> = {
   blue: "bg-blue-50 text-blue-600",
 };
 
-export type TonoDeArea = "green" | "amber" | "red";
+export type TonoDeArea = "green" | "amber" | "red" | "slate";
 
 /** Verde si cumple la meta, ámbar si le faltan hasta 15 puntos, rojo si le faltan más. */
-export const tonoDeArea = (disponibilidad: number, meta: number): TonoDeArea =>
-  disponibilidad >= meta ? "green" : disponibilidad >= meta - 15 ? "amber" : "red";
+export const tonoDeArea = (disponibilidad: number, meta: number | null): TonoDeArea =>
+  meta === null
+    ? "slate"
+    : disponibilidad >= meta
+      ? "green"
+      : disponibilidad >= meta - 15
+        ? "amber"
+        : "red";
 
 export type ColorDeBarra = "operativa" | "en_mantenimiento" | "detenida" | "alquilada";
 
@@ -244,7 +250,7 @@ export interface ResumenDeArea {
   barras: Barra[];
 }
 
-export function resumenDeArea(area: AreaDelCentro, meta: number): ResumenDeArea {
+export function resumenDeArea(area: AreaDelCentro, meta: number | null): ResumenDeArea {
   const cuantas = (estado: string) => area.unidades.filter((u) => u.estado === estado).length;
   const total = area.unidades.length;
   const disponibilidad = porcentaje(cuantas("operativa"), total);
