@@ -558,7 +558,7 @@ export default function MiTrabajo() {
                 {o.fecha_limite && ` · Vence ${o.fecha_limite}`}
               </span>
             </button>
-            {abierta === o.id && <Trabajo orden={o} onCambio={cargar} />}
+            {abierta === o.id && <Trabajo orden={o} onCambio={recargar} />}
           </li>
         ))}
       </ul>

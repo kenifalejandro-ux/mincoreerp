@@ -3,9 +3,8 @@
  * Los perfiles del flujo de mina (migración 0218): «Conductor de mina», «Líder de mina», «Supervisor SSOMA» y
  * «Jefe de mantenimiento», por navegador.
  *
- * Lo que solo se ve en pantalla: (1) que el formulario de Usuarios ofrezca los cuatro perfiles y (2) que quien
- * entra SIN ningún módulo (Supervisor SSOMA y Jefe de mantenimiento, hasta que una entrega les abra el suyo; el conductor y el líder ya tienen Checklists) no se quede
- * con una pantalla rota o en blanco: es lo primero que ve esa persona.
+ * Lo que solo se ve en pantalla: (1) que el formulario de Usuarios ofrezca los cuatro perfiles y (2) que el
+ * Supervisor SSOMA pueda entrar y salir de la aplicación sin una pantalla rota o en blanco.
  *
  * Al final da de baja al usuario: la cuota de usuarios del tenant cuenta los activos (ver
  * platformCuotas.service.ts), y sin la baja este spec se comería un cupo por corrida.
@@ -15,7 +14,7 @@ import { test, expect } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
 
-test("el formulario ofrece los perfiles de mina y el supervisor SSOMA entra sin módulos sin pantalla rota @celular", async ({
+test("el formulario ofrece los perfiles de mina y el supervisor SSOMA entra sin pantalla rota @celular", async ({
   page,
 }) => {
   test.setTimeout(90_000);
@@ -55,7 +54,7 @@ test("el formulario ofrece los perfiles de mina y el supervisor SSOMA entra sin 
   });
   expect(alta.status(), await alta.text()).toBe(201);
 
-  // ── 3. El supervisor SSOMA entra y no ve ningún módulo, pero la app funciona ──
+  // ── 3. El supervisor SSOMA entra sin ver módulos ajenos ──
   await page.request.post("/api/auth/logout");
   const login = await page.request.post("/api/auth/login", {
     data: { identificador: persona.dni, password: persona.password },
@@ -68,9 +67,18 @@ test("el formulario ofrece los perfiles de mina y el supervisor SSOMA entra sin 
   await page.getByLabel("Confirmar nueva contraseña").fill(nueva);
   await page.getByRole("button", { name: "Guardar y continuar" }).click();
 
-  await expect(page.getByRole("button", { name: "Salir" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("button", { name: /^(Salir|Cerrar sesión)$/ })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(page.getByText(/algo salió mal|error inesperado/i)).toHaveCount(0);
-  for (const modulo of ["Combustible", "Equipos", "Checklists", "IPERC", "Órdenes de Trabajo"]) {
+  for (const modulo of [
+    "Combustible",
+    "Almacén",
+    "Equipos",
+    "Checklists",
+    "IPERC",
+    "Órdenes de Trabajo",
+  ]) {
     await expect(page.getByRole("button", { name: modulo, exact: true })).toHaveCount(0);
   }
   const combustible = await page.request.get("/api/erp/combustible");

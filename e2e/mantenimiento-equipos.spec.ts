@@ -45,7 +45,7 @@ test("registrar, editar y quitar equipos, y manejar las áreas", async ({ page, 
   // ── 1. Áreas (en Configuración, como en la maqueta) ──────────────────
   await expect(page.getByRole("button", { name: "Áreas" })).toHaveCount(0);
   await irA(page, "Configuración");
-  const areas = page.getByRole("region", { name: "Áreas" });
+  const areas = page.getByRole("region", { name: "Áreas", exact: true });
   await expect(areas.getByText("Todavía no hay áreas")).toBeVisible();
   await areas.getByPlaceholder("Nueva área (ej. Cantera Sur)").fill("Cantera");
   await areas.getByRole("button", { name: "Agregar" }).click();
@@ -155,7 +155,7 @@ test("Lectura ve los equipos pero ningún botón para escribir", async ({ page, 
 
   // En Configuración las áreas se ven, pero no se agregan ni se quitan; las reglas salen apagadas.
   await irA(page, "Configuración");
-  const areas = page.getByRole("region", { name: "Áreas" });
+  const areas = page.getByRole("region", { name: "Áreas", exact: true });
   await expect(areas).toBeVisible();
   await expect(areas.getByRole("button", { name: "Agregar" })).toHaveCount(0);
   await expect(page.getByRole("switch").first()).toBeDisabled();
