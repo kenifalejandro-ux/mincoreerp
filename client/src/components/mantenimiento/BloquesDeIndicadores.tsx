@@ -68,6 +68,9 @@ const maximoDe = (valores: number[]) => Math.max(0, ...valores);
 export default function BloquesDeIndicadores({ datos }: { datos: Indicadores }) {
   const { ordenes, checklists, disponibilidad_por_area: porArea, costos } = datos;
   const cvp = ordenes?.correctivo_vs_preventivo;
+  const antiguedad = ordenes?.antiguedad ?? null;
+  const unidadesConFallas = ordenes?.unidades_con_mas_fallas ?? null;
+  const cargaPorMecanico = ordenes?.carga_por_mecanico ?? null;
   const totalCvp = cvp ? cvp.correctivo + cvp.preventivo : 0;
 
   return (
@@ -136,7 +139,7 @@ export default function BloquesDeIndicadores({ datos }: { datos: Indicadores }) 
           )}
         </Bloque>
       )}
-      {datos.horas_perdidas !== undefined && (
+      {datos.horas_perdidas !== undefined && datos.horas_perdidas !== null && (
         <Bloque titulo="Horas perdidas por fallas">
           <p className="text-3xl font-bold text-slate-900">
             {textoDeValor(datos.horas_perdidas, "h")}
@@ -170,18 +173,18 @@ export default function BloquesDeIndicadores({ datos }: { datos: Indicadores }) 
         </Bloque>
       )}
 
-      {ordenes && (
+      {antiguedad && (
         <Bloque titulo="Órdenes abiertas por antigüedad">
-          {ordenes.antiguedad.total === 0 ? (
+          {antiguedad.total === 0 ? (
             <Vacio texto="No hay órdenes abiertas." />
           ) : (
             <>
               <ul>
                 {(
                   [
-                    ["0 a 1 día", ordenes.antiguedad.de_0_a_1_dias],
-                    ["2 a 3 días", ordenes.antiguedad.de_2_a_3_dias],
-                    ["Más de 3 días", ordenes.antiguedad.mas_de_3_dias],
+                    ["0 a 1 día", antiguedad.de_0_a_1_dias],
+                    ["2 a 3 días", antiguedad.de_2_a_3_dias],
+                    ["Más de 3 días", antiguedad.mas_de_3_dias],
                   ] as const
                 ).map(([etiqueta, n]) => (
                   <Fila
@@ -189,13 +192,13 @@ export default function BloquesDeIndicadores({ datos }: { datos: Indicadores }) 
                     etiqueta={etiqueta}
                     cifra={String(n)}
                     valor={n}
-                    maximo={ordenes.antiguedad.total}
+                    maximo={antiguedad.total}
                   />
                 ))}
               </ul>
               <p className="mt-3 text-xs font-semibold text-slate-500">Las más viejas</p>
               <ul className="mt-1 text-sm text-slate-700">
-                {ordenes.antiguedad.mas_viejas.map((o) => (
+                {antiguedad.mas_viejas.map((o) => (
                   <li key={o.id} className="flex justify-between gap-3 py-0.5">
                     <span className="min-w-0 truncate">
                       {o.placa ? `${o.placa} · ` : ""}
@@ -210,19 +213,19 @@ export default function BloquesDeIndicadores({ datos }: { datos: Indicadores }) 
         </Bloque>
       )}
 
-      {ordenes && (
+      {unidadesConFallas && (
         <Bloque titulo="Unidades con más fallas">
-          {ordenes.unidades_con_mas_fallas.length === 0 ? (
+          {unidadesConFallas.length === 0 ? (
             <Vacio texto="Ninguna unidad tuvo fallas en el periodo." />
           ) : (
             <ul>
-              {ordenes.unidades_con_mas_fallas.map((u) => (
+              {unidadesConFallas.map((u) => (
                 <Fila
                   key={u.equipo_id}
                   etiqueta={u.placa}
                   cifra={`${u.fallas} ${u.fallas === 1 ? "falla" : "fallas"} · ${textoDeValor(u.horas_perdidas, "h")}`}
                   valor={u.fallas}
-                  maximo={maximoDe(ordenes.unidades_con_mas_fallas.map((x) => x.fallas))}
+                  maximo={maximoDe(unidadesConFallas.map((x) => x.fallas))}
                 />
               ))}
             </ul>
@@ -230,19 +233,19 @@ export default function BloquesDeIndicadores({ datos }: { datos: Indicadores }) 
         </Bloque>
       )}
 
-      {ordenes && (
+      {cargaPorMecanico && (
         <Bloque titulo="Carga por mecánico">
-          {ordenes.carga_por_mecanico.length === 0 ? (
+          {cargaPorMecanico.length === 0 ? (
             <Vacio texto="No hay órdenes abiertas." />
           ) : (
             <ul>
-              {ordenes.carga_por_mecanico.map((m) => (
+              {cargaPorMecanico.map((m) => (
                 <Fila
                   key={m.asignado_a ?? "sin_asignar"}
                   etiqueta={m.asignado_a === null ? "Sin asignar" : (m.mecanico ?? "Sin nombre")}
                   cifra={`${m.ordenes} ${m.ordenes === 1 ? "orden" : "órdenes"}`}
                   valor={m.ordenes}
-                  maximo={maximoDe(ordenes.carga_por_mecanico.map((x) => x.ordenes))}
+                  maximo={maximoDe(cargaPorMecanico.map((x) => x.ordenes))}
                 />
               ))}
             </ul>

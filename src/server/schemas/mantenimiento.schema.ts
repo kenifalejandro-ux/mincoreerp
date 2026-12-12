@@ -107,6 +107,29 @@ const enSoles = (maximo: number) =>
     )
     .nullable();
 
+const areaDeCifra = z.enum(["mecanica", "ssoma"]);
+const areasPorCifraCentroSchema = z.strictObject({
+  estado_unidades: areaDeCifra,
+  ordenes_abiertas: areaDeCifra,
+  ordenes_sin_mecanico: areaDeCifra,
+  ordenes_por_conformar: areaDeCifra,
+  ordenes_del_mes: areaDeCifra,
+  carga_por_mecanico: areaDeCifra,
+  disponibilidad: areaDeCifra,
+  mttr: areaDeCifra,
+  mtbf: areaDeCifra,
+  horas_perdidas: areaDeCifra,
+  unidades_con_mas_fallas: areaDeCifra,
+  correctivo_vs_preventivo: areaDeCifra,
+  cumplimiento_mp: areaDeCifra,
+  checklists_hechos_hoy: areaDeCifra,
+  checklists_sin_hoy: areaDeCifra,
+  unidad_no_apta_estado: areaDeCifra,
+  unidad_no_apta_motivo: areaDeCifra,
+  salidas_por_autorizar: areaDeCifra,
+  ordenes_de_checklist: areaDeCifra,
+});
+
 /** Reglas y metas. Se manda solo lo que cambia: lo que no viene se queda como estaba. Un campo desconocido es
  *  un error (un nombre mal escrito no puede pasar por «guardado»). */
 export const guardarConfigMantenimientoSchema = z
@@ -121,6 +144,8 @@ export const guardarConfigMantenimientoSchema = z
     meta_mtbf_horas: meta(100_000),
     tarifa_hora: enSoles(99_999_999.99),
     presupuesto_mensual: enSoles(999_999_999_999.99),
+    centro_areas_por_cifra: areasPorCifraCentroSchema,
+    lider_centro_resumido: z.boolean(),
   })
   .partial()
   .refine((c) => Object.keys(c).length > 0, "No hay ningún cambio que guardar");

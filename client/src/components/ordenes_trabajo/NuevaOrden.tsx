@@ -28,6 +28,7 @@ const FORM_VACIO = {
   prioridad: "media" as "baja" | "media" | "alta" | "urgente",
   iperc_id: "",
   fecha_programada: "",
+  fecha_limite: "",
   asignado_a: "",
   inicio_en: "",
   unidad_no_opera: false,
@@ -107,6 +108,7 @@ export default function NuevaOrden({
           prioridad: formData.prioridad,
           iperc_id: formData.iperc_id ? Number(formData.iperc_id) : undefined,
           fecha_programada: formData.fecha_programada || undefined,
+          fecha_limite: formData.fecha_limite || undefined,
           asignado_a: formData.asignado_a || undefined,
           inicio_en: formData.inicio_en ? new Date(formData.inicio_en).toISOString() : undefined,
           unidad_no_opera: formData.unidad_no_opera || undefined,
@@ -314,6 +316,19 @@ export default function NuevaOrden({
               className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"
               value={formData.fecha_programada}
               onChange={(e) => setFormData({ ...formData, fecha_programada: e.target.value })}
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="ot-fecha-limite" className="text-xs font-bold text-slate-500 uppercase">
+              Fecha límite (opcional)
+            </label>
+            <input
+              id="ot-fecha-limite"
+              type="date"
+              className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900"
+              value={formData.fecha_limite}
+              onChange={(e) => setFormData({ ...formData, fecha_limite: e.target.value })}
             />
           </div>
 

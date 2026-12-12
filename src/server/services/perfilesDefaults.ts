@@ -45,7 +45,9 @@ export function moduloPorDefectoDeRol(
       return { asignado: true, nivel: "consultas" };
     return { asignado: false, nivel: "operar" };
   }
-  if (rol === "supervisor_ssoma") return { asignado: false, nivel: "operar" };
+  if (rol === "supervisor_ssoma") {
+    return { asignado: modulo === "mantenimiento", nivel: "consultas" };
+  }
   // Jefe de mantenimiento: opera las órdenes y el preventivo (en Mantenimiento, equipos y áreas siguen siendo de
   // admin y operador) y consulta Almacén. El administrador puede cambiar el nivel persona por persona.
   if (rol === "jefe_mantenimiento") {

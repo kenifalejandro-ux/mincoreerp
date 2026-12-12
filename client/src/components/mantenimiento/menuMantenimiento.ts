@@ -94,7 +94,11 @@ export function gruposDelMenu(
   return GRUPOS.map((g) => ({
     ...g,
     entradas: g.entradas.filter((e) => {
-      if (usuario?.rol === "leader_mina" && !["centro", "indicadores"].includes(e.id)) return false;
+      if (
+        ["leader_mina", "supervisor_ssoma"].includes(usuario?.rol ?? "") &&
+        !["centro", "indicadores"].includes(e.id)
+      )
+        return false;
       return !e.requiereModulo || tieneModulo(usuario, e.requiereModulo);
     }),
   })).filter((g) => g.entradas.length > 0);

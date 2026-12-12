@@ -22,9 +22,11 @@ import {
 } from "./configMantenimiento";
 import LideresYAlcance from "./LideresYAlcance";
 import {
+  CIFRAS_CENTRO_CONFIG,
   guardarConfig,
   leerConfig,
   quienesDanConformidad,
+  type AreaCifraCentro,
   type ConfigMantenimiento,
 } from "./mantenimientoApi";
 import PersonalYTurnos from "./PersonalYTurnos";
@@ -323,6 +325,66 @@ export default function ConfiguracionMantenimiento() {
                 </label>
               ))}
             </div>
+          </section>
+
+          <section
+            aria-label="Áreas del Centro"
+            className="bg-white border border-slate-200 rounded-xl shadow-sm"
+          >
+            <div className="px-5 py-4 border-b border-slate-200">
+              <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">
+                Nuevo
+              </p>
+              <h2 className="text-lg font-semibold text-slate-900">Centro por área</h2>
+              <p className="mt-1 text-sm text-slate-500">
+                Elige a qué área pertenece cada cifra. Cada perfil solo recibe las cifras de su
+                área.
+              </p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2">
+              {CIFRAS_CENTRO_CONFIG.map(({ clave, nombre }) => (
+                <label
+                  key={clave}
+                  className="flex items-center gap-4 border-b border-slate-100 px-5 py-3"
+                >
+                  <span className="min-w-0 flex-1 text-sm font-semibold text-slate-800">
+                    {nombre}
+                  </span>
+                  <select
+                    aria-label={`Área de ${nombre}`}
+                    value={config.centro_areas_por_cifra[clave]}
+                    disabled={!puedeConfigurar || guardando.has("centro_areas_por_cifra")}
+                    onChange={(e) => {
+                      const area = e.target.value as AreaCifraCentro;
+                      void guardar("centro_areas_por_cifra", {
+                        ...config.centro_areas_por_cifra,
+                        [clave]: area,
+                      });
+                    }}
+                    className="min-h-11 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 disabled:bg-slate-50 disabled:text-slate-500"
+                  >
+                    <option value="mecanica">Mecánica</option>
+                    <option value="ssoma">SSOMA</option>
+                  </select>
+                </label>
+              ))}
+            </div>
+            <label className="flex items-start gap-4 px-5 py-4">
+              <span className="flex-1">
+                <b className="block text-sm text-slate-900">Vista resumida para líder de mina</b>
+                <span className="mt-1 block text-xs leading-relaxed text-slate-500">
+                  Apagada: vista completa de las cifras mecánicas de su equipo.
+                </span>
+              </span>
+              <input
+                type="checkbox"
+                aria-label="Vista resumida para líder de mina"
+                checked={config.lider_centro_resumido}
+                disabled={!puedeConfigurar || guardando.has("lider_centro_resumido")}
+                onChange={(e) => void guardar("lider_centro_resumido", e.target.checked)}
+                className="mt-1 h-5 w-5 accent-[#4d7c0f] disabled:opacity-50"
+              />
+            </label>
           </section>
         </>
       )}

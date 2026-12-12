@@ -26,7 +26,10 @@ export const porcentaje = (parte: number, total: number) =>
   total > 0 ? Math.round((parte / total) * 100) : 0;
 
 /** «1 detenida · 2 en mantenimiento», para la tarjeta y el panel de la flota. */
-export function notaDeEstados({ detenidas, en_mantenimiento }: ResumenMantenimiento["estados"]) {
+export function notaDeEstados({
+  detenidas,
+  en_mantenimiento,
+}: NonNullable<ResumenMantenimiento["estados"]>) {
   const partes = [];
   if (detenidas > 0) partes.push(plural(detenidas, "detenida", "detenidas"));
   if (en_mantenimiento > 0) partes.push(`${en_mantenimiento} en mantenimiento`);
@@ -115,7 +118,7 @@ export function avisosDelCentro(
     });
   }
   const ck = resumen.checklists;
-  if (ck && ck.no_aptos_hoy.total > 0) {
+  if (ck?.no_aptos_hoy && ck.no_aptos_hoy.total > 0) {
     avisos.push({
       id: "no-aptos",
       icono: "checklist",
@@ -126,7 +129,7 @@ export function avisosDelCentro(
       destino: { seccion: "checklists", filtros: { resultado: "no_apta" } },
     });
   }
-  if (ck && ck.por_autorizar.total > 0) {
+  if (ck?.por_autorizar && ck.por_autorizar.total > 0) {
     avisos.push({
       id: "por-autorizar",
       icono: "checklist",
@@ -137,7 +140,7 @@ export function avisosDelCentro(
       destino: { seccion: "checklists", filtros: { porAutorizar: true } },
     });
   }
-  if (ck && ck.sin_checklist_hoy.total > 0) {
+  if (ck?.sin_checklist_hoy && ck.sin_checklist_hoy.total > 0) {
     avisos.push({
       id: "sin-checklist",
       icono: "reloj",
@@ -148,7 +151,7 @@ export function avisosDelCentro(
       destino: { seccion: "equipos" },
     });
   }
-  if (resumen.por_importar > 0) {
+  if (resumen.por_importar !== null && resumen.por_importar > 0) {
     avisos.push({
       id: "por-importar",
       icono: "operaciones",
@@ -159,7 +162,7 @@ export function avisosDelCentro(
       destino: { seccion: "equipos" },
     });
   }
-  if (resumen.sin_area > 0) {
+  if (resumen.sin_area !== null && resumen.sin_area > 0) {
     avisos.push({
       id: "sin-area",
       icono: "area",

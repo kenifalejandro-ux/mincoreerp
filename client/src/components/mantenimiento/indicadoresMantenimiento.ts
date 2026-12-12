@@ -41,7 +41,7 @@ export interface BarraSemanal {
   disponibilidad: number | null;
   mttr: number | null;
   mtbf: number | null;
-  fallas: number;
+  fallas: number | null;
 }
 
 /** Una barra de las siete semanas; `valor` null = esa semana no tiene datos. */
@@ -74,17 +74,18 @@ export interface OrdenAntigua {
 
 /** Los bloques que salen de las órdenes de trabajo; null sin ese módulo. */
 export interface BloquesDeOrdenes {
-  unidades_con_mas_fallas: UnidadConFallas[];
-  correctivo_vs_preventivo: { correctivo: number; preventivo: number };
+  unidades_con_mas_fallas: UnidadConFallas[] | null;
+  correctivo_vs_preventivo: { correctivo: number; preventivo: number } | null;
   antiguedad: {
     total: number;
     de_0_a_1_dias: number;
     de_2_a_3_dias: number;
     mas_de_3_dias: number;
     mas_viejas: OrdenAntigua[];
-  };
+  } | null;
   /** `mecanico` null = sin asignar (viene al final). */
-  carga_por_mecanico: { asignado_a: string | null; mecanico: string | null; ordenes: number }[];
+  carga_por_mecanico:
+    { asignado_a: string | null; mecanico: string | null; ordenes: number }[] | null;
 }
 
 export interface FallaFrecuente {
@@ -135,22 +136,28 @@ export function notaDeCostos(c: CostosDelPeriodo): string | null {
 
 export interface Indicadores {
   periodo: { dias: number; desde: string; hasta: string };
-  unidades: number;
-  metas: { disponibilidad: number; preventivo: number; mttr_horas: number; mtbf_horas: number };
-  supuestos: { horas_de_uso_por_dia: number; disponibilidad_aproximada: boolean };
-  cumplimiento_preventivo: ValorConMeta;
-  cumplimiento_historial: CumplimientoHistorial;
+  unidades: number | null;
+  metas: {
+    disponibilidad: number | null;
+    preventivo: number | null;
+    mttr_horas: number | null;
+    mtbf_horas: number | null;
+  };
+  supuestos: { horas_de_uso_por_dia: number; disponibilidad_aproximada: boolean } | null;
+  cumplimiento_preventivo: ValorConMeta | null;
+  cumplimiento_historial: CumplimientoHistorial | null;
   /** null sin el módulo Órdenes de trabajo. */
   tarjetas: {
-    disponibilidad: TarjetaConVariacion;
-    mttr: TarjetaConVariacion & { reparaciones: number };
-    mtbf: TarjetaConVariacion & { fallas: number };
+    disponibilidad: TarjetaConVariacion | null;
+    mttr: (TarjetaConVariacion & { reparaciones: number }) | null;
+    mtbf: (TarjetaConVariacion & { fallas: number }) | null;
   } | null;
-  horas_perdidas?: number;
+  horas_perdidas?: number | null;
   barras: BarraSemanal[] | null;
   disponibilidad_por_area: DisponibilidadDeArea[] | null;
   ordenes: BloquesDeOrdenes | null;
   costos: CostosDelPeriodo | null;
+  vista_lider_resumida: boolean;
   /** null sin el módulo Checklists. */
   checklists: { fallas_frecuentes: FallaFrecuente[] } | null;
 }

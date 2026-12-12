@@ -190,22 +190,23 @@ export const leerAlcanceResuelto = (liderId: string) =>
   leer<AlcanceResuelto>(`/lideres/${liderId}/alcance/resuelto`);
 
 export interface ResumenMantenimiento {
-  total: number;
-  propios: number;
-  alquilados: number;
-  sin_area: number;
-  areas: AreaMantenimiento[];
+  total: number | null;
+  propios: number | null;
+  alquilados: number | null;
+  sin_area: number | null;
+  areas: AreaMantenimiento[] | null;
   /** Unidades que registró Operaciones (Flota) y Mantenimiento aún no completó. 0 sin Flota. */
-  por_importar: number;
+  por_importar: number | null;
   /** La meta de Configuración: tiñe cada área en el Centro. */
   meta_disponibilidad: number;
-  estados: { operativas: number; en_mantenimiento: number; detenidas: number };
+  estados: { operativas: number; en_mantenimiento: number; detenidas: number } | null;
   /** Solo las áreas con equipos, por nombre; «sin área» al final. */
-  estado_por_area: AreaDelCentro[];
+  estado_por_area: AreaDelCentro[] | null;
   /** null si la persona no tiene Órdenes de trabajo. */
   ordenes: OrdenesDelCentro | null;
   /** null si la persona no tiene Checklists. */
   checklists: ChecklistsDelCentro | null;
+  vista_lider_resumida: boolean;
 }
 
 export interface UnidadDelCentro {
@@ -231,12 +232,13 @@ export interface OrdenSinMecanico {
   urgente: boolean;
 }
 export interface OrdenesDelCentro {
-  abiertas: number;
-  urgentes: number;
+  abiertas: number | null;
+  urgentes: number | null;
+  ordenes_de_checklist?: number | null;
   /** Completadas que esperan conformidad; solo viene con la regla encendida. */
-  por_conformar?: Aviso<{ id: number; unidad: string | null; titulo: string }>;
-  sin_mecanico: Aviso<OrdenSinMecanico> & { urgentes: number };
-  del_mes: { correctivo: number; preventivo: number };
+  por_conformar?: Aviso<{ id: number; unidad: string | null; titulo: string }> | null;
+  sin_mecanico: (Aviso<OrdenSinMecanico> & { urgentes: number }) | null;
+  del_mes: { correctivo: number; preventivo: number } | null;
 }
 export interface ChecklistDelCentro {
   id: number;
@@ -244,10 +246,10 @@ export interface ChecklistDelCentro {
   fallas: string | null;
 }
 export interface ChecklistsDelCentro {
-  hechos_hoy: number;
-  sin_checklist_hoy: Aviso<string>;
-  no_aptos_hoy: Aviso<ChecklistDelCentro>;
-  por_autorizar: Aviso<ChecklistDelCentro>;
+  hechos_hoy: number | null;
+  sin_checklist_hoy: Aviso<string> | null;
+  no_aptos_hoy: Aviso<ChecklistDelCentro> | null;
+  por_autorizar: Aviso<ChecklistDelCentro> | null;
 }
 export const indicadoresMantenimiento = (filtros: FiltrosDeIndicadores) =>
   leer<Indicadores>(`/indicadores${consultaDe(filtros)}`);
@@ -285,7 +287,33 @@ export interface ConfigMantenimiento {
   tarifa_hora: number | null;
   /** Soles al mes; null = sin presupuesto. */
   presupuesto_mensual: number | null;
+  centro_areas_por_cifra: Record<ClaveCifraCentro, AreaCifraCentro>;
+  lider_centro_resumido: boolean;
 }
+
+export const CIFRAS_CENTRO_CONFIG = [
+  { clave: "estado_unidades", nombre: "Estado de unidades" },
+  { clave: "ordenes_abiertas", nombre: "Órdenes abiertas y urgentes" },
+  { clave: "ordenes_sin_mecanico", nombre: "Órdenes sin mecánico" },
+  { clave: "ordenes_por_conformar", nombre: "Órdenes por conformar" },
+  { clave: "ordenes_del_mes", nombre: "Órdenes del mes" },
+  { clave: "carga_por_mecanico", nombre: "Carga por mecánico" },
+  { clave: "disponibilidad", nombre: "Disponibilidad" },
+  { clave: "mttr", nombre: "MTTR" },
+  { clave: "mtbf", nombre: "MTBF" },
+  { clave: "horas_perdidas", nombre: "Horas perdidas" },
+  { clave: "unidades_con_mas_fallas", nombre: "Unidades con más fallas" },
+  { clave: "correctivo_vs_preventivo", nombre: "Correctivo vs. preventivo" },
+  { clave: "cumplimiento_mp", nombre: "Cumplimiento MP1-MP3" },
+  { clave: "checklists_hechos_hoy", nombre: "Checklists hechos hoy" },
+  { clave: "checklists_sin_hoy", nombre: "Unidades sin checklist hoy" },
+  { clave: "unidad_no_apta_estado", nombre: "Estado de unidad no apta" },
+  { clave: "unidad_no_apta_motivo", nombre: "Motivo de unidad no apta" },
+  { clave: "salidas_por_autorizar", nombre: "Salidas por autorizar" },
+  { clave: "ordenes_de_checklist", nombre: "Órdenes originadas en checklist" },
+] as const;
+export type ClaveCifraCentro = (typeof CIFRAS_CENTRO_CONFIG)[number]["clave"];
+export type AreaCifraCentro = "mecanica" | "ssoma";
 export const leerConfig = () => leer<ConfigMantenimiento>("/config");
 /** Se manda solo lo que cambia; devuelve cómo quedó. Solo el admin. */
 export const guardarConfig = (cambios: Partial<ConfigMantenimiento>) =>

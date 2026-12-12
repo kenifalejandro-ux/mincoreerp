@@ -13,6 +13,7 @@
  * equipo); quitar un equipo guarda además el motivo.
  */
 import { Router, type NextFunction, type Request, type Response } from "express";
+import type { PoolClient } from "pg";
 import { z } from "zod";
 
 import { withTenant } from "../../server/config/database";
@@ -37,11 +38,13 @@ import { registrarAuditoria } from "../../server/services/platformAudit.service"
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
+import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { tieneModulo } from "../../server/shared/utils/modulos";
 import { getTenantId } from "../../server/shared/utils/request";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { actividadReciente } from "./mantenimiento.actividad";
+import { areasDePerfil, cifraVisible, type CifraCentro } from "./mantenimiento.cifras";
 import { indicadoresDeMantenimiento } from "./mantenimiento.indicadores";
 import { recursosDeAlmacen, recursosDeIperc, resumenDeIperc } from "./mantenimiento.recursos";
 import "../../server/services/mantenimientoHistorial.worker";
@@ -56,15 +59,72 @@ const escribe = requireRole("admin", "operador");
 /** Las reglas y las metas las decide el administrador; las demás personas con el módulo las miran. */
 const soloAdmin = requireRole("admin");
 
-// El líder solo consulta su resumen y sus indicadores; no obtiene lecturas generales del ecosistema.
+const perfilesConArea = new Set(["jefe_mantenimiento", "leader_mina", "supervisor_ssoma"]);
+const cifrasDeOrdenes: CifraCentro[] = [
+  "ordenes_abiertas",
+  "ordenes_sin_mecanico",
+  "ordenes_por_conformar",
+  "ordenes_del_mes",
+  "carga_por_mecanico",
+  "disponibilidad",
+  "mttr",
+  "mtbf",
+  "horas_perdidas",
+  "unidades_con_mas_fallas",
+  "correctivo_vs_preventivo",
+  "ordenes_de_checklist",
+];
+const cifrasDeChecklists: CifraCentro[] = [
+  "checklists_hechos_hoy",
+  "checklists_sin_hoy",
+  "unidad_no_apta_estado",
+  "unidad_no_apta_motivo",
+  "salidas_por_autorizar",
+];
+const areasPermitidasDe = (rol: string | undefined) =>
+  perfilesConArea.has(rol ?? "") ? areasDePerfil(rol) : undefined;
+const visiblePara = (
+  cifra: CifraCentro,
+  areas: ReturnType<typeof areasDePerfil>,
+  areasPorCifra: Parameters<typeof cifraVisible>[1]
+) => cifraVisible(cifra, areasPorCifra, areas);
+
+async function fuentesSegunPerfil(
+  client: PoolClient,
+  tenantId: string,
+  rol: string | undefined,
+  areas: ReturnType<typeof areasDePerfil>,
+  areasPorCifra: Parameters<typeof cifraVisible>[1]
+) {
+  if (!perfilesConArea.has(rol ?? "")) return null;
+  const necesitaOrdenes =
+    areas === null || cifrasDeOrdenes.some((c) => visiblePara(c, areas, areasPorCifra));
+  const necesitaChecklists =
+    areas === null ||
+    cifrasDeChecklists.some((c) => visiblePara(c, areas, areasPorCifra)) ||
+    visiblePara("estado_unidades", areas, areasPorCifra);
+  const [conOrdenes, conChecklists] = await Promise.all([
+    necesitaOrdenes ? empresaTieneModulo(client, tenantId, "ordenes_trabajo") : false,
+    necesitaChecklists ? empresaTieneModulo(client, tenantId, "checklists") : false,
+  ]);
+  return { conOrdenes, conChecklists };
+}
+
+// Los perfiles de consulta no obtienen lecturas generales del ecosistema.
 router.use((req: Request, _res: Response, next: NextFunction) => {
+  const rol = req.usuario?.rol;
   if (
-    req.usuario?.rol === "leader_mina" &&
+    (rol === "leader_mina" || rol === "supervisor_ssoma") &&
     (req.method !== "GET" || !["/resumen", "/indicadores"].includes(req.path))
   ) {
-    return next(
-      new AppError(403, "Solo puedes consultar el Centro y los Indicadores de tu equipo")
-    );
+    return next(new AppError(403, "Solo puedes consultar el Centro y los Indicadores de tu área"));
+  }
+  if (
+    (rol === "mecanico" || rol === "conductor_mina") &&
+    req.method === "GET" &&
+    ["/resumen", "/indicadores"].includes(req.path)
+  ) {
+    return next(new AppError(403, "Tu perfil no tiene acceso al Centro ni a los Indicadores"));
   }
   next();
 });
@@ -111,6 +171,148 @@ const fuentesDe = (req: Request) => ({
   conOrdenes: tieneModulo(req.usuario, "ordenes_trabajo"),
   conChecklists: req.usuario?.rol !== "leader_mina" && tieneModulo(req.usuario, "checklists"),
 });
+
+type ResumenCentroServidor = Awaited<ReturnType<MantenimientoService["resumen"]>>;
+
+function filtrarResumenCentro(
+  resumen: ResumenCentroServidor,
+  areas: ReturnType<typeof areasDePerfil> | undefined,
+  areasPorCifra: Parameters<typeof cifraVisible>[1],
+  vistaLiderResumida: boolean
+) {
+  if (areas === undefined || areas === null) {
+    return { ...resumen, vista_lider_resumida: false };
+  }
+  const mostrar = (cifra: CifraCentro) => visiblePara(cifra, areas, areasPorCifra);
+  const unidadVisible = mostrar("estado_unidades");
+  const ordenes = resumen.ordenes
+    ? {
+        ...resumen.ordenes,
+        abiertas: mostrar("ordenes_abiertas") ? resumen.ordenes.abiertas : null,
+        urgentes: mostrar("ordenes_abiertas") ? resumen.ordenes.urgentes : null,
+        sin_mecanico:
+          mostrar("ordenes_sin_mecanico") && !vistaLiderResumida
+            ? resumen.ordenes.sin_mecanico
+            : null,
+        por_conformar:
+          mostrar("ordenes_por_conformar") && !vistaLiderResumida
+            ? (resumen.ordenes.por_conformar ?? null)
+            : null,
+        del_mes: mostrar("ordenes_del_mes") ? resumen.ordenes.del_mes : null,
+        ordenes_de_checklist:
+          mostrar("ordenes_de_checklist") && !vistaLiderResumida
+            ? resumen.ordenes.ordenes_de_checklist
+            : null,
+      }
+    : null;
+  const checklists = resumen.checklists
+    ? {
+        hechos_hoy: mostrar("checklists_hechos_hoy") ? resumen.checklists.hechos_hoy : null,
+        sin_checklist_hoy: mostrar("checklists_sin_hoy")
+          ? resumen.checklists.sin_checklist_hoy
+          : null,
+        no_aptos_hoy:
+          mostrar("unidad_no_apta_estado") || mostrar("unidad_no_apta_motivo")
+            ? {
+                ...resumen.checklists.no_aptos_hoy,
+                casos:
+                  mostrar("unidad_no_apta_motivo") && !vistaLiderResumida
+                    ? resumen.checklists.no_aptos_hoy.casos
+                    : resumen.checklists.no_aptos_hoy.casos.map((caso) => ({
+                        ...caso,
+                        fallas: null,
+                      })),
+              }
+            : null,
+        por_autorizar:
+          mostrar("salidas_por_autorizar") && !vistaLiderResumida
+            ? resumen.checklists.por_autorizar
+            : null,
+      }
+    : null;
+  return {
+    ...resumen,
+    total: unidadVisible ? resumen.total : null,
+    propios: unidadVisible ? resumen.propios : null,
+    alquilados: unidadVisible ? resumen.alquilados : null,
+    sin_area: unidadVisible ? resumen.sin_area : null,
+    areas: unidadVisible && !vistaLiderResumida ? resumen.areas : null,
+    por_importar: areas === undefined || areas === null ? resumen.por_importar : null,
+    estados: unidadVisible ? resumen.estados : null,
+    estado_por_area: unidadVisible && !vistaLiderResumida ? resumen.estado_por_area : null,
+    ordenes,
+    checklists: vistaLiderResumida ? null : checklists,
+    vista_lider_resumida: vistaLiderResumida,
+  };
+}
+
+type IndicadoresServidor = Awaited<ReturnType<typeof indicadoresDeMantenimiento>>;
+
+function filtrarIndicadores(
+  datos: IndicadoresServidor,
+  areas: ReturnType<typeof areasDePerfil> | undefined,
+  areasPorCifra: Parameters<typeof cifraVisible>[1],
+  vistaLiderResumida: boolean
+) {
+  if (areas === undefined || areas === null) {
+    return { ...datos, vista_lider_resumida: false };
+  }
+  const mostrar = (cifra: CifraCentro) => visiblePara(cifra, areas, areasPorCifra);
+  const disponibilidad = mostrar("disponibilidad");
+  const mttr = mostrar("mttr");
+  const mtbf = mostrar("mtbf");
+  const cumplimientoMp = mostrar("cumplimiento_mp");
+  const tarjetas = datos.tarjetas
+    ? {
+        disponibilidad: disponibilidad ? datos.tarjetas.disponibilidad : null,
+        mttr: mttr ? datos.tarjetas.mttr : null,
+        mtbf: mtbf ? datos.tarjetas.mtbf : null,
+      }
+    : null;
+  const indicadoresOrdenes = datos.ordenes
+    ? {
+        unidades_con_mas_fallas: mostrar("unidades_con_mas_fallas")
+          ? datos.ordenes.unidades_con_mas_fallas
+          : null,
+        correctivo_vs_preventivo: mostrar("correctivo_vs_preventivo")
+          ? datos.ordenes.correctivo_vs_preventivo
+          : null,
+        antiguedad: mostrar("ordenes_abiertas") ? datos.ordenes.antiguedad : null,
+        carga_por_mecanico: mostrar("carga_por_mecanico") ? datos.ordenes.carga_por_mecanico : null,
+      }
+    : null;
+  const horasPerdidas = "horas_perdidas" in datos ? datos.horas_perdidas : null;
+  return {
+    ...datos,
+    unidades: mostrar("estado_unidades") ? datos.unidades : null,
+    metas: {
+      disponibilidad: disponibilidad ? datos.metas.disponibilidad : null,
+      preventivo: cumplimientoMp ? datos.metas.preventivo : null,
+      mttr_horas: mttr ? datos.metas.mttr_horas : null,
+      mtbf_horas: mtbf ? datos.metas.mtbf_horas : null,
+    },
+    cumplimiento_preventivo: cumplimientoMp ? datos.cumplimiento_preventivo : null,
+    cumplimiento_historial: cumplimientoMp ? datos.cumplimiento_historial : null,
+    tarjetas,
+    horas_perdidas: mostrar("horas_perdidas") ? horasPerdidas : null,
+    costos: null,
+    barras:
+      vistaLiderResumida || !(disponibilidad || mttr || mtbf)
+        ? null
+        : (datos.barras?.map((barra) => ({
+            ...barra,
+            disponibilidad: disponibilidad ? barra.disponibilidad : null,
+            mttr: mttr ? barra.mttr : null,
+            mtbf: mtbf ? barra.mtbf : null,
+            fallas: mtbf ? barra.fallas : null,
+          })) ?? null),
+    disponibilidad_por_area: disponibilidad ? datos.disponibilidad_por_area : null,
+    ordenes: vistaLiderResumida ? null : indicadoresOrdenes,
+    checklists: !mostrar("unidad_no_apta_motivo") || vistaLiderResumida ? null : datos.checklists,
+    supuestos: mtbf ? datos.supuestos : null,
+    vista_lider_resumida: vistaLiderResumida,
+  };
+}
 
 router.get(
   "/equipos",
@@ -268,18 +470,27 @@ router.get(
   "/resumen",
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
-    res.json(
-      await withTenant(tenantId, async (client) =>
-        service.resumen(
+    const rol = req.usuario?.rol;
+    const areas = areasPermitidasDe(rol);
+    const resultado = await withTenant(tenantId, async (client) => {
+      const config = await service.obtenerConfig(client, tenantId);
+      const fuentes =
+        (await fuentesSegunPerfil(
           client,
           tenantId,
-          fuentesDe(req),
-          req.usuario?.rol === "leader_mina"
-            ? await visibilidadDe(client, tenantId, req.usuario)
-            : null
-        )
-      )
-    );
+          rol,
+          areas ?? null,
+          config.centro_areas_por_cifra
+        )) ?? fuentesDe(req);
+      const alcance =
+        rol === "leader_mina" ? await visibilidadDe(client, tenantId, req.usuario!) : null;
+      const resumen = await service.resumen(client, tenantId, fuentes, alcance);
+      const vistaLiderResumida = rol === "leader_mina" && config.lider_centro_resumido;
+      return {
+        ...filtrarResumenCentro(resumen, areas, config.centro_areas_por_cifra, vistaLiderResumida),
+      };
+    });
+    res.json(resultado);
   })
 );
 
@@ -299,21 +510,35 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
     const filtros = req.validatedQuery as z.infer<typeof filtrosIndicadoresSchema>;
-    res.json(
-      await withTenant(tenantId, async (client) => {
-        const visibilidad =
-          req.usuario?.rol === "leader_mina"
-            ? await visibilidadDe(client, tenantId, req.usuario)
-            : null;
-        return indicadoresDeMantenimiento(
+    const rol = req.usuario?.rol;
+    const areas = areasPermitidasDe(rol);
+    const resultado = await withTenant(tenantId, async (client) => {
+      const config = await service.obtenerConfig(client, tenantId);
+      const fuentes =
+        (await fuentesSegunPerfil(
           client,
           tenantId,
-          filtros as Parameters<typeof indicadoresDeMantenimiento>[2],
-          fuentesDe(req),
-          visibilidad?.equipoIds
-        );
-      })
-    );
+          rol,
+          areas ?? null,
+          config.centro_areas_por_cifra
+        )) ?? fuentesDe(req);
+      const visibilidad =
+        rol === "leader_mina" ? await visibilidadDe(client, tenantId, req.usuario!) : null;
+      const indicadores = await indicadoresDeMantenimiento(
+        client,
+        tenantId,
+        filtros as Parameters<typeof indicadoresDeMantenimiento>[2],
+        fuentes,
+        visibilidad?.equipoIds
+      );
+      return filtrarIndicadores(
+        indicadores,
+        areas,
+        config.centro_areas_por_cifra,
+        rol === "leader_mina" && config.lider_centro_resumido
+      );
+    });
+    res.json(resultado);
   })
 );
 

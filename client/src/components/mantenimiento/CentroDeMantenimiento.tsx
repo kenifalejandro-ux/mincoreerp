@@ -30,6 +30,7 @@ import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 
 /** Cuántas columnas llevan las cifras de arriba según cuántas se muestran. */
 const COLUMNAS: Record<number, string> = {
+  1: "xl:grid-cols-1",
   2: "xl:grid-cols-2",
   3: "xl:grid-cols-3",
   4: "xl:grid-cols-4",
@@ -39,12 +40,14 @@ export default function CentroDeMantenimiento({
   resumen,
   error,
   vistaLider = false,
+  vistaSsoma = false,
   onIr,
   onAbrirArea,
 }: {
   resumen: ResumenMantenimiento | null;
   error: string | null;
   vistaLider?: boolean;
+  vistaSsoma?: boolean;
   onIr: (destino: DestinoDelCentro) => void;
   onAbrirArea: (area: string) => void;
 }) {
@@ -52,6 +55,20 @@ export default function CentroDeMantenimiento({
   const puedeAsignar = usePuedeEscribir("ordenes_trabajo");
   const ordenes = resumen?.ordenes ?? null;
   const checklists = resumen?.checklists ?? null;
+  const vistaRestringida = vistaLider || vistaSsoma;
+  const resumenLider = vistaLider && resumen?.vista_lider_resumida;
+  const puedeVerResumenUnidades = resumen?.total !== null && resumen?.total !== undefined;
+  const puedeVerEstado = resumen?.estados !== null && resumen?.estados !== undefined;
+  const puedeVerOrdenes = ordenes?.abiertas !== null && ordenes?.abiertas !== undefined;
+  const puedeVerAvisos =
+    resumen !== null &&
+    (resumen.sin_area !== null ||
+      resumen.por_importar !== null ||
+      ordenes?.sin_mecanico != null ||
+      ordenes?.por_conformar != null ||
+      checklists?.no_aptos_hoy != null ||
+      checklists?.por_autorizar != null ||
+      checklists?.sin_checklist_hoy != null);
   const aEquipos = () => onIr({ seccion: "equipos" });
   const aOrdenes = () => onIr({ seccion: "ordenes" });
 
@@ -60,18 +77,23 @@ export default function CentroDeMantenimiento({
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">
-            Mantenimiento / {vistaLider ? "Resumen de tu equipo" : "Centro de mantenimiento"}
+            Mantenimiento /{" "}
+            {vistaSsoma
+              ? "Centro SSOMA"
+              : vistaLider
+                ? "Resumen de tu equipo"
+                : "Centro de mantenimiento"}
           </p>
           <h1 className="text-3xl font-semibold text-slate-900 mt-1">
             {saludoSegunHora(ahora.getHours())}
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            {vistaLider
+            {resumenLider
               ? `Cifras de tu alcance al ${fechaLarga(ahora)}.`
               : `Situación de tus unidades al ${fechaLarga(ahora)}.`}
           </p>
         </div>
-        {!vistaLider && (
+        {!vistaLider && !vistaSsoma && (
           <div className="flex flex-wrap items-center gap-2">
             {ordenes && (
               <button
@@ -103,7 +125,7 @@ export default function CentroDeMantenimiento({
         </p>
       )}
 
-      {resumen && resumen.total === 0 && !vistaLider && (
+      {resumen && resumen.total === 0 && !vistaLider && !vistaSsoma && (
         <section className="bg-white border border-slate-200 rounded-xl shadow-sm p-8 text-center">
           <span className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-[#BADC1E]/25 text-[#3f6212]">
             <Truck size={22} />
@@ -121,26 +143,32 @@ export default function CentroDeMantenimiento({
         </section>
       )}
 
-      {vistaLider && resumen && (
+      {resumenLider && resumen && (
         <section aria-label="Resumen del equipo" className="space-y-4">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
-            <Tarjeta
-              etiqueta="Unidades de tu alcance"
-              valor={resumen.total}
-              nota={`${resumen.estados.operativas} operativas · ${resumen.estados.en_mantenimiento} en mantenimiento · ${resumen.estados.detenidas} detenidas`}
-              Icono={Tractor}
-              tono="green"
-            />
-            {ordenes && (
+            {puedeVerResumenUnidades && (
+              <Tarjeta
+                etiqueta="Unidades de tu alcance"
+                valor={resumen.total!}
+                nota={
+                  resumen.estados
+                    ? `${resumen.estados.operativas} operativas · ${resumen.estados.en_mantenimiento} en mantenimiento · ${resumen.estados.detenidas} detenidas`
+                    : "Unidades de tu alcance"
+                }
+                Icono={Tractor}
+                tono="green"
+              />
+            )}
+            {puedeVerOrdenes && (
               <Tarjeta
                 etiqueta="Órdenes abiertas"
-                valor={ordenes.abiertas}
-                nota={notaDeUrgentes(ordenes.urgentes)}
+                valor={ordenes.abiertas!}
+                nota={ordenes.urgentes === null ? "" : notaDeUrgentes(ordenes.urgentes)}
                 Icono={Wrench}
                 tono="amber"
               />
             )}
-            {ordenes && (
+            {ordenes?.del_mes && (
               <article className="rounded-xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
                 <h2 className="text-xs font-semibold text-slate-500">Órdenes de este mes</h2>
                 <p className="mt-2 text-sm text-slate-700">
@@ -152,6 +180,11 @@ export default function CentroDeMantenimiento({
               </article>
             )}
           </div>
+          {resumenLider && !puedeVerResumenUnidades && !puedeVerOrdenes && !ordenes?.del_mes && (
+            <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
+              No hay cifras disponibles para tu perfil.
+            </p>
+          )}
           {resumen.total === 0 && (
             <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-500">
               No hay unidades dentro de tu alcance.
@@ -160,30 +193,89 @@ export default function CentroDeMantenimiento({
         </section>
       )}
 
-      {!vistaLider && resumen && resumen.total > 0 && (
+      {vistaSsoma && resumen && (
+        <section
+          aria-label="Indicadores SSOMA"
+          className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4"
+        >
+          {checklists?.hechos_hoy !== null && checklists?.hechos_hoy !== undefined && (
+            <Tarjeta
+              etiqueta="Checklists de hoy"
+              valor={checklists.hechos_hoy}
+              nota="Revisiones registradas hoy"
+              Icono={ClipboardCheck}
+              tono="blue"
+            />
+          )}
+          {checklists?.sin_checklist_hoy && (
+            <Tarjeta
+              etiqueta="Pendientes de checklist"
+              valor={checklists.sin_checklist_hoy.total}
+              nota="Unidades sin revisión hoy"
+              Icono={Clock}
+              tono="amber"
+            />
+          )}
+          {checklists?.no_aptos_hoy && (
+            <Tarjeta
+              etiqueta="Unidades no aptas"
+              valor={checklists.no_aptos_hoy.total}
+              nota="Registradas hoy"
+              Icono={ClipboardCheck}
+              tono="red"
+            />
+          )}
+          {checklists?.por_autorizar && (
+            <Tarjeta
+              etiqueta="Salidas por autorizar"
+              valor={checklists.por_autorizar.total}
+              nota="Checklists pendientes"
+              Icono={Clock}
+              tono="amber"
+            />
+          )}
+          {(!checklists ||
+            (checklists.hechos_hoy === null &&
+              checklists.sin_checklist_hoy === null &&
+              checklists.no_aptos_hoy === null &&
+              checklists.por_autorizar === null)) && (
+            <p className="text-sm text-slate-500">No hay cifras SSOMA disponibles.</p>
+          )}
+        </section>
+      )}
+
+      {!resumenLider && !vistaSsoma && resumen && puedeVerResumenUnidades && resumen.total! > 0 && (
         <>
           <section
             aria-label="Resumen del mantenimiento"
             className={`grid grid-cols-1 sm:grid-cols-2 gap-4 ${
-              COLUMNAS[2 + (ordenes ? 1 : 0) + (checklists ? 1 : 0)]
+              COLUMNAS[
+                [
+                  puedeVerEstado,
+                  puedeVerOrdenes,
+                  checklists?.hechos_hoy !== null && checklists?.hechos_hoy !== undefined,
+                ].filter(Boolean).length
+              ]
             }`}
           >
-            <Tarjeta
-              etiqueta="Unidades operativas"
-              valor={`${resumen.estados.operativas} de ${resumen.total}`}
-              nota={notaDeEstados(resumen.estados)}
-              Icono={Tractor}
-              tono="green"
-              onClick={aEquipos}
-            />
-            {ordenes && (
+            {puedeVerEstado && (
+              <Tarjeta
+                etiqueta="Unidades operativas"
+                valor={`${resumen.estados!.operativas} de ${resumen.total}`}
+                nota={notaDeEstados(resumen.estados!)}
+                Icono={Tractor}
+                tono="green"
+                onClick={aEquipos}
+              />
+            )}
+            {puedeVerOrdenes && (
               <Tarjeta
                 etiqueta="Órdenes abiertas"
-                valor={ordenes.abiertas}
-                nota={notaDeUrgentes(ordenes.urgentes)}
+                valor={ordenes.abiertas!}
+                nota={ordenes.urgentes === null ? "" : notaDeUrgentes(ordenes.urgentes)}
                 Icono={Wrench}
                 tono="amber"
-                onClick={aOrdenes}
+                onClick={vistaLider ? undefined : aOrdenes}
               />
             )}
             <Tarjeta
@@ -193,33 +285,45 @@ export default function CentroDeMantenimiento({
               Icono={Clock}
               tono="red"
             />
-            {checklists && (
-              <Tarjeta
-                etiqueta="Checklists de hoy"
-                valor={`${checklists.hechos_hoy} de ${resumen.total}`}
-                nota={notaDeSinChecklist(checklists.sin_checklist_hoy.total)}
-                Icono={ClipboardCheck}
-                tono="blue"
-                onClick={() => onIr({ seccion: "checklists" })}
-              />
-            )}
+            {checklists?.hechos_hoy !== null &&
+              checklists?.hechos_hoy !== undefined &&
+              resumen.total !== null && (
+                <Tarjeta
+                  etiqueta="Checklists de hoy"
+                  valor={`${checklists.hechos_hoy} de ${resumen.total}`}
+                  nota={
+                    checklists.sin_checklist_hoy
+                      ? notaDeSinChecklist(checklists.sin_checklist_hoy.total)
+                      : "Revisiones registradas hoy"
+                  }
+                  Icono={ClipboardCheck}
+                  tono="blue"
+                  onClick={() => onIr({ seccion: "checklists" })}
+                />
+              )}
           </section>
 
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)] gap-4">
-            <RequierenAtencion avisos={avisosDelCentro(resumen, puedeAsignar)} onIr={onIr} />
-            <EstadoDeLaFlota resumen={resumen} />
-          </div>
+          {puedeVerAvisos && (
+            <RequierenAtencion
+              avisos={avisosDelCentro(resumen, puedeAsignar)}
+              onIr={onIr}
+              soloLectura={vistaLider}
+            />
+          )}
+          {puedeVerEstado && <EstadoDeLaFlota resumen={resumen} />}
 
-          <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-4">
-            <ActividadDelTurno />
-            {ordenes ? (
-              <OrdenesPorTipo delMes={ordenes.del_mes} onVer={aOrdenes} />
-            ) : (
-              <UnidadesPorEstado estados={resumen.estados} />
-            )}
-          </div>
+          {!vistaRestringida && (
+            <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-4">
+              <ActividadDelTurno />
+              {ordenes?.del_mes ? (
+                <OrdenesPorTipo delMes={ordenes.del_mes} onVer={aOrdenes} />
+              ) : (
+                puedeVerEstado && <UnidadesPorEstado estados={resumen.estados} />
+              )}
+            </div>
+          )}
 
-          <EstadoPorArea resumen={resumen} onAbrir={onAbrirArea} />
+          <EstadoPorArea resumen={resumen} onAbrir={onAbrirArea} soloLectura={vistaLider} />
         </>
       )}
 

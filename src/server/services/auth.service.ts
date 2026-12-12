@@ -164,7 +164,7 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   // les suma su módulo. Órdenes de trabajo queda en nivel «consultas» en perfilesDefaults.
   conductor_mina: ["checklists", "ordenes_trabajo"],
   leader_mina: ["checklists", "ordenes_trabajo", "mantenimiento"],
-  supervisor_ssoma: [],
+  supervisor_ssoma: ["mantenimiento"],
   // Jefe de mantenimiento (F3): opera las órdenes; Mantenimiento y Almacén nacen en «Consultas» (ver perfilesDefaults).
   jefe_mantenimiento: ["ordenes_trabajo", "mantenimiento", "repuestos"],
 };

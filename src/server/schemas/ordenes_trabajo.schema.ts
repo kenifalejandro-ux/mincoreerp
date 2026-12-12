@@ -14,6 +14,13 @@ const horaDelTrabajo = z
 const textoDeTarea = z.string().trim().min(1, "Escribe la tarea").max(300);
 const tareaNueva = z.object({ descripcion: textoDeTarea, hecha: z.boolean().default(false) });
 const idDeTarea = z.number().int().positive().max(2_000_000_000);
+const fechaDia = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha va como AAAA-MM-DD")
+  .refine((v) => {
+    const fecha = new Date(`${v}T00:00:00.000Z`);
+    return Number.isFinite(fecha.getTime()) && fecha.toISOString().slice(0, 10) === v;
+  }, "La fecha no existe");
 
 export const cambiarTareasSchema = z.object({
   agregar: z.array(tareaNueva).max(50, "Una orden admite hasta 50 tareas").default([]),
@@ -44,6 +51,7 @@ export const crearOrdenTrabajoSchema = z
     prioridad: z.enum(["baja", "media", "alta", "urgente"]).default("media"),
     iperc_id: z.number().int().positive().optional(),
     fecha_programada: z.string().min(1).optional(),
+    fecha_limite: fechaDia.optional(),
     // Dueño de la OT -- distinto de quién la abrió (ver migrations/0051).
     // Opcional: una OT puede crearse sin asignar todavía.
     asignado_a: z.string().uuid().optional(),
@@ -75,6 +83,7 @@ export const actualizarOrdenTrabajoSchema = z.object({
   prioridad: z.enum(["baja", "media", "alta", "urgente"]),
   iperc_id: z.number().int().positive().optional(),
   fecha_programada: z.string().min(1).optional(),
+  fecha_limite: fechaDia.nullable().optional(),
   // Omitirlo en un PUT lo deja en NULL (desasigna) -- mismo criterio que
   // iperc_id arriba.
   asignado_a: z.string().uuid().optional(),

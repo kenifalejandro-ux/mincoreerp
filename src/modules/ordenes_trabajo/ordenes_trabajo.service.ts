@@ -52,6 +52,10 @@ export const OrdenesTrabajoService = {
     return resumenDeOrdenes(client, tenantId, visibilidad);
   },
 
+  resumenDelMecanico(client: PoolClient, tenantId: string, mecanicoId: string) {
+    return OrdenesTrabajoRepository.resumenDelMecanico(client, tenantId, mecanicoId);
+  },
+
   mecanicos(client: PoolClient, tenantId: string) {
     return mecanicosConCarga(client, tenantId);
   },
