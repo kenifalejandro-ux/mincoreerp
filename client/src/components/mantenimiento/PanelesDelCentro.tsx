@@ -35,6 +35,7 @@ const PUNTO: Record<TonoDeArea, string> = {
   green: "bg-[#84cc16]",
   amber: "bg-amber-500",
   red: "bg-red-600",
+  slate: "bg-slate-400",
 };
 const BARRA: Record<ColorDeBarra, string> = {
   operativa: "bg-[#84cc16]",

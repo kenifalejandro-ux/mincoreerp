@@ -471,6 +471,12 @@ describe("Centro: cifras y estado por área", () => {
     );
   });
 
+  it("muestra la disponibilidad sin comparar con una meta ausente", () => {
+    expect(
+      resumenDeArea({ area_id: 7, nombre: "Taller", unidades: [unidad()] }, null)
+    ).toMatchObject({ nombre: "Taller", disponibilidad: 100, tono: "slate" });
+  });
+
   it("una barra por unidad; la alquilada va en gris aunque esté detenida", () => {
     const barras = barrasDeArea([
       unidad(),
