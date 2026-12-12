@@ -149,6 +149,11 @@ const jsonBulkMiddleware = express.json({
   verify: guardarBodyCrudo,
 }) as unknown as RequestHandler;
 
+const jsonFirmaMiddleware = express.json({
+  limit: "256kb",
+  verify: guardarBodyCrudo,
+}) as unknown as RequestHandler;
+
 /** Las rutas de carga masiva son, por convención del Contrato de Módulo,
  *  las que terminan en `/bulk` (hoy: repuestos y documentos). Se resuelve
  *  por path y no por una lista de rutas para que un módulo nuevo que siga
@@ -158,9 +163,11 @@ function esRutaDeCargaMasiva(path: string): boolean {
 }
 
 const jsonPorRuta: RequestHandler = (req, res, next) =>
-  esRutaDeCargaMasiva(req.path)
-    ? jsonBulkMiddleware(req, res, next)
-    : jsonMiddleware(req, res, next);
+  req.method === "POST" && req.path.endsWith("/dibujada")
+    ? jsonFirmaMiddleware(req, res, next)
+    : esRutaDeCargaMasiva(req.path)
+      ? jsonBulkMiddleware(req, res, next)
+      : jsonMiddleware(req, res, next);
 
 // ── El tope de filas de /bulk va ANTES de zod ────────────────────────────
 //

@@ -32,9 +32,15 @@ export function moduloPorDefectoDeRol(
 ): { asignado: boolean; nivel: NivelModulo } {
   if (rol === "lectura") return { asignado: true, nivel: "consultas" };
   if (rol === "admin" || rol === "operador") return { asignado: true, nivel: "operar" };
+  if (
+    modulo === "firmas" &&
+    ["conductor_mina", "leader_mina", "supervisor_ssoma", "mecanico", "operario"].includes(rol)
+  ) {
+    return { asignado: true, nivel: "operar" };
+  }
   // El conductor de ruta también entra a Viajes ("Mi viaje").
   if (rol === "conductor_ruta" && modulo === "viajes") return { asignado: true, nivel: "operar" };
-  // El mecánico trabaja sus órdenes; el operario (0202) sigue sin módulos: ver MODULOS_POR_ROL en auth.service.ts.
+  // El mecánico trabaja sus órdenes; el operario (0202) sigue sin otros módulos: ver MODULOS_POR_ROL en auth.service.ts.
   if (rol === "mecanico") return { asignado: modulo === "ordenes_trabajo", nivel: "operar" };
   if (rol === "operario") return { asignado: false, nivel: "operar" };
   // Los perfiles del flujo de mina consultan sus Órdenes de trabajo; Checklists sigue operando.
@@ -46,7 +52,10 @@ export function moduloPorDefectoDeRol(
     return { asignado: false, nivel: "operar" };
   }
   if (rol === "supervisor_ssoma") {
-    return { asignado: modulo === "mantenimiento", nivel: "consultas" };
+    return {
+      asignado: modulo === "mantenimiento",
+      nivel: "consultas",
+    };
   }
   // Jefe de mantenimiento: opera las órdenes y el preventivo (en Mantenimiento, equipos y áreas siguen siendo de
   // admin y operador) y consulta Almacén. El administrador puede cambiar el nivel persona por persona.

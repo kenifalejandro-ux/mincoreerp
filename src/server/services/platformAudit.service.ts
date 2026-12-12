@@ -10,6 +10,7 @@ import { pool, withTenant } from "../config/database";
 import { logger } from "../config/logger";
 import { getRedis } from "../config/redis";
 import { AppError } from "../shared/middlewares/error.middleware";
+import type { PoolClient } from "pg";
 
 /** IP + requestId + userAgent + sessionId + actor de quien hizo la
  *  petición — cada ruta de platform.ts los arma con contextoDe()
@@ -76,9 +77,10 @@ export async function registrarAuditoria(params: {
   contexto: ContextoAuditoria;
   resultado?: ResultadoAuditoria;
   estricto?: boolean;
+  client?: PoolClient;
 }): Promise<void> {
   try {
-    await pool.query(
+    await (params.client ?? pool).query(
       `INSERT INTO platform_audit_log
          (accion, tenant_id, usuario_id, detalle, ip, request_id, user_agent, session_id,
           actor_type, actor_id, actor_label, resultado)

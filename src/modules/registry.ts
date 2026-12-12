@@ -45,6 +45,7 @@ import checklistsRoutes from "./checklists/checklists.routes";
 import ipercRoutes from "./iperc/iperc.routes";
 import ordenesTrabajoRoutes from "./ordenes_trabajo/ordenes_trabajo.routes";
 import mantenimientoRoutes from "./mantenimiento/mantenimiento.routes";
+import firmasRoutes from "./firmas/firmas.routes";
 import proveedoresRoutes from "./proveedores/proveedores.routes";
 import type { ModuloDefinicion } from "./types";
 
@@ -1216,6 +1217,31 @@ export const MODULOS: ModuloDefinicion[] = [
         porDefecto: 2_000,
       },
     ],
+  },
+  {
+    // Credenciales personales y constancias de firma. No consume datos de
+    // otros módulos: el tipo e id del registro son referencias opacas hasta
+    // que Órdenes de trabajo los integre en una fase posterior.
+    id: "firmas",
+    label: "Firmas digitales",
+    icono: "✍️",
+    version: "v1",
+    router: firmasRoutes,
+    tablas: [
+      {
+        nombre: "firmas_credenciales",
+        pk: "serial",
+        fks: { usuario_id: "usuarios" },
+        omitirAlClonar: true,
+      },
+      {
+        nombre: "firmas_registros",
+        pk: "serial",
+        fks: { usuario_id: "usuarios" },
+        omitirAlClonar: true,
+      },
+    ],
+    raices: ["firmas_credenciales", "firmas_registros"],
   },
   {
     id: "repuestos",

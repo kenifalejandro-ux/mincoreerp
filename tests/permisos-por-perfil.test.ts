@@ -426,6 +426,44 @@ describe("permisos por perfil (autonomías)", () => {
       expect(nivelDe(grifero, "flota")).toBe("sin-acceso");
     });
 
+    it("asigna Firmas para operar a quienes registran checklist o IPERC, pero no al jefe de mantenimiento", async () => {
+      for (const rol of [
+        "conductor_mina",
+        "leader_mina",
+        "supervisor_ssoma",
+        "mecanico",
+        "operario",
+      ]) {
+        const usuarioId = await alta(rol, `Perfil ${rol}`);
+        expect(nivelDe(await permisosDe(usuarioId), "firmas"), rol).toBe("operar");
+      }
+
+      const jefeId = await alta("jefe_mantenimiento", "Jefe de mantenimiento");
+      expect(nivelDe(await permisosDe(jefeId), "firmas")).toBe("sin-acceso");
+    });
+
+    it("Firmas se puede asignar manualmente a un perfil fuera de los predeterminados", async () => {
+      const email = `${idUnico("jefe-firma")}@test.local`;
+      const altaJefe = await admin.post("/api/erp/usuarios").send({
+        nombre: "Jefe con firma asignada",
+        email,
+        password: PASSWORD,
+        rol: "jefe_mantenimiento",
+      });
+      expect(altaJefe.status).toBe(201);
+      const cambio = await ponerNivel(altaJefe.body.id, "firmas", {
+        asignado: true,
+        nivel: "operar",
+      });
+      expect(cambio.status).toBe(200);
+
+      const jefe = await sesionDe(email, PASSWORD);
+      const sesion = await jefe.get("/api/auth/me");
+      expect(sesion.status).toBe(200);
+      const usuario = sesion.body.usuario ?? sesion.body;
+      expect(usuario.modulosPermitidos).toContain("firmas");
+    });
+
     it("las vistas del Histórico nacen apagadas para los perfiles de cancha", async () => {
       const conductorId = await alta("conductor_ruta", "Conductor de ruta");
       const conductor = await permisosDe(conductorId);

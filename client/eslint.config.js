@@ -128,7 +128,7 @@ export default defineConfig([
     // eslint-plugin-import@2.x + eslint@10 (flat config): el autofix de
     // import/order crashea con TypeError en ciertos archivos con imports
     // multi-línea mezclados (bug de compatibilidad de herramientas, no del
-    // código -- el orden en estos dos está verificado a mano). Mientras no
+    // código -- el orden está verificado a mano). Mientras no
     // se actualice eslint-plugin-import, se apaga solo acá.
     files: [
       "src/components/UreaPanel.tsx",
