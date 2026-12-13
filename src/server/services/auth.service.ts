@@ -162,6 +162,7 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   operario: [],
   // Perfiles del flujo de mina (migración 0218). Cada entrega que les abre una pantalla (con «solo lo suyo»)
   // les suma su módulo. Órdenes de trabajo queda en nivel «consultas» en perfilesDefaults.
+  // Firmas es asignable persona por persona, también en perfiles con lista acotada.
   conductor_mina: ["checklists", "ordenes_trabajo"],
   leader_mina: ["checklists", "ordenes_trabajo", "mantenimiento"],
   supervisor_ssoma: ["mantenimiento"],
@@ -224,9 +225,10 @@ export async function obtenerModulosConNivel(
     .filter((fila) => {
       const requiere = obtenerModulo(fila.modulo)?.requiere ?? [];
       if (requiere.some((m) => !habilitadosDeLaEmpresa?.has(m))) return false;
-      // El rol RECORTA, nunca agrega: si el tenant no tiene el módulo
-      // habilitado, ningún rol lo trae de vuelta.
-      if (permitidosPorRol && !permitidosPorRol.includes(fila.modulo)) return false;
+      // El rol recorta los módulos de su lista; Firmas queda sujeto a la
+      // asignación individual, pero nunca puede saltarse el estado del tenant.
+      if (fila.modulo !== "firmas" && permitidosPorRol && !permitidosPorRol.includes(fila.modulo))
+        return false;
       if (fila.estado === "habilitado") return true;
       if (fila.estado === "deshabilitado") return false;
       return enBucketDeRollout(
@@ -1282,10 +1284,12 @@ export async function crearUsuarioService(
     );
   }
 
-  // El recorte por rol se aplica además al LEER (ver obtenerModulosPermitidos)
+  // El recorte por rol se aplica además al LEER (ver obtenerModulosPermitidos).
+  // Firmas se incluye solo si fue asignado por defecto; luego puede asignarse a cualquier perfil.
   // -- y acá también, para que la respuesta del alta no le prometa al grifero
   // ocho módulos que no va a ver en su primer login.
   const permitidosPorRol = MODULOS_POR_ROL[fila.rol as UsuarioPayload["rol"]];
+  const firmasAsignadas = asignacionInicial.some((m) => m.modulo === "firmas");
 
   return {
     id: fila.id,
@@ -1296,7 +1300,9 @@ export async function crearUsuarioService(
     dni: fila.dni,
     rol: fila.rol,
     modulosPermitidos: permitidosPorRol
-      ? modulosHabilitados.filter((m) => permitidosPorRol.includes(m))
+      ? modulosHabilitados.filter((m) =>
+          m === "firmas" ? firmasAsignadas : permitidosPorRol.includes(m)
+        )
       : modulosHabilitados,
     tokenVersion: fila.token_version,
     debeCambiarPassword: fila.debe_cambiar_password,

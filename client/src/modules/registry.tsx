@@ -19,6 +19,7 @@ import {
   Building2,
   ClipboardCheck,
   FileText,
+  Fingerprint,
   Fuel,
   Hammer,
   LayoutDashboard,
@@ -111,6 +112,12 @@ export const MODULOS_CLIENTE: ModuloCliente[] = [
     label: "Gestión de mantenimiento",
     icono: Wrench,
     componente: lazy(() => import("../components/mantenimiento/EcosistemaMantenimiento")),
+  },
+  {
+    id: "firmas",
+    label: "Firmas digitales",
+    icono: Fingerprint,
+    componente: lazy(() => import("../components/firmas/FirmasView")),
   },
 ];
 
