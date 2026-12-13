@@ -1,8 +1,10 @@
 import { Router, type NextFunction, type Request, type Response } from "express";
+import { ipKeyGenerator, rateLimit } from "express-rate-limit";
+import { RedisStore, type RedisReply } from "rate-limit-redis";
 import { z } from "zod";
 
 import { env } from "../../server/config/env";
-import rateLimiter from "../../server/middleware/rateLimiter";
+import { getRedis } from "../../server/config/redis";
 import { validate } from "../../server/middleware/validate";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
@@ -19,6 +21,32 @@ import {
 } from "./firmas.service";
 
 const router = Router();
+
+const rateLimitStore =
+  env.redisUrl || env.redisHost
+    ? new RedisStore({
+        prefix: "firmas-rate-limit:",
+        sendCommand: (command, ...args) => {
+          const redis = getRedis();
+          if (!redis) throw new Error("Redis no está conectado para limitar intentos de Firmas.");
+          return redis.call(command, ...args) as Promise<RedisReply>;
+        },
+      })
+    : undefined;
+
+const limitarFirmas = rateLimit({
+  windowMs: env.rateLimitWindowMs,
+  limit: () => env.rateLimitMaxRequests,
+  keyGenerator: (req) => {
+    const ip = req.ip ?? req.socket.remoteAddress;
+    if (!ip) throw new Error("No se pudo determinar la IP para limitar intentos de Firmas.");
+    return `${ipKeyGenerator(ip)}:${req.path}`;
+  },
+  standardHeaders: "draft-8",
+  legacyHeaders: false,
+  message: { message: "Demasiados intentos. Espera un momento antes de volver a enviar." },
+  ...(rateLimitStore ? { store: rateLimitStore } : {}),
+});
 
 const transporteSchema = z.enum(["ble", "cable", "hybrid", "internal", "nfc", "smart-card", "usb"]);
 
@@ -128,7 +156,7 @@ function validarOrigen(req: Request, _res: Response, next: NextFunction) {
 
 router.get(
   "/credenciales",
-  rateLimiter,
+  limitarFirmas,
   asyncHandler(async (req, res) => {
     const credenciales = await listarCredenciales(getTenantId(req), req.usuario);
     res.status(200).json({ ok: true, credenciales });
@@ -137,7 +165,7 @@ router.get(
 
 router.post(
   "/credenciales/registro/opciones",
-  rateLimiter,
+  limitarFirmas,
   validarOrigen,
   asyncHandler(async (req, res) => {
     const resultado = await opcionesDeRegistro(
@@ -151,7 +179,7 @@ router.post(
 
 router.post(
   "/credenciales/registro/verificar",
-  rateLimiter,
+  limitarFirmas,
   validarOrigen,
   validate(registroWebAuthnSchema),
   asyncHandler(async (req, res) => {
@@ -169,7 +197,7 @@ router.post(
 
 router.post(
   "/registros/:tipo/:id/desafio",
-  rateLimiter,
+  limitarFirmas,
   validarOrigen,
   asyncHandler(async (req, res) => {
     const resultado = await opcionesDeFirma(
@@ -184,7 +212,7 @@ router.post(
 
 router.post(
   "/registros/:tipo/:id/verificar",
-  rateLimiter,
+  limitarFirmas,
   validarOrigen,
   validate(autenticacionWebAuthnSchema),
   asyncHandler(async (req, res) => {
@@ -203,7 +231,7 @@ router.post(
 
 router.post(
   "/registros/:tipo/:id/dibujada",
-  rateLimiter,
+  limitarFirmas,
   validarOrigen,
   validate(firmaDibujadaSchema),
   asyncHandler(async (req, res) => {
@@ -222,13 +250,13 @@ router.post(
 const firmaInmutable = (_req: Request, _res: Response, next: NextFunction) =>
   next(new AppError(409, "Una firma guardada no se puede cambiar ni borrar."));
 
-router.put("/registros/:tipo/:id", rateLimiter, firmaInmutable);
-router.patch("/registros/:tipo/:id", rateLimiter, firmaInmutable);
-router.delete("/registros/:tipo/:id", rateLimiter, firmaInmutable);
+router.put("/registros/:tipo/:id", limitarFirmas, firmaInmutable);
+router.patch("/registros/:tipo/:id", limitarFirmas, firmaInmutable);
+router.delete("/registros/:tipo/:id", limitarFirmas, firmaInmutable);
 
 router.get(
   "/registros/:tipo/:id",
-  rateLimiter,
+  limitarFirmas,
   asyncHandler(async (req, res) => {
     const firmas = await listarFirmas(getTenantId(req), obtenerReferencia(req));
     res.status(200).json({ ok: true, firmas });

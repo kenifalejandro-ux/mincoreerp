@@ -125,7 +125,7 @@ describe("Firmas digitales", () => {
     const ip = `198.51.100.${Math.floor(Math.random() * 254) + 1}`;
 
     try {
-      for (let intento = 0; intento < 2; intento++) {
+      for (let intento = 0; intento < env.rateLimitMaxRequests; intento++) {
         const resultado = await adminA
           .post(`${BASE}/credenciales/registro/opciones`)
           .set("Origin", ORIGEN_LOCAL)
