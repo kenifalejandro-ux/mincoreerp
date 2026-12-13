@@ -119,6 +119,31 @@ describe("Firmas digitales", () => {
     expect(repetida.status).toBe(409);
   });
 
+  it("limita los intentos de registro de credenciales y responde 429", async () => {
+    const limiteAnterior = env.rateLimitMaxRequests;
+    env.rateLimitMaxRequests = 2;
+    const ip = `198.51.100.${Math.floor(Math.random() * 254) + 1}`;
+
+    try {
+      for (let intento = 0; intento < 2; intento++) {
+        const resultado = await adminA
+          .post(`${BASE}/credenciales/registro/opciones`)
+          .set("Origin", ORIGEN_LOCAL)
+          .set("X-Forwarded-For", ip);
+        expect(resultado.status, JSON.stringify(resultado.body)).toBe(200);
+      }
+
+      const limitado = await adminA
+        .post(`${BASE}/credenciales/registro/opciones`)
+        .set("Origin", ORIGEN_LOCAL)
+        .set("X-Forwarded-For", ip);
+      expect(limitado.status).toBe(429);
+      expect(limitado.headers["retry-after"]).toBeDefined();
+    } finally {
+      env.rateLimitMaxRequests = limiteAnterior;
+    }
+  });
+
   it("rechaza la credencial de otra persona y no permite cambiar una firma", async () => {
     const registroId = idUnico("firma-ajena");
     const desafio = await adminA

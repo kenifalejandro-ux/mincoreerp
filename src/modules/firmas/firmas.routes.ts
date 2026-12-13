@@ -2,6 +2,7 @@ import { Router, type NextFunction, type Request, type Response } from "express"
 import { z } from "zod";
 
 import { env } from "../../server/config/env";
+import rateLimiter from "../../server/middleware/rateLimiter";
 import { validate } from "../../server/middleware/validate";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
@@ -127,6 +128,7 @@ function validarOrigen(req: Request, _res: Response, next: NextFunction) {
 
 router.get(
   "/credenciales",
+  rateLimiter,
   asyncHandler(async (req, res) => {
     const credenciales = await listarCredenciales(getTenantId(req), req.usuario);
     res.status(200).json({ ok: true, credenciales });
@@ -135,6 +137,7 @@ router.get(
 
 router.post(
   "/credenciales/registro/opciones",
+  rateLimiter,
   validarOrigen,
   asyncHandler(async (req, res) => {
     const resultado = await opcionesDeRegistro(
@@ -148,6 +151,7 @@ router.post(
 
 router.post(
   "/credenciales/registro/verificar",
+  rateLimiter,
   validarOrigen,
   validate(registroWebAuthnSchema),
   asyncHandler(async (req, res) => {
@@ -165,6 +169,7 @@ router.post(
 
 router.post(
   "/registros/:tipo/:id/desafio",
+  rateLimiter,
   validarOrigen,
   asyncHandler(async (req, res) => {
     const resultado = await opcionesDeFirma(
@@ -179,6 +184,7 @@ router.post(
 
 router.post(
   "/registros/:tipo/:id/verificar",
+  rateLimiter,
   validarOrigen,
   validate(autenticacionWebAuthnSchema),
   asyncHandler(async (req, res) => {
@@ -197,6 +203,7 @@ router.post(
 
 router.post(
   "/registros/:tipo/:id/dibujada",
+  rateLimiter,
   validarOrigen,
   validate(firmaDibujadaSchema),
   asyncHandler(async (req, res) => {
@@ -215,12 +222,13 @@ router.post(
 const firmaInmutable = (_req: Request, _res: Response, next: NextFunction) =>
   next(new AppError(409, "Una firma guardada no se puede cambiar ni borrar."));
 
-router.put("/registros/:tipo/:id", firmaInmutable);
-router.patch("/registros/:tipo/:id", firmaInmutable);
-router.delete("/registros/:tipo/:id", firmaInmutable);
+router.put("/registros/:tipo/:id", rateLimiter, firmaInmutable);
+router.patch("/registros/:tipo/:id", rateLimiter, firmaInmutable);
+router.delete("/registros/:tipo/:id", rateLimiter, firmaInmutable);
 
 router.get(
   "/registros/:tipo/:id",
+  rateLimiter,
   asyncHandler(async (req, res) => {
     const firmas = await listarFirmas(getTenantId(req), obtenerReferencia(req));
     res.status(200).json({ ok: true, firmas });
