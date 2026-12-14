@@ -371,10 +371,6 @@ export const OrdenesTrabajoController = {
       await publicarEventoTenant(tenantId, "ordenes_trabajo.actualizada", { ordenTrabajoId: id });
       res.json(cambio.orden);
     } catch (err) {
-      if (err instanceof AppError) {
-        res.status(err.statusCode).json({ message: err.message });
-        return;
-      }
       if (
         err instanceof OrdenSinActivoError ||
         err instanceof HorasInvalidasError ||

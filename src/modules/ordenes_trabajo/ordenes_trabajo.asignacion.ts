@@ -5,7 +5,6 @@
 import type { PoolClient } from "pg";
 
 import { AppError } from "../../server/shared/middlewares/error.middleware";
-import { exigirPasosCumplidos } from "./ordenes_trabajo.falla";
 
 /** Devuelve quién quedó y quién estaba (`cambio: false` si ya era así: un reenvío no se audita dos veces), o
  *  null si la orden no existe. */
@@ -30,11 +29,6 @@ export async function asignarOrden(
   if (!antes) return null;
   if (antes.estado !== "abierta" && antes.estado !== "en_progreso") {
     throw new AppError(409, "La orden ya está cerrada: su mecánico o taller no se cambia");
-  }
-
-  // Quitar el mecánico siempre se puede; ponerlo, solo con los pasos de la falla cumplidos (F4).
-  if (asignadoA !== null || tallerExterno !== null) {
-    await exigirPasosCumplidos(client, tenantId, ordenId);
   }
 
   let nombre: string | null = null;

@@ -1,7 +1,8 @@
 /** src/modules/ordenes_trabajo/ordenes_trabajo.falla.ts
  *
- * Los pasos de la OT de falla (F4): antes de trabajar la orden que nace de un checklist, firma quien lo llenó
- * (el conductor) y, si la empresa lo pide así, el líder firma la recepción y la pasa al jefe.
+ * Los pasos de la OT de falla (F4). Nada de esto detiene el taller: se asigna y se trabaja con pasos pendientes.
+ * Lo único obligatorio es la firma de quien llenó el checklist (el conductor) para COMPLETAR la orden. Si la
+ * empresa lo pide así, el líder además firma la recepción y la pasa al jefe: queda como registro.
  *
  * Las firmas las guarda el motor de Firmas (0226), que deja firmar cualquier registro a quien tenga el módulo.
  * Por eso aquí NO basta con que exista una firma: solo cuenta la de la persona que corresponde y hecha después
@@ -39,8 +40,8 @@ export interface PasosDeLaOrden {
   conductor_firmo_en: Date | null;
   lider_firmo_en: Date | null;
   pasada_al_jefe_en: Date | null;
-  /** Ya se puede asignar y trabajar. */
-  libre: boolean;
+  /** Ya está la firma que hace falta para completarla. */
+  puede_completarse: boolean;
 }
 
 /** null = esta orden no tiene pasos que cumplir. */
@@ -83,21 +84,19 @@ export async function pasosDeLaOrden(
     conductor_firmo_en: conductor_en,
     lider_firmo_en: lider_en,
     pasada_al_jefe_en: orden.pasada_al_jefe_en,
-    libre:
-      orden.recepcion_falla === "lider" ? orden.pasada_al_jefe_en !== null : conductor_en !== null,
+    puede_completarse: conductor_en !== null,
   };
 }
 
-/** El candado: no se asigna ni se avanza una orden con pasos pendientes. */
-export async function exigirPasosCumplidos(client: PoolClient, tenantId: string, ordenId: number) {
+/** El candado: una orden de falla no se completa sin la firma de quien llenó el checklist. */
+export async function exigirFirmaParaCompletar(
+  client: PoolClient,
+  tenantId: string,
+  ordenId: number
+) {
   const pasos = await pasosDeLaOrden(client, tenantId, ordenId);
-  if (!pasos || pasos.libre) return;
-  throw new AppError(
-    409,
-    pasos.recepcion === "lider"
-      ? "El líder todavía no pasa esta orden al jefe"
-      : `Falta la firma de ${pasos.conductor.nombre}, que llenó el checklist`
-  );
+  if (!pasos || pasos.puede_completarse) return;
+  throw new AppError(409, `Falta la firma de ${pasos.conductor.nombre}, que llenó el checklist`);
 }
 
 /** El líder pasa la orden al jefe. Pide las dos firmas. `cambio: false` si ya estaba pasada (un reenvío no se
@@ -118,8 +117,9 @@ export async function pasarAlJefe(
     throw new AppError(409, "Esta orden no pasa por el líder");
   }
   if (pasos.pasada_al_jefe_en) return { cambio: false };
-  if (orden.rows[0].estado !== "abierta") {
-    throw new AppError(409, "La orden ya no está abierta");
+  // El taller no espera al líder: puede pasarla aunque ya esté en curso o completada.
+  if (orden.rows[0].estado === "cancelada") {
+    throw new AppError(409, "La orden está cancelada");
   }
   const firmoEste = await client.query(
     `SELECT 1 FROM firmas_registros

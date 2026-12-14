@@ -12,7 +12,7 @@ import { cuantosOperanConCasilla } from "../../server/services/permisosPestanas.
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { asignarOrden } from "./ordenes_trabajo.asignacion";
 import { darConformidad } from "./ordenes_trabajo.conformidad";
-import { exigirPasosCumplidos } from "./ordenes_trabajo.falla";
+import { exigirFirmaParaCompletar } from "./ordenes_trabajo.falla";
 import {
   mecanicosConCarga,
   resumenDeOrdenes,
@@ -117,7 +117,6 @@ export const OrdenesTrabajoService = {
     id: number,
     data: ActualizarOrdenTrabajoInput
   ) {
-    if (data.asignado_a !== undefined) await exigirPasosCumplidos(client, tenantId, id);
     const resultado = await OrdenesTrabajoRepository.actualizar(client, tenantId, id, data);
     if (resultado) await detenerSiCambioElResponsable(client, tenantId, id);
     return resultado;
@@ -131,10 +130,8 @@ export const OrdenesTrabajoService = {
     data: CambiarEstadoOrdenTrabajoInput,
     usuarioId: string
   ) {
-    // Cancelar siempre se puede; empezar o completar, solo con los pasos de la falla cumplidos (F4).
-    if (data.estado === "en_progreso" || data.estado === "completada") {
-      await exigirPasosCumplidos(client, tenantId, id);
-    }
+    // Lo pendiente de la falla no detiene el taller: solo completar pide la firma (F4).
+    if (data.estado === "completada") await exigirFirmaParaCompletar(client, tenantId, id);
     const resultado = await OrdenesTrabajoRepository.cambiarEstado(client, tenantId, id, data);
     if (!resultado.ok || (data.estado !== "completada" && data.estado !== "cancelada")) {
       return { ...resultado, repuestos: null };

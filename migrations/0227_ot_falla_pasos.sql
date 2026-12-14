@@ -3,8 +3,9 @@
 --
 -- La empresa elige quién recibe la orden que nace de un checklist:
 --   · 'sin_pasos' (por defecto): como hasta ahora, sin firmas.
---   · 'lider': el líder firma la recepción y la pasa al jefe; antes firma quien llenó el checklist.
---   · 'jefe': llega directo al jefe; antes de trabajarla firma quien llenó el checklist.
+--   · 'lider': el líder firma la recepción y la pasa al jefe (registro; no detiene el trabajo).
+--   · 'jefe': llega directo al jefe.
+-- En los dos, la orden no se completa sin la firma de quien llenó el checklist.
 --
 -- La orden guarda con qué modo NACIÓ (recepcion_falla): encender la regla no frena las órdenes que ya
 -- estaban abiertas. Las firmas no se guardan aquí: viven en firmas_registros (0226).

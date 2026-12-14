@@ -1,5 +1,5 @@
-/** F4: antes de trabajar la OT que nace de un checklist firma quien lo llenó y, según la empresa, el líder
- *  firma la recepción y la pasa al jefe. */
+/** F4: la OT que nace de un checklist se trabaja sin esperar a nadie, pero no se completa sin la firma de quien
+ *  lo llenó. Según la empresa, el líder además firma la recepción y la pasa al jefe. */
 import request from "supertest";
 import { describe, it, expect, afterAll, beforeAll } from "vitest";
 
@@ -91,6 +91,8 @@ describe("Pasos de la OT de falla (F4)", () => {
   const asignar = (id: number) =>
     jefe.patch(`${OT}/${id}/asignado`).send({ asignado_a: mecanicoId });
   const pasar = (quien: Agente, id: number) => quien.patch(`${OT}/${id}/pasar-al-jefe`);
+  const estado = (id: number, nuevo: string) =>
+    jefe.patch(`${OT}/${id}/estado`).send({ estado: nuevo });
 
   beforeAll(async () => {
     const e = await crearTenantDePrueba(PASSWORD);
@@ -136,24 +138,15 @@ describe("Pasos de la OT de falla (F4)", () => {
     expect((await asignar(id)).status).toBe(200);
   });
 
-  it("modo líder: sin las dos firmas y sin pasarla no se asigna ni se empieza", async () => {
+  it("modo líder: se trabaja con pasos pendientes, pero no se completa sin la firma", async () => {
     await modo("lider");
     const id = await ordenDeFalla();
 
-    const bloqueada = await asignar(id);
-    expect(bloqueada.status).toBe(409);
-    expect(bloqueada.body.message).toContain("líder");
-    expect((await jefe.patch(`${OT}/${id}/estado`).send({ estado: "en_progreso" })).status).toBe(
-      409
-    );
-    const porPut = await jefe.put(`${OT}/${id}`).send({
-      titulo: "Frenos",
-      tipo: "correctivo",
-      prioridad: "alta",
-      activo_texto: "Activo",
-      asignado_a: mecanicoId,
-    });
-    expect(porPut.status, JSON.stringify(porPut.body)).toBe(409);
+    expect((await asignar(id)).status).toBe(200);
+    expect((await estado(id, "en_progreso")).status).toBe(200);
+    const sinFirma = await estado(id, "completada");
+    expect(sinFirma.status, JSON.stringify(sinFirma.body)).toBe(409);
+    expect(sinFirma.body.message).toContain("Conductor Uno");
 
     expect((await pasar(lider, id)).body.message).toContain("Primero firma");
     await firmar(lider, "ot_recepcion", id);
@@ -161,16 +154,16 @@ describe("Pasos de la OT de falla (F4)", () => {
 
     // Que firme otro conductor no cuenta: solo quien llenó el checklist.
     await firmar(otroConductor, "ot_confirmacion_conductor", id);
-    expect((await pasar(lider, id)).status).toBe(409);
+    expect((await estado(id, "completada")).status).toBe(409);
     expect((await pasos(jefe, id)).conductor_firmo_en).toBeNull();
 
     await firmar(conductor, "ot_confirmacion_conductor", id);
-    // Con las firmas pero sin pasarla, el jefe todavía no asigna.
-    expect((await asignar(id)).status).toBe(409);
+    // Con la firma se completa aunque el líder no la haya pasado; él la pasa después, como registro.
+    expect((await estado(id, "completada")).status).toBe(200);
+    expect((await pasos(jefe, id)).pasada_al_jefe_en).toBeNull();
     expect((await pasar(lider, id)).status).toBe(200);
     expect((await pasar(lider, id)).status).toBe(200);
-    expect(await pasos(jefe, id)).toMatchObject({ recepcion: "lider", libre: true });
-    expect((await asignar(id)).status).toBe(200);
+    expect((await pasos(jefe, id)).pasada_al_jefe_en).not.toBeNull();
   });
 
   it("solo el líder del equipo la pasa, y el líder no gana otras escrituras", async () => {
@@ -185,15 +178,15 @@ describe("Pasos de la OT de falla (F4)", () => {
     expect((await lider.patch(`${OT}/${id}/asignado`).send({ asignado_a: null })).status).toBe(403);
   });
 
-  it("modo jefe: llega sin el líder, pero espera la firma del conductor", async () => {
+  it("modo jefe: sin líder, y se completa solo con la firma del conductor", async () => {
     await modo("jefe");
     const id = await ordenDeFalla();
-    const bloqueada = await asignar(id);
-    expect(bloqueada.status).toBe(409);
-    expect(bloqueada.body.message).toContain("Conductor Uno");
+    expect((await asignar(id)).status).toBe(200);
+    expect((await estado(id, "en_progreso")).status).toBe(200);
+    expect((await estado(id, "completada")).status).toBe(409);
     expect((await pasar(lider, id)).status).toBe(409);
     await firmar(conductor, "ot_confirmacion_conductor", id);
-    expect((await asignar(id)).status).toBe(200);
+    expect((await estado(id, "completada")).status).toBe(200);
   });
 
   it("cancelar siempre se puede y apagar la regla libera las órdenes", async () => {
@@ -206,7 +199,8 @@ describe("Pasos de la OT de falla (F4)", () => {
     const id = await ordenDeFalla();
     await modo("sin_pasos");
     expect(await pasos(admin, id)).toBeNull();
-    expect((await asignar(id)).status).toBe(200);
+    expect((await estado(id, "en_progreso")).status).toBe(200);
+    expect((await estado(id, "completada")).status).toBe(200);
   });
 
   it("sin el módulo Firmas no hay pasos que bloqueen", async () => {
