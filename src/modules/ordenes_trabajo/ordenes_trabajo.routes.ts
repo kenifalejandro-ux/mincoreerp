@@ -59,6 +59,14 @@ router.get(
 router.use(repuestosRouter);
 router.use(costosRouter);
 router.use(fotosRouter);
+// Los pasos de la OT de falla (F4). El líder tiene Órdenes solo para consultar: esta es su única escritura
+// (la excepción está en modulo.middleware.ts). Las firmas se hacen en /api/erp/firmas.
+router.get("/:id(\\d{1,9})/pasos", asyncHandler(OrdenesTrabajoController.getPasos));
+router.patch(
+  "/:id(\\d{1,9})/pasar-al-jefe",
+  requireRole("leader_mina"),
+  asyncHandler(OrdenesTrabajoController.pasarAlJefe)
+);
 router.get("/:id", asyncHandler(OrdenesTrabajoController.getById));
 
 router.post(

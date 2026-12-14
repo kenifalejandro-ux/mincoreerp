@@ -146,6 +146,7 @@ export const guardarConfigMantenimientoSchema = z
     presupuesto_mensual: enSoles(999_999_999_999.99),
     centro_areas_por_cifra: areasPorCifraCentroSchema,
     lider_centro_resumido: z.boolean(),
+    recepcion_ot_falla: z.enum(["sin_pasos", "lider", "jefe"]),
   })
   .partial()
   .refine((c) => Object.keys(c).length > 0, "No hay ningún cambio que guardar");

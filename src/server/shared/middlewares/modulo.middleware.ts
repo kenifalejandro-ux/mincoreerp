@@ -50,6 +50,16 @@ export function requireNivelParaEscribir(modulo: string) {
     // para operar. Se respeta eso hasta que la sesión se renueve.
     const soloConsulta = usuario.modulosConsulta ?? [];
     const moduloEsConsulta = soloConsulta.includes(modulo);
+    // La única escritura que se permite a quien solo consulta: el líder pasa la OT de falla al jefe (F4).
+    // El líder entra a Órdenes en «consultas» y no debe poder cargar nada más.
+    if (
+      modulo === "ordenes_trabajo" &&
+      usuario.rol === "leader_mina" &&
+      req.method === "PATCH" &&
+      /^\/\d{1,9}\/pasar-al-jefe\/?$/.test(req.path)
+    ) {
+      return next();
+    }
     // Operador parte con acceso amplio a cualquier módulo (matriz robusta de
     // perfiles, profile_user.xlsx: "Operador = Sí" en Registrar/Editar/
     // Eliminar en general) -- lo único que lo frena acá es Lectura (siempre

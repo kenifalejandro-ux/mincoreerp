@@ -1034,7 +1034,8 @@ export const MODULOS: ModuloDefinicion[] = [
     // La unidad (`equipo_id`) es opcional (admite NULL, migración 0190): sin un módulo que mantenga
     // unidades (Flota o Mantenimiento) la orden se identifica por `activo_texto` y no se lee `equipos`.
     // De Checklists lee la foto de las fallas que originaron la orden (0223), solo si la empresa lo tiene.
-    opcionales: ["iperc", "flota", "mantenimiento", "repuestos", "checklists"],
+    // De Firmas lee quién firmó los pasos de la OT de falla (0227); sin el módulo no hay pasos.
+    opcionales: ["iperc", "flota", "mantenimiento", "repuestos", "checklists", "firmas"],
     tablas: [
       {
         nombre: "ordenes_trabajo",
@@ -1047,6 +1048,7 @@ export const MODULOS: ModuloDefinicion[] = [
           creado_por: "usuarios",
           asignado_a: "usuarios",
           conformidad_por: "usuarios",
+          pasada_al_jefe_por: "usuarios",
           cronometro_por: "usuarios",
         },
       },
