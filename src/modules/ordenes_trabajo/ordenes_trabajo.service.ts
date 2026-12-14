@@ -12,6 +12,7 @@ import { cuantosOperanConCasilla } from "../../server/services/permisosPestanas.
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { asignarOrden } from "./ordenes_trabajo.asignacion";
 import { darConformidad } from "./ordenes_trabajo.conformidad";
+import { exigirFirmaParaCompletar } from "./ordenes_trabajo.falla";
 import {
   mecanicosConCarga,
   resumenDeOrdenes,
@@ -129,6 +130,8 @@ export const OrdenesTrabajoService = {
     data: CambiarEstadoOrdenTrabajoInput,
     usuarioId: string
   ) {
+    // Lo pendiente de la falla no detiene el taller: solo completar pide la firma (F4).
+    if (data.estado === "completada") await exigirFirmaParaCompletar(client, tenantId, id);
     const resultado = await OrdenesTrabajoRepository.cambiarEstado(client, tenantId, id, data);
     if (!resultado.ok || (data.estado !== "completada" && data.estado !== "cancelada")) {
       return { ...resultado, repuestos: null };

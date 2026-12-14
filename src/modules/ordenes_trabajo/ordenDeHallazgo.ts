@@ -14,6 +14,7 @@
 import type { PoolClient } from "pg";
 
 import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
+import { recepcionDeFallas } from "./ordenes_trabajo.falla";
 
 export interface Hallazgo {
   checklistId: number;
@@ -82,8 +83,8 @@ export async function ordenarFallas(
     const r = await client.query<{ id: number }>(
       `INSERT INTO ordenes_trabajo
          (tenant_id, equipo_id, activo_texto, titulo, descripcion, tipo, prioridad, creado_por, origen,
-          checklist_id, unidad_no_opera)
-       VALUES ($1, $2, $3, $4, $5, 'correctivo', $6, $7, 'checklist', $8, $9)
+          checklist_id, unidad_no_opera, recepcion_falla)
+       VALUES ($1, $2, $3, $4, $5, 'correctivo', $6, $7, 'checklist', $8, $9, $10)
        RETURNING id`,
       [
         tenantId,
@@ -95,6 +96,7 @@ export async function ordenarFallas(
         usuarioId,
         hallazgo.checklistId,
         tipo.noOpera,
+        await recepcionDeFallas(client, tenantId),
       ]
     );
     ordenNueva = r.rows[0].id;

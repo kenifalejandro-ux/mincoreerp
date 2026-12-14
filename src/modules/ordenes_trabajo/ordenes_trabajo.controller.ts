@@ -22,6 +22,7 @@ import type {
 import { HorasInvalidasError, OrdenSinActivoError } from "./ordenes_trabajo.repository";
 import { iniciarCronometro, pausarOrden, reanudarOrden } from "./ordenes_trabajo.cronometro";
 import { archivosDeLaOrden, borrarArchivos } from "./ordenes_trabajo.fotos";
+import { pasarAlJefe, pasosDeLaOrden } from "./ordenes_trabajo.falla";
 import { esMecanico, exigirAsignada } from "./ordenes_trabajo.mecanico";
 import { OrdenesTrabajoService } from "./ordenes_trabajo.service";
 
@@ -198,6 +199,69 @@ export const OrdenesTrabajoController = {
       res.json(armarRespuestaPaginada(filas, paginacion));
     } catch {
       res.status(500).json({ message: "Error al obtener órdenes de trabajo" });
+    }
+  },
+
+  async getPasos(req: Request, res: Response) {
+    try {
+      const tenantId = getTenantId(req);
+      const id = Number(req.params.id);
+      const resultado = await withTenant(tenantId, async (client) => {
+        const orden = await OrdenesTrabajoService.getById(
+          client,
+          tenantId,
+          id,
+          tieneUnidades(req.usuario),
+          await visibilidadDe(client, tenantId, req.usuario!)
+        );
+        return orden ? { pasos: await pasosDeLaOrden(client, tenantId, id) } : null;
+      });
+      if (!resultado) {
+        res.status(404).json({ message: "Orden de trabajo no encontrada" });
+        return;
+      }
+      res.json(resultado);
+    } catch {
+      res.status(500).json({ message: "Error al obtener los pasos de la orden" });
+    }
+  },
+
+  async pasarAlJefe(req: Request, res: Response) {
+    try {
+      const tenantId = getTenantId(req);
+      const id = Number(req.params.id);
+      const resultado = await withTenant(tenantId, async (client) => {
+        // El líder solo pasa las órdenes que puede ver: las de su gente y sus unidades.
+        const orden = await OrdenesTrabajoService.getById(
+          client,
+          tenantId,
+          id,
+          tieneUnidades(req.usuario),
+          await visibilidadDe(client, tenantId, req.usuario!)
+        );
+        return orden ? pasarAlJefe(client, tenantId, id, req.usuario!.id) : null;
+      });
+      if (!resultado) {
+        res.status(404).json({ message: "Orden de trabajo no encontrada" });
+        return;
+      }
+      if (resultado.cambio) {
+        await registrarAuditoria({
+          accion: "ordenes_trabajo.pasar_al_jefe",
+          tenantId,
+          usuarioId: req.usuario!.id,
+          detalle: { ordenTrabajoId: id },
+          contexto: contextoAuditoriaModulo(req),
+        });
+        await publicarEventoTenant(tenantId, "ordenes_trabajo.actualizada", { ordenTrabajoId: id });
+      }
+      res.json({ pasada: true });
+    } catch (err) {
+      if (err instanceof AppError) {
+        res.status(err.statusCode).json({ message: err.message });
+        return;
+      }
+      res.status(500).json({ message: "Error al pasar la orden al jefe" });
     }
   },
 
