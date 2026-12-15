@@ -127,6 +127,14 @@ router.patch(
   asyncHandler(OrdenesTrabajoController.darConformidad)
 );
 
+// El líder libera la unidad cuando la empresa lo pide (F5). Tiene Órdenes solo para consultar: esta es su
+// segunda escritura (ver la excepción en modulo.middleware). Solo con señal.
+router.patch(
+  "/:id(\\d{1,9})/liberar-unidad",
+  requireRole("admin", "leader_mina"),
+  asyncHandler(OrdenesTrabajoController.liberarUnidad)
+);
+
 router.delete("/:id", requireRole("admin"), asyncHandler(OrdenesTrabajoController.eliminar));
 
 export default router;

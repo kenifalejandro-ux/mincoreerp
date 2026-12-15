@@ -1049,6 +1049,7 @@ export const MODULOS: ModuloDefinicion[] = [
           asignado_a: "usuarios",
           conformidad_por: "usuarios",
           pasada_al_jefe_por: "usuarios",
+          liberada_por: "usuarios",
           cronometro_por: "usuarios",
         },
       },

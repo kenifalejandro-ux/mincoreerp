@@ -56,7 +56,7 @@ export function requireNivelParaEscribir(modulo: string) {
       modulo === "ordenes_trabajo" &&
       usuario.rol === "leader_mina" &&
       req.method === "PATCH" &&
-      /^\/\d{1,9}\/pasar-al-jefe\/?$/.test(req.path)
+      /^\/\d{1,9}\/(pasar-al-jefe|liberar-unidad)\/?$/.test(req.path)
     ) {
       return next();
     }

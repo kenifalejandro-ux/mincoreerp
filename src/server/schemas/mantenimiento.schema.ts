@@ -138,6 +138,7 @@ export const guardarConfigMantenimientoSchema = z
     bloquea_sin_iperc: z.boolean(),
     alerta_repuestos: z.boolean(),
     exige_conformidad: z.boolean(),
+    exige_liberacion: z.boolean(),
     meta_disponibilidad: meta(100),
     meta_preventivo: meta(100),
     meta_mttr_horas: meta(10_000),

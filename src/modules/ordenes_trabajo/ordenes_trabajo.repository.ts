@@ -10,6 +10,7 @@ import type {
   CambiarEstadoOrdenTrabajoInput,
 } from "../../server/schemas/ordenes_trabajo.schema";
 import { exigeConformidad } from "./ordenes_trabajo.conformidad";
+import { exigeLiberacion } from "./ordenes_trabajo.liberacion";
 import {
   columnasVecinas,
   condicionDeLista,
@@ -27,6 +28,7 @@ interface FilaEstadoCambiado {
   observaciones_cierre: string | null;
   duracion_minutos: number | null;
   requiere_conformidad: boolean;
+  requiere_liberacion: boolean;
 }
 
 /** Transiciones válidas: destino -> orígenes permitidos. 'abierta' no
@@ -64,7 +66,10 @@ export class HorasInvalidasError extends Error {}
 
 const CONFORMIDAD = `ot.requiere_conformidad, ot.conformidad_en,
   (SELECT c.nombre FROM usuarios c WHERE c.id = ot.conformidad_por AND c.tenant_id = ot.tenant_id)
-    AS conformidad_por_nombre`;
+    AS conformidad_por_nombre,
+  ot.requiere_liberacion, ot.liberada_en,
+  (SELECT l.nombre FROM usuarios l WHERE l.id = ot.liberada_por AND l.tenant_id = ot.tenant_id)
+    AS liberada_por_nombre`;
 
 /** La duración en minutos: se calcula, no se guarda. */
 const DURACION = (t: string) =>
@@ -393,6 +398,7 @@ export const OrdenesTrabajoRepository = {
 
     // Se fija al completar: encender o apagar la regla después no cambia las órdenes ya cerradas.
     const conConformidad = estado === "completada" && (await exigeConformidad(client, tenantId));
+    const conLiberacion = estado === "completada" && (await exigeLiberacion(client, tenantId));
 
     const result = await client.query<FilaEstadoCambiado>(
       `UPDATE ordenes_trabajo
@@ -400,10 +406,21 @@ export const OrdenesTrabajoRepository = {
          inicio_en = $2,
          fecha_cierre = CASE WHEN $3 THEN $4::timestamptz ELSE fecha_cierre END,
          observaciones_cierre = CASE WHEN $3 THEN $5 ELSE observaciones_cierre END,
-         requiere_conformidad = $8
+         requiere_conformidad = $8,
+         requiere_liberacion = $9
        WHERE id = $6 AND tenant_id = $7
-       RETURNING id, estado, inicio_en, fecha_cierre, observaciones_cierre, requiere_conformidad, ${DURACION("ordenes_trabajo")}`,
-      [estado, inicio, esCierre, cierre, observaciones_cierre ?? null, id, tenantId, conConformidad]
+       RETURNING id, estado, inicio_en, fecha_cierre, observaciones_cierre, requiere_conformidad, requiere_liberacion, ${DURACION("ordenes_trabajo")}`,
+      [
+        estado,
+        inicio,
+        esCierre,
+        cierre,
+        observaciones_cierre ?? null,
+        id,
+        tenantId,
+        conConformidad,
+        conLiberacion,
+      ]
     );
     return { ok: true, fila: result.rows[0] };
   },

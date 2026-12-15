@@ -6,8 +6,9 @@
  *
  * Definiciones (decididas D3 y propuestas del plan M11):
  *  - Falla = orden CORRECTIVA no cancelada creada en el periodo, con unidad del maestro.
- *  - Hora perdida = desde que se crea la orden correctiva hasta su `fecha_cierre` (D3); una orden aún abierta
- *    cuenta hasta ahora. Se recorta al periodo y, por unidad, nunca pasa de las horas del periodo.
+ *  - Hora perdida = desde que se crea la orden correctiva hasta que la unidad queda libre (D3 y F5): su
+ *    `fecha_cierre`, o el último paso que falte (conformidad del jefe, liberación del líder); una orden aún
+ *    abierta, o con un paso pendiente, cuenta hasta ahora. Se recorta al periodo y, por unidad, nunca pasa de las horas del periodo.
  *  - Disponibilidad = 1 − horas perdidas / (unidades × horas del periodo). APROXIMADA: no hay historial diario
  *    (llega con M13) y dos órdenes de la misma unidad que se cruzan se suman (con el tope por unidad).
  *  - MTTR = promedio de (cierre − creación) de las correctivas cerradas dentro del periodo.
@@ -20,6 +21,7 @@
 import type { PoolClient } from "pg";
 
 import { cumplimiento } from "./mantenimiento.calculo";
+import { finDeParada } from "./mantenimiento.parada";
 import { costosDelPeriodo } from "./mantenimiento.costos";
 import { cumplimientoHistorico } from "./mantenimiento.cumplimientoHistorico";
 import type { Fuentes } from "./mantenimiento.estado";
@@ -82,13 +84,13 @@ export async function ventana(
             count(*) FILTER (WHERE creado_en >= $3 AND creado_en < $4)::int AS fallas,
             LEAST(
               COALESCE(sum(GREATEST(0, extract(epoch FROM
-                LEAST(COALESCE(fecha_cierre, now()), $4::timestamptz)
+                LEAST(${finDeParada("o", "$1")}, $4::timestamptz)
                 - GREATEST(creado_en, $3::timestamptz)) / 3600.0)), 0),
               $5::float8) AS horas
-       FROM ordenes_trabajo
+       FROM ordenes_trabajo o
       WHERE tenant_id = $1 AND tipo = 'correctivo' AND estado <> 'cancelada'
         AND equipo_id = ANY($2::int[])
-        AND creado_en < $4 AND COALESCE(fecha_cierre, now()) > $3
+        AND creado_en < $4 AND ${finDeParada("o", "$1")} > $3
       GROUP BY equipo_id`,
     [tenantId, ids, desde, hasta, horasDelPeriodo]
   );
