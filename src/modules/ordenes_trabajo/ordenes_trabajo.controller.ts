@@ -207,6 +207,8 @@ export const OrdenesTrabajoController = {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
       const resultado = await withTenant(tenantId, async (client) => {
+        // El mecánico solo ve los pasos de las órdenes que tiene asignadas.
+        if (esMecanico(req.usuario)) await exigirAsignada(client, tenantId, id, req.usuario!.id);
         const orden = await OrdenesTrabajoService.getById(
           client,
           tenantId,
@@ -221,7 +223,11 @@ export const OrdenesTrabajoController = {
         return;
       }
       res.json(resultado);
-    } catch {
+    } catch (err) {
+      if (err instanceof AppError) {
+        res.status(err.statusCode).json({ message: err.message });
+        return;
+      }
       res.status(500).json({ message: "Error al obtener los pasos de la orden" });
     }
   },

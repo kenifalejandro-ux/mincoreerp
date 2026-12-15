@@ -4,6 +4,7 @@
 // tareas, anota los repuestos que usó y la completa. Sin precios ni costos. Pensada también para el celular.
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
+import AvisoDeFirma from "./AvisoDeFirma";
 import FotosDeOrden from "./FotosDeOrden";
 import {
   activoDe,
@@ -211,6 +212,9 @@ function Trabajo({ orden, onCambio }: { orden: OrdenDeMiTrabajo; onCambio: () =>
         </p>
       )}
       {tareas === null && !error && <p className="text-sm text-slate-500">Cargando…</p>}
+      {orden.estado !== "completada" && (
+        <AvisoDeFirma ordenId={orden.id} version={orden.estado} paraCompletar />
+      )}
       <FotosDeOrden ordenId={orden.id} estado={orden.estado} puedeEscribir />
 
       {tareas !== null && tareas.length > 0 && (

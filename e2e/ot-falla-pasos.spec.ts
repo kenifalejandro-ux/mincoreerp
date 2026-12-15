@@ -17,7 +17,7 @@ async function firmarDibujando(page: Page) {
 }
 
 test("la orden de falla muestra sus pasos y se firman @celular", async ({ page, request }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(180_000);
   const empresa = await crearEmpresaSola(
     request,
     ["ordenes_trabajo", "mantenimiento", "checklists", "firmas"],
@@ -84,8 +84,61 @@ test("la orden de falla muestra sus pasos y se firman @celular", async ({ page, 
   await expect(pasos.getByText(/^Pasada el/)).toBeVisible();
   await page.getByRole("button", { name: "Cerrar", exact: true }).click();
   await expect(aviso).toHaveCount(0);
+
+  const otro = await page.request.post("/api/erp/checklists", {
+    data: {
+      plantilla_id: plantillaId,
+      activo_texto: "Volquete sin firma",
+      items: [{ descripcion: "Frenos", estado: "malo" }],
+    },
+  });
+  expect(otro.status(), await otro.text()).toBe(201);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
     "sin desborde horizontal a 393px"
   ).toBe(false);
+
+  // El mecánico ve qué falta para completar su orden, y nada de las ajenas.
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.request.post("/api/auth/logout");
+  const admin = await page.request.post("/api/auth/login", {
+    data: {
+      tenantSlug: empresa.tenantSlug,
+      email: empresa.email,
+      password: `${empresa.password}Nueva`,
+    },
+  });
+  expect(admin.status(), await admin.text()).toBe(200);
+  const dniMecanico = `96${randomBytes(3).readUIntBE(0, 3).toString().padStart(6, "0").slice(0, 6)}`;
+  const claveMecanico = "Mecanico-Pasos-9x";
+  const mecanico = await page.request.post("/api/erp/usuarios", {
+    data: { nombre: "Mecánico Pasos", dni: dniMecanico, password: claveMecanico, rol: "mecanico" },
+  });
+  expect(mecanico.status(), await mecanico.text()).toBe(201);
+  const ordenes = (await (await page.request.get("/api/erp/ordenes_trabajo")).json()).data as {
+    id: number;
+    titulo: string;
+  }[];
+  const sinFirma = ordenes.find((o) => o.titulo.includes("Volquete sin firma"))!;
+  const asignada = await page.request.patch(`/api/erp/ordenes_trabajo/${sinFirma.id}/asignado`, {
+    data: { asignado_a: (await mecanico.json()).id },
+  });
+  expect(asignada.status(), await asignada.text()).toBe(200);
+
+  await page.request.post("/api/auth/logout");
+  const entra = await page.request.post("/api/auth/login", {
+    data: { tenantSlug: empresa.tenantSlug, identificador: dniMecanico, password: claveMecanico },
+  });
+  expect(entra.status(), await entra.text()).toBe(200);
+  await page.goto("/");
+  await page.getByLabel("Contraseña temporal").fill(claveMecanico);
+  await page.getByLabel("Nueva contraseña", { exact: true }).fill("MecanicoNueva-7y");
+  await page.getByLabel("Confirmar nueva contraseña").fill("MecanicoNueva-7y");
+  await page.getByRole("button", { name: "Guardar y continuar" }).click();
+  await expect(menu).toBeVisible();
+  await menu.click();
+  await page.getByText("Volquete sin firma").first().click();
+  await expect(
+    page.getByText("Para completarla falta la firma de Líder Pasos, que llenó el checklist")
+  ).toBeVisible();
 });
