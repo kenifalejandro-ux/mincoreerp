@@ -10,6 +10,11 @@ export interface OrdenDeMiEquipo {
   taller_externo: string | null;
   espera_motivo: string | null;
   origen: "manual" | "checklist";
+  requiere_conformidad?: boolean;
+  conformidad_en?: string | null;
+  requiere_liberacion?: boolean;
+  liberada_en?: string | null;
+  liberada_por_nombre?: string | null;
 }
 
 export const estadoVisible: Record<OrdenDeMiEquipo["estado"], string> = {

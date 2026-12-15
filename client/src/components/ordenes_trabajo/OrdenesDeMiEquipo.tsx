@@ -4,6 +4,7 @@ import { apiFetch } from "../../services/apiClient";
 import AvisoDeFirma from "./AvisoDeFirma";
 import DetalleDeOrden from "./DetalleDeOrden";
 import FotosDeOrden from "./FotosDeOrden";
+import LiberarUnidad from "./LiberarUnidad";
 import {
   estadoVisible,
   marcarOrdenesDeMiEquipoVistas,
@@ -115,6 +116,9 @@ export default function OrdenesDeMiEquipo() {
             {orden.origen === "checklist" && orden.estado !== "cancelada" && (
               <AvisoDeFirma ordenId={orden.id} version={cierres} />
             )}
+            <div className="mt-3 empty:hidden">
+              <LiberarUnidad ordenId={orden.id} orden={orden} onCambio={cargar} />
+            </div>
             <div className="mt-3 border-t border-slate-100 pt-3">
               <FotosDeOrden ordenId={orden.id} puedeEscribir={false} estado={orden.estado} />
             </div>

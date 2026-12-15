@@ -14,6 +14,7 @@ import {
   textoDeDuracion,
   type Tarea,
 } from "./horasYTareas";
+import LiberarUnidad from "./LiberarUnidad";
 import PasosDeFalla from "./PasosDeFalla";
 import { apiFetch } from "../../services/apiClient";
 
@@ -32,6 +33,11 @@ interface Detalle {
   inicio_en: string | null;
   fecha_cierre: string | null;
   unidad_no_opera: boolean;
+  requiere_conformidad?: boolean;
+  conformidad_en?: string | null;
+  requiere_liberacion?: boolean;
+  liberada_en?: string | null;
+  liberada_por_nombre?: string | null;
   duracion_minutos?: number | null;
   tareas: Tarea[];
 }
@@ -215,6 +221,17 @@ export default function DetalleDeOrden({
                 ordenId={id}
                 version={orden.estado}
                 cancelada={orden.estado === "cancelada"}
+              />
+              <LiberarUnidad
+                ordenId={id}
+                orden={orden}
+                onCambio={() => {
+                  // Solo cambia lo de la liberación: lo que se está escribiendo en las horas no se pisa.
+                  pedir(String(id), "No se pudo abrir la orden.")
+                    .then((o: Detalle) => setOrden(o))
+                    .catch((e: Error) => setError(e.message));
+                  onCambio();
+                }}
               />
               <form onSubmit={guardarHoras} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">

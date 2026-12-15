@@ -35,6 +35,10 @@ export interface FilaDeOrden {
   requiere_conformidad?: boolean;
   conformidad_en?: string | null;
   conformidad_por_nombre?: string | null;
+  /** Se completó con la regla «el líder libera la unidad» encendida. */
+  requiere_liberacion?: boolean;
+  liberada_en?: string | null;
+  liberada_por_nombre?: string | null;
 }
 
 export interface DetalleDeOrdenEnOficina extends Omit<

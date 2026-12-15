@@ -48,6 +48,7 @@ test("las reglas y las metas se ven, se guardan solas y aguantan los fallos", as
   await expect(regla(page, /sin IPERC/)).toHaveAttribute("aria-checked", "true");
   await expect(regla(page, /falten repuestos/)).toHaveAttribute("aria-checked", "true");
   await expect(conformidad).toHaveAttribute("aria-checked", "false");
+  await expect(regla(page, /líder libere la unidad/)).toHaveAttribute("aria-checked", "false");
   await expect(meta(page, /Disponibilidad mínima/)).toHaveValue("90");
   await expect(meta(page, /Cumplimiento del preventivo/)).toHaveValue("90");
   await expect(meta(page, /MTTR/)).toHaveValue("24");
@@ -137,7 +138,7 @@ test("las reglas y las metas se ven, se guardan solas y aguantan los fallos", as
   await expect(page.getByRole("switch")).toHaveCount(0);
   await page.unroute("**/api/erp/mantenimiento/config");
   await page.getByRole("button", { name: "Reintentar" }).click();
-  await expect(page.getByRole("switch")).toHaveCount(4);
+  await expect(page.getByRole("switch")).toHaveCount(5);
 
   // ── 5. En un celular no se sale de ancho ──────────────────────────────
   await page.setViewportSize({ width: 393, height: 852 });
@@ -174,7 +175,7 @@ test("un operador ve las reglas apagadas y sí maneja las áreas", async ({ page
     page.getByRole("heading", { name: "Configuración del ecosistema", level: 1 })
   ).toBeVisible({ timeout: 40_000 });
   await expect(page.getByText("Solo el administrador puede cambiar")).toBeVisible();
-  await expect(page.getByRole("switch")).toHaveCount(4);
+  await expect(page.getByRole("switch")).toHaveCount(5);
   for (const interruptor of await page.getByRole("switch").all()) {
     await expect(interruptor).toBeDisabled();
   }

@@ -279,6 +279,8 @@ export interface ConfigMantenimiento {
   bloquea_sin_iperc: boolean;
   alerta_repuestos: boolean;
   exige_conformidad: boolean;
+  /** El líder libera la unidad con un botón después de cerrar (F5). */
+  exige_liberacion: boolean;
   meta_disponibilidad: number;
   meta_preventivo: number;
   meta_mttr_horas: number;
