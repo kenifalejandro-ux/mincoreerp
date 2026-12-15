@@ -768,18 +768,24 @@ describe("Configuración: reglas y metas", () => {
     );
     const conformidad = REGLAS.find((r) => r.clave === "exige_conformidad")!;
     expect(avisoDeRegla(conformidad, { modulosPermitidos: ["ordenes_trabajo"] })).toBe("");
+    // La de liberación (F5) también ya actúa: solo nombra el módulo que falta.
+    const liberacion = REGLAS.find((r) => r.clave === "exige_liberacion")!;
+    expect(avisoDeRegla(liberacion, { modulosPermitidos: ["ordenes_trabajo"] })).toBe("");
+    expect(avisoDeRegla(liberacion, { modulosPermitidos: [] })).toBe(
+      "Necesita el módulo Órdenes de Trabajo."
+    );
     // La de repuestos ya actúa (M10): solo avisa qué módulo necesita.
     const repuestos = REGLAS.find((r) => r.clave === "alerta_repuestos")!;
     expect(avisoDeRegla(repuestos, { modulosPermitidos: ["repuestos"] })).toBe("");
     expect(avisoDeRegla(repuestos, { modulosPermitidos: [] })).toBe("Necesita el módulo Almacén.");
     for (const regla of REGLAS.filter(
-      (r) => r !== hallazgo && r !== conformidad && r !== repuestos
+      (r) => r !== hallazgo && r !== conformidad && r !== liberacion && r !== repuestos
     )) {
       expect(avisoDeRegla(regla, { modulosPermitidos: [] }), regla.clave).toMatch(
         /^Aún no actúa: llega con .+\. Necesita /
       );
     }
-    expect(REGLAS).toHaveLength(4);
+    expect(REGLAS).toHaveLength(5);
     expect(METAS).toHaveLength(4);
   });
 });
