@@ -67,6 +67,9 @@ test("la orden de falla muestra sus pasos y se firman @celular", async ({ page, 
   expect(checklist.status(), await checklist.text()).toBe(201);
 
   await menu.click();
+  // La tarjeta avisa lo que le toca a esta persona sin abrir el detalle.
+  const aviso = page.getByRole("status").filter({ hasText: /^Falta / });
+  await expect(aviso).toHaveText("Falta tu firma de confirmación y tu firma de recepción");
   await page.getByRole("button", { name: "Ver detalle" }).click();
   const pasos = page.getByRole("region", { name: "Pasos de la falla" });
   await expect(pasos.getByText("Pendiente del líder")).toBeVisible();
@@ -79,6 +82,8 @@ test("la orden de falla muestra sus pasos y se firman @celular", async ({ page, 
   await pasos.getByRole("button", { name: "Firmar recepción" }).click();
   await firmarDibujando(page);
   await expect(pasos.getByText(/^Pasada el/)).toBeVisible();
+  await page.getByRole("button", { name: "Cerrar", exact: true }).click();
+  await expect(aviso).toHaveCount(0);
   expect(
     await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
     "sin desborde horizontal a 393px"

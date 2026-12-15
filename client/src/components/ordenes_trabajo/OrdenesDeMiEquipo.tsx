@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { apiFetch } from "../../services/apiClient";
+import AvisoDeFirma from "./AvisoDeFirma";
 import DetalleDeOrden from "./DetalleDeOrden";
 import FotosDeOrden from "./FotosDeOrden";
 import {
@@ -16,6 +17,8 @@ export default function OrdenesDeMiEquipo() {
   const { usuario } = useAuth();
   const [ordenes, setOrdenes] = useState<OrdenDeMiEquipo[]>([]);
   const [detalle, setDetalle] = useState<number | null>(null);
+  /** Sube al cerrar el detalle: los avisos de firma se vuelven a leer. */
+  const [cierres, setCierres] = useState(0);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(true);
   const [esNuevo] = useState(() => ordenesDeMiEquipoSonNuevas());
@@ -109,6 +112,9 @@ export default function OrdenesDeMiEquipo() {
             {orden.origen === "checklist" && (
               <p className="mt-2 text-xs font-bold text-red-700">Generada por checklist</p>
             )}
+            {orden.origen === "checklist" && orden.estado !== "cancelada" && (
+              <AvisoDeFirma ordenId={orden.id} version={cierres} />
+            )}
             <div className="mt-3 border-t border-slate-100 pt-3">
               <FotosDeOrden ordenId={orden.id} puedeEscribir={false} estado={orden.estado} />
             </div>
@@ -128,7 +134,10 @@ export default function OrdenesDeMiEquipo() {
           id={detalle}
           puedeEscribir={false}
           onCambio={cargar}
-          onCerrar={() => setDetalle(null)}
+          onCerrar={() => {
+            setDetalle(null);
+            setCierres((n) => n + 1);
+          }}
         />
       )}
     </main>
