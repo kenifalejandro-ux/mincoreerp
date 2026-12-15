@@ -5,15 +5,18 @@
 // nada pendiente para esta persona, no muestra nada. Es un aviso: no detiene a nadie.
 import { useEffect, useState } from "react";
 
-import { pendienteDe, type PasosParaAviso } from "./pendienteDeFirma";
+import { faltaParaCompletar, pendienteDe, type PasosParaAviso } from "./pendienteDeFirma";
 import { useAuth } from "../../context/AuthContext";
 import { apiFetch } from "../../services/apiClient";
 
 export default function AvisoDeFirma({
   ordenId,
   version,
+  paraCompletar = false,
 }: {
   ordenId: number;
+  /** Para quien trabaja la orden y no firma (el mecánico): qué falta para completarla. */
+  paraCompletar?: boolean;
   /** Cambia cuando hay que volver a leer (por ejemplo, al cerrar el detalle). */
   version?: unknown;
 }) {
@@ -32,7 +35,11 @@ export default function AvisoDeFirma({
     };
   }, [ordenId, version]);
 
-  const texto = pasos ? pendienteDe(pasos, usuario) : null;
+  const texto = !pasos
+    ? null
+    : paraCompletar
+      ? faltaParaCompletar(pasos)
+      : pendienteDe(pasos, usuario);
   if (!texto) return null;
   return (
     <p

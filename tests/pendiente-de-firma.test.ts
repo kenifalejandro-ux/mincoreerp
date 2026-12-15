@@ -1,13 +1,14 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  faltaParaCompletar,
   pendienteDe,
   type PasosParaAviso,
 } from "../client/src/components/ordenes_trabajo/pendienteDeFirma";
 
 const pasos: PasosParaAviso = {
   recepcion: "lider",
-  conductor: { id: "c1" },
+  conductor: { id: "c1", nombre: "Conductor Uno" },
   conductor_firmo_en: null,
   lider_firmo_en: null,
   pasada_al_jefe_en: null,
@@ -30,7 +31,7 @@ describe("aviso de firma en la tarjeta", () => {
   });
 
   it("si el líder es quien llenó el checklist, le faltan las dos cosas", () => {
-    expect(pendienteDe({ ...pasos, conductor: { id: "l1" } }, lider)).toBe(
+    expect(pendienteDe({ ...pasos, conductor: { id: "l1", nombre: "Líder Uno" } }, lider)).toBe(
       "Falta tu firma de confirmación y tu firma de recepción"
     );
   });
@@ -38,5 +39,12 @@ describe("aviso de firma en la tarjeta", () => {
   it("sin sesión o con otro perfil no hay aviso", () => {
     expect(pendienteDe(pasos, null)).toBeNull();
     expect(pendienteDe(pasos, { id: "j1", rol: "jefe_mantenimiento" })).toBeNull();
+  });
+
+  it("al mecánico le dice qué falta para completar, y deja de decirlo cuando ya firmó", () => {
+    expect(faltaParaCompletar(pasos)).toBe(
+      "Para completarla falta la firma de Conductor Uno, que llenó el checklist"
+    );
+    expect(faltaParaCompletar({ ...pasos, conductor_firmo_en: "hoy" })).toBeNull();
   });
 });

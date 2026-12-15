@@ -28,6 +28,7 @@ describe("Pasos de la OT de falla (F4)", () => {
   let liderAjeno: Agente;
   let jefe: Agente;
   let mecanicoId: string;
+  let mecanico: Agente;
   let plantillaId: number;
 
   const modulos = async (lista: string[]) => {
@@ -113,7 +114,9 @@ describe("Pasos de la OT de falla (F4)", () => {
     lider = l.ag;
     liderAjeno = l2.ag;
     jefe = (await alta("jefe_mantenimiento", "Jefe Uno")).ag;
-    mecanicoId = (await alta("mecanico", "Mecánico Uno")).id;
+    const m = await alta("mecanico", "Mecánico Uno");
+    mecanicoId = m.id;
+    mecanico = m.ag;
 
     const alcance = await admin
       .put(`/api/erp/mantenimiento/lideres/${l.id}/alcance`)
@@ -187,6 +190,19 @@ describe("Pasos de la OT de falla (F4)", () => {
     expect((await pasar(lider, id)).status).toBe(409);
     await firmar(conductor, "ot_confirmacion_conductor", id);
     expect((await estado(id, "completada")).status).toBe(200);
+  });
+
+  it("el mecánico ve los pasos solo de las órdenes que tiene asignadas", async () => {
+    await modo("lider");
+    const suya = await ordenDeFalla();
+    const ajena = await ordenDeFalla();
+    expect((await asignar(suya)).status).toBe(200);
+
+    const propia = await mecanico.get(`${OT}/${suya}/pasos`);
+    expect(propia.status, JSON.stringify(propia.body)).toBe(200);
+    expect(propia.body.pasos.conductor.nombre).toBe("Conductor Uno");
+    expect(propia.body.pasos.conductor_firmo_en).toBeNull();
+    expect((await mecanico.get(`${OT}/${ajena}/pasos`)).status).toBe(404);
   });
 
   it("cancelar siempre se puede y apagar la regla libera las órdenes", async () => {

@@ -1,7 +1,7 @@
 // Qué firma le falta a quien mira una orden de falla (para el aviso de la tarjeta). Sin React, para probarlo.
 export interface PasosParaAviso {
   recepcion: "lider" | "jefe";
-  conductor: { id: string };
+  conductor: { id: string; nombre: string };
   conductor_firmo_en: string | null;
   lider_firmo_en: string | null;
   pasada_al_jefe_en: string | null;
@@ -21,4 +21,11 @@ export function pendienteDe(
     faltas.push(pasos.lider_firmo_en ? "pasarla al jefe" : "tu firma de recepción");
   }
   return faltas.length > 0 ? `Falta ${faltas.join(" y ")}` : null;
+}
+
+/** Lo que falta para que el taller pueda COMPLETAR la orden (para el mecánico, que no firma); null = nada. */
+export function faltaParaCompletar(pasos: PasosParaAviso): string | null {
+  return pasos.conductor_firmo_en
+    ? null
+    : `Para completarla falta la firma de ${pasos.conductor.nombre}, que llenó el checklist`;
 }
