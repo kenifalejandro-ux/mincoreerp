@@ -14,6 +14,7 @@ import {
   textoDeDuracion,
   type Tarea,
 } from "./horasYTareas";
+import PasosDeFalla from "./PasosDeFalla";
 import { apiFetch } from "../../services/apiClient";
 
 interface Detalle {
@@ -210,6 +211,11 @@ export default function DetalleDeOrden({
           {!orden && !error && <p className="text-sm text-slate-500">Cargando...</p>}
           {orden && (
             <>
+              <PasosDeFalla
+                ordenId={id}
+                version={orden.estado}
+                cancelada={orden.estado === "cancelada"}
+              />
               <form onSubmit={guardarHoras} className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <label className="space-y-1 text-xs font-bold text-slate-500">

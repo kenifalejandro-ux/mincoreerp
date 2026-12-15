@@ -38,6 +38,7 @@ import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 import DetalleDeOrden from "../ordenes_trabajo/DetalleDeOrden";
 import FotosDeOrden from "../ordenes_trabajo/FotosDeOrden";
 import { textoDeDuracion } from "../ordenes_trabajo/horasYTareas";
+import PasosDeFalla from "../ordenes_trabajo/PasosDeFalla";
 import PanelDeDetalle from "../proveedores/PanelDeDetalle";
 
 const caja = "rounded-xl border border-slate-200 bg-white shadow-sm";
@@ -315,6 +316,8 @@ export default function PanelDeOrden({
               texto="Se completa cuando termina."
             />
           )}
+
+          <PasosDeFalla ordenId={o.id} version={datos} cancelada={o.estado === "cancelada"} />
 
           <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <div className="space-y-4">
