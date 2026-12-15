@@ -74,6 +74,8 @@ export interface ConfigMantenimiento {
   bloquea_sin_iperc: boolean;
   alerta_repuestos: boolean;
   exige_conformidad: boolean;
+  /** El líder libera la unidad después de completar y de la conformidad (F5). */
+  exige_liberacion: boolean;
   meta_disponibilidad: number;
   meta_preventivo: number;
   meta_mttr_horas: number;
@@ -93,6 +95,7 @@ export const CONFIG_POR_DEFECTO: ConfigMantenimiento = {
   bloquea_sin_iperc: true,
   alerta_repuestos: true,
   exige_conformidad: false,
+  exige_liberacion: false,
   meta_disponibilidad: 90,
   meta_preventivo: 90,
   meta_mttr_horas: 24,

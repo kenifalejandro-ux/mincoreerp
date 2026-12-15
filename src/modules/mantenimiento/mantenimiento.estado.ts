@@ -11,7 +11,8 @@
  *  4. OPERATIVA.
  *
  * Con la regla «exigir conformidad» encendida, una orden completada que la espera sigue pesando hasta que se
- * dé: detiene si detenía; si no, la unidad queda en mantenimiento.
+ * dé: detiene si detenía; si no, la unidad queda en mantenimiento. Igual con «el líder libera la unidad» (F5):
+ * pesa hasta que la libere, y después de la conformidad si también se exige.
  *
  * Sin Órdenes de trabajo cuentan solo los checklists, y al revés; sin ninguno, todas operativas. La lectura
  * del módulo que falta no se ejecuta. */
@@ -38,21 +39,30 @@ interface Orden {
   titulo: string;
   estado: string;
   detiene: boolean;
+  /** Qué paso falta en una orden completada: la conformidad del jefe o la liberación del líder. */
+  falta: "conformidad" | "liberación" | null;
 }
 
 /** La orden que más pesa de cada unidad: primero las que la detienen, luego las en progreso y al final las
  *  completadas que esperan conformidad. */
 async function ordenesQuePesan(client: PoolClient, tenantId: string) {
   const r = await client.query<Orden>(
-    `SELECT DISTINCT ON (equipo_id) equipo_id, id, titulo, estado, detiene
+    `SELECT DISTINCT ON (equipo_id) equipo_id, id, titulo, estado, detiene, falta
        FROM (SELECT equipo_id, id, titulo, estado,
-                    (prioridad = 'urgente' OR unidad_no_opera) AS detiene
+                    (prioridad = 'urgente' OR unidad_no_opera) AS detiene,
+                    CASE WHEN estado <> 'completada' THEN NULL
+                         WHEN requiere_conformidad AND conformidad_en IS NULL THEN 'conformidad'
+                         ELSE 'liberación' END AS falta
                FROM ordenes_trabajo
               WHERE tenant_id = $1 AND equipo_id IS NOT NULL
                 AND (estado IN ('abierta', 'en_progreso')
-                     OR (requiere_conformidad AND conformidad_en IS NULL AND estado = 'completada'
-                         AND EXISTS (SELECT 1 FROM mantenimiento_config m
-                                      WHERE m.tenant_id = $1 AND m.exige_conformidad)))) o
+                     OR (estado = 'completada'
+                         AND ((requiere_conformidad AND conformidad_en IS NULL
+                               AND EXISTS (SELECT 1 FROM mantenimiento_config m
+                                            WHERE m.tenant_id = $1 AND m.exige_conformidad))
+                              OR (requiere_liberacion AND liberada_en IS NULL
+                                  AND EXISTS (SELECT 1 FROM mantenimiento_config m
+                                               WHERE m.tenant_id = $1 AND m.exige_liberacion)))))) o
       WHERE detiene OR estado <> 'abierta'
       ORDER BY equipo_id, detiene DESC, (estado = 'completada'), id DESC`,
     [tenantId]
@@ -106,7 +116,7 @@ export async function estadosDeUnidades(client: PoolClient, tenantId: string, fu
 
   return (equipoId: number): Estado => {
     const orden = ordenes.get(equipoId);
-    const falta = orden?.estado === "completada" ? " (falta conformidad)" : "";
+    const falta = orden?.falta ? ` (falta ${orden.falta})` : "";
     if (orden?.detiene) {
       return { estado: "detenida", motivo: `OT #${orden.id}${falta}: ${orden.titulo}` };
     }

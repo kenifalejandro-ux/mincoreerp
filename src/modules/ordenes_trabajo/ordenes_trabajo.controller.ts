@@ -141,6 +141,47 @@ export const OrdenesTrabajoController = {
     }
   },
 
+  async liberarUnidad(req: Request, res: Response) {
+    try {
+      const tenantId = getTenantId(req);
+      const id = Number(req.params.id);
+      const resultado = await withTenant(tenantId, async (client) => {
+        // El líder solo libera las órdenes que puede ver: las de su gente y sus unidades.
+        const orden = await OrdenesTrabajoService.getById(
+          client,
+          tenantId,
+          id,
+          tieneUnidades(req.usuario),
+          await visibilidadDe(client, tenantId, req.usuario!)
+        );
+        return orden
+          ? OrdenesTrabajoService.liberarUnidad(client, tenantId, id, req.usuario!.id)
+          : null;
+      });
+      if (!resultado) {
+        res.status(404).json({ message: "Orden de trabajo no encontrada" });
+        return;
+      }
+      if (resultado.cambio) {
+        await registrarAuditoria({
+          accion: "ordenes_trabajo.liberar_unidad",
+          tenantId,
+          usuarioId: req.usuario!.id,
+          detalle: { ordenTrabajoId: id },
+          contexto: contextoAuditoriaModulo(req),
+        });
+        await publicarEventoTenant(tenantId, "ordenes_trabajo.actualizada", { ordenTrabajoId: id });
+      }
+      res.json(resultado.orden);
+    } catch (err) {
+      if (err instanceof AppError) {
+        res.status(err.statusCode).json({ message: err.message });
+        return;
+      }
+      res.status(500).json({ message: "Error al liberar la unidad" });
+    }
+  },
+
   async darConformidad(req: Request, res: Response) {
     try {
       const tenantId = getTenantId(req);

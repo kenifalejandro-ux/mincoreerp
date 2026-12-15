@@ -87,6 +87,11 @@ export function condicionDeLista(
   if (f.por_conformar === "true") {
     condiciones.push("ot.requiere_conformidad AND ot.conformidad_en IS NULL");
   }
+  if (f.por_liberar === "true") {
+    condiciones.push(
+      "ot.estado = 'completada' AND ot.requiere_liberacion AND ot.liberada_en IS NULL"
+    );
+  }
   if (f.equipoId && vecinos.conUnidades) agregar(f.equipoId, (p) => `ot.equipo_id = ${p}`);
   if (f.area_id && vecinos.conUnidades && vecinos.conAreas) {
     agregar(f.area_id, (p) => `md.area_id = ${p}`);

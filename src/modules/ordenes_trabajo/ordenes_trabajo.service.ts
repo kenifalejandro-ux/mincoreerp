@@ -12,6 +12,7 @@ import { cuantosOperanConCasilla } from "../../server/services/permisosPestanas.
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { asignarOrden } from "./ordenes_trabajo.asignacion";
 import { darConformidad } from "./ordenes_trabajo.conformidad";
+import { liberarUnidad } from "./ordenes_trabajo.liberacion";
 import { exigirFirmaParaCompletar } from "./ordenes_trabajo.falla";
 import {
   mecanicosConCarga,
@@ -156,6 +157,10 @@ export const OrdenesTrabajoService = {
 
   cambiarTareas(client: PoolClient, tenantId: string, id: number, data: CambiarTareasInput) {
     return cambiarTareas(client, tenantId, id, data);
+  },
+
+  liberarUnidad(client: PoolClient, tenantId: string, id: number, usuarioId: string) {
+    return liberarUnidad(client, tenantId, id, usuarioId);
   },
 
   darConformidad(client: PoolClient, tenantId: string, id: number, usuarioId: string) {
