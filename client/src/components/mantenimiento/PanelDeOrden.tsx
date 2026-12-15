@@ -38,6 +38,7 @@ import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 import DetalleDeOrden from "../ordenes_trabajo/DetalleDeOrden";
 import FotosDeOrden from "../ordenes_trabajo/FotosDeOrden";
 import { textoDeDuracion } from "../ordenes_trabajo/horasYTareas";
+import LiberarUnidad from "../ordenes_trabajo/LiberarUnidad";
 import PasosDeFalla from "../ordenes_trabajo/PasosDeFalla";
 import PanelDeDetalle from "../proveedores/PanelDeDetalle";
 
@@ -273,6 +274,9 @@ export default function PanelDeOrden({
               titulo="Orden completada"
               texto={o.fecha_cierre ? `Cerrada ${cuandoFue(o.fecha_cierre)}` : "Trabajo terminado."}
             />
+          )}
+          {o.estado === "completada" && !porConformar && (
+            <LiberarUnidad ordenId={id} orden={o} onCambio={cambiado} />
           )}
           {o.estado === "cancelada" && (
             <Banda

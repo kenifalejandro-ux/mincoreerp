@@ -9,7 +9,11 @@
 import { tieneModulo } from "../../modules/tieneModulo";
 
 export type ClaveDeRegla =
-  "ot_de_hallazgo" | "bloquea_sin_iperc" | "alerta_repuestos" | "exige_conformidad";
+  | "ot_de_hallazgo"
+  | "bloquea_sin_iperc"
+  | "alerta_repuestos"
+  | "exige_conformidad"
+  | "exige_liberacion";
 export type ClaveDeMeta =
   "meta_disponibilidad" | "meta_preventivo" | "meta_mttr_horas" | "meta_mtbf_horas";
 
@@ -17,6 +21,8 @@ export interface Regla {
   clave: ClaveDeRegla;
   titulo: string;
   descripcion: string;
+  /** Lleva la etiqueta «Nuevo» en Configuración. */
+  nuevo?: boolean;
   /** Cuándo empezará a actuar. Sin este dato, la regla ya actúa. */
   llegaCon?: string;
   /** Los módulos sin los que la regla no tendría sobre qué actuar. */
@@ -53,6 +59,14 @@ export const REGLAS: Regla[] = [
     titulo: "Exigir conformidad antes de liberar la unidad",
     descripcion:
       "Después de que el mecánico cierra la OT, alguien prueba el equipo y da la conformidad. Apagado: la unidad vuelve a operar al cerrar.",
+    necesita: [OT],
+  },
+  {
+    clave: "exige_liberacion",
+    titulo: "Exigir que el líder libere la unidad",
+    nuevo: true,
+    descripcion:
+      "Al cerrar la OT (y con la conformidad del jefe, si también se exige) el líder pulsa «Liberar unidad»; hasta entonces la unidad sigue parada y sus horas perdidas siguen corriendo. Solo libera el líder que ve esa orden en su equipo o sus unidades (y el administrador). Vale para las órdenes nuevas. Apagado: la unidad queda libre al cerrar.",
     necesita: [OT],
   },
 ];

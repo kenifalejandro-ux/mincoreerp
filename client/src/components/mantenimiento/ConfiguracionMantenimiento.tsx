@@ -192,7 +192,14 @@ export default function ConfiguracionMantenimiento() {
                       className="flex items-start gap-4 px-5 py-4 border-b border-slate-100 last:border-b-0"
                     >
                       <div className="flex-1 min-w-0">
-                        <b className="block text-sm text-slate-900">{r.titulo}</b>
+                        <b className="block text-sm text-slate-900">
+                          {r.titulo}
+                          {r.nuevo && (
+                            <span className="ml-2 rounded-full bg-[#BADC1E] px-2 py-0.5 text-[10px] font-extrabold text-[#0A1014]">
+                              Nuevo
+                            </span>
+                          )}
+                        </b>
                         <span className="block text-xs leading-relaxed text-slate-500">
                           {r.descripcion}
                         </span>
