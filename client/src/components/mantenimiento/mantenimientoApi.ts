@@ -289,6 +289,8 @@ export interface ConfigMantenimiento {
   presupuesto_mensual: number | null;
   centro_areas_por_cifra: Record<ClaveCifraCentro, AreaCifraCentro>;
   lider_centro_resumido: boolean;
+  /** Quién recibe la orden de falla (F4). */
+  recepcion_ot_falla: "sin_pasos" | "lider" | "jefe";
 }
 
 export const CIFRAS_CENTRO_CONFIG = [

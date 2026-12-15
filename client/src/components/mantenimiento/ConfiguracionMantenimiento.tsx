@@ -233,6 +233,40 @@ export default function ConfiguracionMantenimiento() {
                   );
                 })}
               </ul>
+              <label className="flex flex-col gap-2 border-t border-slate-100 px-5 py-4">
+                <b className="text-sm text-slate-900">
+                  Órdenes de falla: quién las recibe
+                  <span className="ml-2 rounded-full bg-[#BADC1E] px-2 py-0.5 text-[10px] font-extrabold text-[#0A1014]">
+                    Nuevo
+                  </span>
+                </b>
+                <span className="text-xs leading-relaxed text-slate-500">
+                  Con firmas, la orden de un checklist se asigna y se trabaja sin esperar, pero no
+                  se completa sin la firma de quien lo llenó. Vale para las órdenes nuevas. Quien
+                  llena checklists necesita el módulo Firmas.
+                </span>
+                {!tieneModulo(usuario, "firmas") && (
+                  <span className="text-[11px] font-semibold text-amber-700">
+                    Necesita el módulo Firmas.
+                  </span>
+                )}
+                <select
+                  aria-label="Órdenes de falla: quién las recibe"
+                  value={config.recepcion_ot_falla}
+                  disabled={!puedeConfigurar || guardando.has("recepcion_ot_falla")}
+                  onChange={(e) =>
+                    void guardar(
+                      "recepcion_ot_falla",
+                      e.target.value as ConfigMantenimiento["recepcion_ot_falla"]
+                    )
+                  }
+                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 disabled:bg-slate-50 disabled:text-slate-500"
+                >
+                  <option value="sin_pasos">Sin pasos de firma</option>
+                  <option value="lider">El líder firma y la pasa al jefe</option>
+                  <option value="jefe">Directo al jefe de mantenimiento</option>
+                </select>
+              </label>
             </section>
 
             <section
