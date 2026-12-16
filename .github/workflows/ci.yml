@@ -237,12 +237,22 @@ jobs:
   # eso incluye este job. Si backend o frontend fallan, este igual corre: se
   # gastan minutos, pero el repo es público y no cuestan.
   e2e-tests:
+    # En PR y en main es un solo job, «e2e-tests». De noche y a pedido son tres, uno por navegador, en
+    # paralelo: los tres juntos no cabían en el tope y la nocturna se cancelaba a los 30 min sin que
+    # Firefox ni WebKit terminaran.
+    name: ${{ matrix.navegador == 'pr' && 'e2e-tests' || format('e2e-tests ({0})', matrix.navegador) }}
+    strategy:
+      # Que Firefox falle no cancela a los otros dos.
+      fail-fast: false
+      matrix:
+        navegador: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["chromium","firefox","webkit"]' || '["pr"]') }}
     runs-on: ubuntu-latest
     # La suite completa en Chromium ya tarda ~16 min (más WebKit y la cuarentena),
     # y con 20 min de tope los PR #635 y #637 se cancelaron con todos los tests
     # pasando. Sin tope, un servidor de paquetes colgado dejó este job 30 min y
     # habría seguido hasta las 6 h.
-    timeout-minutes: 30
+    # La nocturna lleva 45: corre todos los specs en un navegador y nunca se la vio terminar.
+    timeout-minutes: ${{ matrix.navegador == 'pr' && 30 || 45 }}
     # Corre dentro de la imagen oficial de Playwright, que ya trae los 3
     # navegadores y sus librerías de sistema. Antes se instalaban en cada corrida
     # con `playwright install --with-deps`, que baja ~100 paquetes del servidor
@@ -392,6 +402,10 @@ jobs:
       # "true" de noche o a pedido (los 3 navegadores); "false" en cada PR y
       # en cada push a main (chromium, y webkit solo para @celular).
       CORRIDA_COMPLETA: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
+      # "chromium", "firefox" o "webkit" en la corrida completa; "pr" en las demás.
+      NAVEGADOR: ${{ matrix.navegador }}
+      # Cada navegador sube sus reportes con su nombre (dos artefactos no pueden llamarse igual).
+      SUFIJO_REPORTE: ${{ matrix.navegador != 'pr' && format('-{0}', matrix.navegador) || '' }}
 
     steps:
       - uses: actions/checkout@v7
@@ -520,14 +534,14 @@ jobs:
         if: env.CORRIDA_COMPLETA != 'true'
         run: npx playwright test --project=webkit --grep=@celular --grep-invert=@inestable --pass-with-no-tests
 
-      - name: E2E completo (los 3 navegadores)
+      - name: E2E completo (un navegador por job)
         if: env.CORRIDA_COMPLETA == 'true'
         # Firefox no arranca si $HOME no es del usuario actual (en el contenedor es
         # /github/home, de pwuser): lo dice el propio error de Playwright. Falló
         # desde el 24/10 en la corrida nocturna.
         env:
           HOME: /root
-        run: npx playwright test --grep-invert=@inestable
+        run: npx playwright test --project="$NAVEGADOR" --grep-invert=@inestable
 
       # La cuarentena corre después de lo que sí bloquea, con su propio
       # reporte para no pisar el de arriba, y si falla solo deja un aviso.
@@ -536,7 +550,7 @@ jobs:
         continue-on-error: true
         run: |
           if [ "$CORRIDA_COMPLETA" = "true" ]; then
-            npx playwright test --grep=@inestable --pass-with-no-tests
+            npx playwright test --project="$NAVEGADOR" --grep=@inestable --pass-with-no-tests
           else
             npx playwright test --project=chromium --grep=@inestable --pass-with-no-tests
           fi
@@ -546,13 +560,13 @@ jobs:
 
       - name: Avisar que falló la cuarentena
         if: steps.cuarentena.outcome == 'failure'
-        run: echo "::warning title=E2E en cuarentena::Falló un test con tag @inestable. No bloquea el merge; el reporte quedó en el artefacto playwright-report-cuarentena."
+        run: echo "::warning title=E2E en cuarentena::Falló un test con tag @inestable. No bloquea el merge; el reporte quedó en el artefacto playwright-report-cuarentena${SUFIJO_REPORTE}."
 
       - name: Subir reporte de la cuarentena si falló
         if: steps.cuarentena.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-cuarentena
+          name: playwright-report-cuarentena${{ env.SUFIJO_REPORTE }}
           path: playwright-report-cuarentena/
           retention-days: 7
 
@@ -560,6 +574,6 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report${{ env.SUFIJO_REPORTE }}
           path: playwright-report/
           retention-days: 7
