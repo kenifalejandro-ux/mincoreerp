@@ -5,7 +5,7 @@
  */
 import { randomUUID } from "node:crypto";
 
-import { describe, it, expect, afterAll, beforeAll } from "vitest";
+import { describe, it, expect, afterAll, beforeAll, beforeEach } from "vitest";
 import request from "supertest";
 
 import { app, crearTenantDePrueba, borrarTenantDePrueba } from "./helpers";
@@ -17,9 +17,14 @@ import { MODULOS } from "../src/modules/registry";
 const PASSWORD = "ClaveDePrueba123";
 const BASE = "/api/erp/ordenes_trabajo";
 const BEARER = `Bearer ${env.platformAdminToken}`;
-/** Hace `h` horas, redondeado al minuto para que la duración sea exacta. */
-const hace = (h: number) =>
-  new Date(Math.floor(Date.now() / 60_000) * 60_000 - h * 3_600_000).toISOString();
+/** El «ahora» de cada test, redondeado al minuto y tomado una sola vez: si se leyera el reloj en cada
+ *  llamada, un cambio de minuto entre dos peticiones daría 181 minutos donde van 180. */
+let ahora = 0;
+beforeEach(() => {
+  ahora = Math.floor(Date.now() / 60_000) * 60_000;
+});
+/** Hace `h` horas. */
+const hace = (h: number) => new Date(ahora - h * 3_600_000).toISOString();
 
 describe("Órdenes de trabajo: horas, unidad no operativa y tareas (E5-5)", () => {
   const empresas: Awaited<ReturnType<typeof crearTenantDePrueba>>[] = [];
