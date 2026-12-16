@@ -17,6 +17,7 @@ import {
 import { leerRegistro } from "./mantenimientoApi";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
+import { apiFetch } from "../../services/apiClient";
 import DecidirSalida from "../checklists/DecidirSalida";
 import { ListaDeFotosDeFallas } from "../checklists/FotosDelChecklist";
 import { puedeAutorizarSalida } from "../checklists/registro";
@@ -36,11 +37,13 @@ export default function PanelDeChecklist({
   onCerrar,
   onDecidida,
   onVerOrden,
+  onEliminado,
 }: {
   id: number;
   onCerrar: () => void;
   onDecidida: () => void;
   onVerOrden: (orden: number) => void;
+  onEliminado: () => void;
 }) {
   const { usuario } = useAuth();
   const puedeEscribir = usePuedeEscribir("checklists");
@@ -59,6 +62,22 @@ export default function PanelDeChecklist({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     cargar();
   }, [cargar]);
+
+  // El servidor solo deja eliminar al administrador.
+  const elimina = usuario?.rol === "admin" && puedeEscribir;
+  const [eliminando, setEliminando] = useState(false);
+  const eliminar = async () => {
+    if (!window.confirm("¿Eliminar este checklist?")) return;
+    setEliminando(true);
+    try {
+      const res = await apiFetch(`/api/erp/checklists/${id}`, { method: "DELETE" });
+      if (!res.ok) throw new Error();
+      onEliminado();
+    } catch {
+      alert("No se pudo eliminar el checklist.");
+      setEliminando(false);
+    }
+  };
 
   const franja = c && consecuencia(c);
   const decide =
@@ -210,6 +229,17 @@ export default function PanelDeChecklist({
             </aside>
           </div>
         </div>
+      )}
+
+      {c && elimina && (
+        <button
+          type="button"
+          onClick={() => void eliminar()}
+          disabled={eliminando}
+          className="mt-4 min-h-[44px] sm:min-h-9 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:opacity-50"
+        >
+          Eliminar checklist
+        </button>
       )}
 
       {decidiendo && c && (

@@ -114,6 +114,39 @@ async function entrarComo(page: Page, rol: string, autoriza: boolean) {
   });
 }
 
+test("M15: se llena y se elimina desde el ecosistema, y la entrada suelta del menú ya no está", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await crearEmpresaSola(request, BASE, "ck-llena");
+  const activo = `Faja ${marca()}`;
+  await aRegistros(page, empresa, async () => {
+    await sembrar(page);
+  });
+  page.on("dialog", (d) => void d.accept());
+
+  await page.getByRole("button", { name: /^Llenar checklist/ }).click();
+  await page.getByLabel("Plantilla").selectOption({ label: "Pre-uso" });
+  await page.getByLabel(/^Activo o lugar/).fill(activo);
+  await page.getByLabel("Respuesta: Frenos").selectOption("bien");
+  await page.getByRole("button", { name: "Registrar Checklist" }).click();
+  await expect(filas(page)).toContainText([activo]);
+
+  await abrirChecklist(page);
+  await panel(page).getByRole("button", { name: "Eliminar checklist" }).click();
+  await expect(panel(page)).toHaveCount(0);
+  await expect(filas(page)).toContainText(["Sin resultados"]);
+
+  // En el ERP, el administrador ya no tiene la entrada repetida.
+  await menu(page).getByRole("button", { name: "Volver al ERP" }).click();
+  await expect(
+    page.getByRole("button", { name: /^Gestión de mantenimiento/ }).first()
+  ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Checklists", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Checklists de pre-uso" })).toHaveCount(0);
+});
+
 test("otra persona con el permiso decide la salida desde el panel", async ({ page, request }) => {
   test.setTimeout(180_000);
   const empresa = await crearEmpresaSola(request, BASE, "ck-decide");

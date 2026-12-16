@@ -27,6 +27,7 @@
  */
 import { expect, type Locator, type Page } from "@playwright/test";
 
+import { entrarComoOperador } from "./operador";
 import { elegirUnidad } from "./selectorDeUnidad";
 
 /** Nombre de la plantilla que crea `sembrarEquipoYPlantilla`, derivado de
@@ -61,7 +62,8 @@ export async function sembrarEquipoYPlantilla(page: Page, marca: string): Promis
  *  `.first()` en la pestaña porque "Checklists" también es el nombre de la
  *  sub-pestaña dentro de la vista; la del sidebar viene antes en el DOM. */
 export async function abrirModalNuevoChecklist(page: Page): Promise<void> {
-  await page.getByRole("button", { name: "Checklists" }).first().click();
+  // Con Gestión de mantenimiento el administrador no tiene Checklists en el menú: se llena como operador.
+  await entrarComoOperador(page);
   await page.getByRole("button", { name: "Nuevo Checklist" }).click();
 }
 

@@ -30,6 +30,7 @@ import {
   puedeVerViajes,
 } from "./components/flota/flotaAcceso";
 import Layout from "./components/layout/Layout";
+import { checklistsSoloEnEcosistema } from "./components/mantenimiento/mantenimientoAcceso";
 import { useAuth } from "./context/AuthContext";
 import {
   ecosistemaDeLaPestana,
@@ -96,6 +97,11 @@ function pestaniaDisponible(tab: string, usuario: UsuarioDeSesion): boolean {
   // Administración.
   if (moduloId === "administracion") {
     return usuario?.rol === "admin";
+  }
+
+  // Checklists: quien lo tiene dentro del ecosistema no abre la pantalla suelta.
+  if (moduloId === "checklists" && checklistsSoloEnEcosistema(usuario)) {
+    return false;
   }
 
   // Ecosistemas.
@@ -231,7 +237,17 @@ function primeraPestania(usuario: UsuarioDeSesion): string {
     return "dashboard";
   }
 
-  return MODULOS_CLIENTE.find((m) => permitidos.includes(m.id))?.id ?? "dashboard";
+  const primero =
+    MODULOS_CLIENTE.find((m) => permitidos.includes(m.id) && pestaniaDisponible(m.id, usuario))
+      ?.id ?? "dashboard";
+
+  // Sin Checklists suelto, a veces lo único que queda es el ecosistema, y «Volver al ERP» no
+  // tendría a dónde ir: el administrador entra por Administración.
+  return primero === "mantenimiento" &&
+    usuario?.rol === "admin" &&
+    permitidos.includes("checklists")
+    ? "administracion"
+    : primero;
 }
 
 // -----------------------------------------------------------------------------

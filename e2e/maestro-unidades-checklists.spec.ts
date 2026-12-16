@@ -11,6 +11,7 @@ import { randomBytes } from "node:crypto";
 import { test, expect } from "@playwright/test";
 
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import { entrarComoOperador } from "./fixtures/operador";
 import { elegirUnidad } from "./fixtures/selectorDeUnidad";
 
 test("sin Flota, Checklists y Órdenes de trabajo ofrecen las unidades de Mantenimiento", async ({
@@ -28,7 +29,7 @@ test("sin Flota, Checklists y Órdenes de trabajo ofrecen las unidades de Manten
   await entrarPorPrimeraVez(
     page,
     empresa,
-    page.getByRole("button", { name: "Checklists" }).first()
+    page.getByRole("button", { name: /^Gestión de mantenimiento/ }).first()
   );
 
   // De verdad no tiene Flota: su lista de equipos no existe para esta persona.
@@ -52,10 +53,8 @@ test("sin Flota, Checklists y Órdenes de trabajo ofrecen las unidades de Manten
   expect(plantilla.status(), await plantilla.text()).toBe(201);
 
   // ── Checklists ───────────────────────────────────────────────────────
-  // La vista ya cargó al entrar, antes de sembrar: se sale y se vuelve para que pida de nuevo sus listas
-  // (recargar la página pediría otra vez la clave).
-  await page.getByRole("button", { name: "Órdenes de Trabajo" }).first().click();
-  await page.getByRole("button", { name: "Checklists" }).first().click();
+  // Con Gestión de mantenimiento el administrador ya no tiene Checklists en el menú: lo llena un operador.
+  await entrarComoOperador(page);
   await page.getByRole("button", { name: "Nuevo Checklist" }).click();
   const equipo = page.getByLabel("Equipo");
   await expect(equipo).toBeVisible();

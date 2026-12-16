@@ -46,6 +46,7 @@ import {
   puedeVerUnidades,
   puedeVerViajes,
 } from "../flota/flotaAcceso";
+import { checklistsSoloEnEcosistema } from "../mantenimiento/mantenimientoAcceso";
 
 // Submenú de Combustible. Los íconos son de trazo (lucide), los mismos que
 // usan las acciones de la tabla de tanques. El orden sigue el flujo: primero el alta (proveedores
@@ -112,7 +113,9 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
         ? puedeVerFlota(usuario)
         : ecosistemaDeModulo(modulo.id)
           ? ecosistemaDeModulo(modulo.id)!.puedeVer(usuario)
-          : usuario?.modulosPermitidos.includes(modulo.id)
+          : modulo.id === "checklists" && checklistsSoloEnEcosistema(usuario)
+            ? false
+            : usuario?.modulosPermitidos.includes(modulo.id)
     ),
     modulosDeEcosistemas()
   );

@@ -16,6 +16,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { botonRegistrar } from "./fixtures/checklists";
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import { entrarComoOperador } from "./fixtures/operador";
 import { elegirUnidad } from "./fixtures/selectorDeUnidad";
 
 const PLANTILLA = "Pre-uso volquete";
@@ -86,7 +87,7 @@ test("con señal: avisa la falla crítica y la orden, y una lectura que retroced
   await entrarPorPrimeraVez(
     page,
     empresa,
-    page.getByRole("button", { name: "Checklists" }).first()
+    page.getByRole("button", { name: /^Gestión de mantenimiento/ }).first()
   );
   const unidad = await page.request.post("/api/erp/mantenimiento/equipos", {
     data: {
@@ -99,7 +100,7 @@ test("con señal: avisa la falla crítica y la orden, y una lectura que retroced
   });
   expect(unidad.status(), await unidad.text()).toBe(201);
   await sembrarPlantilla(page);
-  await volverAChecklists(page);
+  await entrarComoOperador(page);
   const avisos = escucharAvisos(page);
 
   // ── Con separador de miles no se envía nada ───────────────────────────
