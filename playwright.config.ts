@@ -53,7 +53,10 @@ export default defineConfig({
   projects: [
     { name: "chromium", use: { ...devices["Desktop Chrome"] } },
     { name: "firefox", use: { ...devices["Desktop Firefox"] } },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    // Sin service worker solo en WebKit: ahí se interpone a `page.route`, así que los tests que simulan
+    // un fallo del servidor o la falta de señal no llegaban a interceptar nada. La nocturna se llenaba
+    // de fallos y se pasaba del tiempo. Chromium y Firefox siguen con él, como en producción.
+    { name: "webkit", use: { ...devices["Desktop Safari"], serviceWorkers: "block" } },
   ],
 
   webServer: {

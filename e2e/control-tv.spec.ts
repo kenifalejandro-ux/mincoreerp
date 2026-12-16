@@ -11,7 +11,8 @@ import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
 test("el Control TV muestra la flota en vivo y se abre desde Viajes", async ({ page, context }) => {
-  test.setTimeout(90_000);
+  // Recorre toda la TV (mapa, pantalla chica, ventanas nuevas): en Firefox y WebKit no cabe en 90 s.
+  test.setTimeout(240_000);
   const marca = randomBytes(3).toString("hex").toUpperCase();
   const admin = adminA();
   await loginPorUI(page, admin.email, admin.password);
@@ -197,7 +198,8 @@ test("el Control TV muestra la flota en vivo y se abre desde Viajes", async ({ p
   // El satélite es la segunda opción: se pide y se carga solo entonces (necesita internet para las
   // imágenes, así que aquí solo se comprueba que el mapa se arma y que se puede volver a Digital).
   await tv.getByRole("button", { name: "Satélite", exact: true }).click();
-  await expect(tv.locator(".leaflet-container")).toBeVisible();
+  // El mapa satélite se descarga recién al pedirlo: en Firefox tarda más que los 5 s de siempre.
+  await expect(tv.locator(".leaflet-container")).toBeVisible({ timeout: 20_000 });
   if (process.env.CAPTURAS_TV) {
     await tv.waitForTimeout(2500);
     await tv.screenshot({ path: `${process.env.CAPTURAS_TV}/mapa-satelite.png` });
@@ -247,6 +249,8 @@ test("el Control TV muestra la flota en vivo y se abre desde Viajes", async ({ p
   await expect(fila.getByRole("heading", { name: `Conductor ${marca}` })).toBeVisible();
 
   // En un celular (393×852) el tablero se reparte en pestañas abajo, sin desborde lateral.
+  // Quedó detrás de la pestaña recién abierta, y Firefox no redimensiona una pestaña en segundo plano.
+  await tv.bringToFront();
   await tv.setViewportSize({ width: 393, height: 852 });
   const nav = tv.getByRole("navigation", { name: "Secciones del Control TV" });
   await expect(nav).toBeVisible();
