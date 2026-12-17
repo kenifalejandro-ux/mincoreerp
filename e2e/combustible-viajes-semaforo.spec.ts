@@ -76,7 +76,7 @@ test("la lista muestra el semáforo de cada viaje y se filtra por conductor y po
     // Exportar a Excel baja lo que la lista muestra con los filtros puestos.
     const descarga = oficina.waitForEvent("download");
     await oficina.getByRole("button", { name: "Exportar a Excel" }).click();
-    expect((await descarga).suggestedFilename()).toMatch(/^Viajes .*\.xlsx$/);
+    expect((await descarga).suggestedFilename()).toMatch(/^Viajes[ _].*\.xlsx$/); // WebKit cambia el espacio por «_»
   } finally {
     await contexto.close();
   }
