@@ -32,6 +32,7 @@ import { iconoDe } from "../../ecosistemas/iconos";
 import { MODULOS_CLIENTE } from "../../modules/registry";
 import { puedeVerBandeja } from "../bandeja/bandejaAcceso";
 import { useContadorBandeja } from "../bandeja/useContadorBandeja";
+import { checklistsSoloEnEcosistema } from "../checklists/soloEnEcosistema";
 import { puedeVerCisternas } from "../combustible/cisternasAcceso";
 import { puedeCompraEnRuta, puedeVerDespachoGrifo } from "../combustible/compraEnRutaAcceso";
 import { puedeVerPrecios } from "../combustible/preciosAcceso";
@@ -112,7 +113,9 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
         ? puedeVerFlota(usuario)
         : ecosistemaDeModulo(modulo.id)
           ? ecosistemaDeModulo(modulo.id)!.puedeVer(usuario)
-          : usuario?.modulosPermitidos.includes(modulo.id)
+          : modulo.id === "checklists" && checklistsSoloEnEcosistema(usuario)
+            ? false
+            : usuario?.modulosPermitidos.includes(modulo.id)
     ),
     modulosDeEcosistemas()
   );
