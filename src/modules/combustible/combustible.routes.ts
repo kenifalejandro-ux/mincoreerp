@@ -33,6 +33,7 @@ import {
   subirComprobanteCompraSchema,
   marcarAlertasLeidasCombustibleSchema,
   configCombustibleSchema,
+  tanquetasPorPerfilSchema,
   kardexCombustibleSchema,
   periodoHistorialCombustibleSchema,
   ultimoMedidorEquipoQuerySchema,
@@ -65,6 +66,7 @@ import { cargarAlcance, GUARDIAS, requiereTanqueCompleto } from "./alcance";
 import { CombustibleController } from "./combustible.controller";
 import { viajesController } from "./viajes.controller";
 import { subirArchivoComprobante } from "./combustible.upload";
+import { getTanquetasPorPerfil, guardarTanquetasPorPerfil } from "./tanquetasPorPerfil";
 import { EquiposController } from "../equipos/equipos.controller";
 import { withTenant } from "../../server/config/database";
 import { getTenantId } from "../../server/shared/utils/request";
@@ -1106,6 +1108,21 @@ router.get(
   requirePestana("combustible", "tanques"),
   requireRole("admin"),
   asyncHandler(controller.getConfig.bind(controller))
+);
+// Quién usa tanquetas, por perfil (0229). Solo el admin, como el resto de la config. ANTES de
+// /config/formulario-despacho y de /:id: son segmentos literales.
+router.get(
+  "/config/tanquetas",
+  requirePestana("combustible", "tanques"),
+  requireRole("admin"),
+  asyncHandler(getTanquetasPorPerfil)
+);
+router.put(
+  "/config/tanquetas",
+  requirePestana("combustible", "tanques"),
+  requireRole("admin"),
+  validate(tanquetasPorPerfilSchema),
+  asyncHandler(guardarTanquetasPorPerfil)
 );
 // Lo que el formulario del vale necesita de la config (0113): lo lee quien
 // registra despachos, no solo el admin.
