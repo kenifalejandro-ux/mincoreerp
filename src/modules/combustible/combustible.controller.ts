@@ -137,6 +137,7 @@ import type { EstadoAlertas, FiltrosAlertas } from "./combustible.repository";
 import * as surtidores from "./surtidores.service";
 import * as compras from "./comprasCisterna.service";
 import * as tanquetas from "./tanquetas.service";
+import { esPerfilConTanqueta } from "./tanquetasPorPerfil";
 import { revisarValesDeTalonario } from "./valesDeTalonario";
 import type { GrupoDeAlerta } from "./alertasPorModulo";
 import * as viajes from "./viajes.service";
@@ -915,7 +916,7 @@ function idPresentacionUrea(valor: string | undefined): number | null {
 /** El conductor solo ve y toca lo que él registró: devuelve su id, o
  *  undefined para el resto de los perfiles. */
 const soloSuyas = (req: Request): string | undefined =>
-  req.usuario?.rol === "conductor_ruta" ? req.usuario.id : undefined;
+  esPerfilConTanqueta(req.usuario?.rol ?? "") ? req.usuario!.id : undefined;
 
 /** Campos del vale que no son del conductor: el costo promedio de la tanqueta
  *  (el servidor ya le niega el del tanque propio) y quién anuló y por qué. */
@@ -1985,7 +1986,7 @@ export class CombustibleController {
           req.usuario!.id,
           data,
           alcanceDe(req),
-          req.usuario!.rol === "conductor_ruta" ? (req.usuario!.dni ?? "") : undefined
+          esPerfilConTanqueta(req.usuario!.rol) ? (req.usuario!.dni ?? "") : undefined
         )
       );
 
@@ -5664,7 +5665,7 @@ export class CombustibleController {
     const tenantId = getTenantId(req);
     // El conductor sin ninguna unidad a su cargo en Equipos (su DNI no
     // coincide) recibe la lista vacía y esta marca, para decírselo (H-10).
-    if (req.usuario!.rol === "conductor_ruta") {
+    if (esPerfilConTanqueta(req.usuario!.rol)) {
       const sinUnidad = await withTenant(tenantId, (client) =>
         tanquetas.conductorSinUnidad(client, tenantId, req.usuario!.dni ?? "")
       );
@@ -5676,7 +5677,7 @@ export class CombustibleController {
           client,
           tenantId,
           alcanceDe(req),
-          req.usuario!.rol === "conductor_ruta" ? (req.usuario!.dni ?? "") : undefined
+          esPerfilConTanqueta(req.usuario!.rol) ? (req.usuario!.dni ?? "") : undefined
         )
       )
     );

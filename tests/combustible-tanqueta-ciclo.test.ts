@@ -47,7 +47,7 @@ describe("combustible: tanqueta llenada desde el tanque y descargada en ruta (01
   }
 
   beforeAll(async () => {
-    const creado = await crearTenantDePrueba(password);
+    const creado = await crearTenantDePrueba(password, { tanquetas: true });
     tenantId = creado.tenant.id;
     slug = creado.tenant.slug;
     await admin

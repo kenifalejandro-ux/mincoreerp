@@ -1044,10 +1044,18 @@ export class CombustibleService {
       if (rol === "grifero") return "Tu usuario registra vales del tanque, no repartos de urea";
       return null;
     }
+    // El conductor de mina y el operario (0229) solo cargan desde la tanqueta que les asignaron: ni el tanque de
+    // la empresa ni las compras en grifos.
+    if ((rol === "conductor_mina" || rol === "operario") && origen !== "tanqueta") {
+      return "Tu usuario registra solo las cargas desde tu tanqueta";
+    }
     // La carga desde una tanqueta (0114/0115): en ruta la registra el
     // conductor; en planta, el que despacha ahí (el grifero también).
     if (origen === "tanqueta") {
-      if (rol === "conductor_ruta" && tanquetaLugar === "planta") {
+      if (
+        (rol === "conductor_ruta" || rol === "conductor_mina" || rol === "operario") &&
+        tanquetaLugar === "planta"
+      ) {
         return "Tu usuario registra lo que se carga en ruta, no las cargas en la planta";
       }
       return rol === "grifero" && tanquetaLugar !== "planta"

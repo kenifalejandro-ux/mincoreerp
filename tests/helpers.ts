@@ -6,7 +6,7 @@
  */
 import request from "supertest";
 import { createApp } from "../src/server/app";
-import { pool } from "../src/server/config/database";
+import { pool, withTenant } from "../src/server/config/database";
 import { env } from "../src/server/config/env";
 import { getRedis } from "../src/server/config/redis";
 
@@ -127,8 +127,31 @@ export interface TenantDePrueba {
   usuario: { id: string; tenantId: string; email: string; nombre: string };
 }
 
+/** Enciende las tanquetas de los tres perfiles de conductor en una empresa de prueba (migración 0229).
+ *  Una empresa nueva trae al conductor de ruta con las tanquetas APAGADAS (carga en grifos), así que las
+ *  pruebas que cargan desde una tanqueta como conductor de ruta las encienden con esto. Escribe directo en la
+ *  base (no por la API) para no depender de que el administrador ya haya iniciado sesión. */
+export async function habilitarTanquetas(
+  tenantId: string,
+  valores = { conductor_ruta: true, conductor_mina: true, operario: true }
+) {
+  await withTenant(tenantId, (client) =>
+    client.query(
+      `INSERT INTO combustible_config
+         (tenant_id, tanquetas_conductor_ruta, tanquetas_conductor_mina, tanquetas_operario)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (tenant_id) DO UPDATE SET
+         tanquetas_conductor_ruta = EXCLUDED.tanquetas_conductor_ruta,
+         tanquetas_conductor_mina = EXCLUDED.tanquetas_conductor_mina,
+         tanquetas_operario = EXCLUDED.tanquetas_operario`,
+      [tenantId, valores.conductor_ruta, valores.conductor_mina, valores.operario]
+    )
+  );
+}
+
 export async function crearTenantDePrueba(
-  adminPassword = "ClaveDePrueba123"
+  adminPassword = "ClaveDePrueba123",
+  opciones: { tanquetas?: boolean } = {}
 ): Promise<TenantDePrueba> {
   const slug = idUnico("test-tenant");
   const res = await request(app)
@@ -146,6 +169,7 @@ export async function crearTenantDePrueba(
     throw new Error(`No se pudo crear tenant de prueba: ${res.status} ${JSON.stringify(res.body)}`);
   }
 
+  if (opciones.tanquetas) await habilitarTanquetas(res.body.tenant.id);
   return res.body;
 }
 

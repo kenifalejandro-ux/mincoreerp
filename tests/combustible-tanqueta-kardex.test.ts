@@ -359,7 +359,7 @@ describe("kardex de la tanqueta del conductor: la API", () => {
     );
 
   beforeAll(async () => {
-    const c = await crearTenantDePrueba(password);
+    const c = await crearTenantDePrueba(password, { tanquetas: true });
     tenantId = c.tenant.id;
     slug = c.tenant.slug;
     await admin
@@ -379,7 +379,7 @@ describe("kardex de la tanqueta del conductor: la API", () => {
         grifo_interno_id: grifo,
       })
     ).body.id;
-    otro = await crearTenantDePrueba(password);
+    otro = await crearTenantDePrueba(password, { tanquetas: true });
   });
 
   afterAll(async () => {

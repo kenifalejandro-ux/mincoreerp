@@ -218,7 +218,7 @@ describe("auditoría adversaria: tanquetas asignadas a unidad (0139/0140)", () =
   let tanque: number;
 
   beforeAll(async () => {
-    const creado = await crearTenantDePrueba(password);
+    const creado = await crearTenantDePrueba(password, { tanquetas: true });
     tenantId = creado.tenant.id;
     slug = creado.tenant.slug;
     await admin
@@ -241,7 +241,7 @@ describe("auditoría adversaria: tanquetas asignadas a unidad (0139/0140)", () =
     );
 
     // La otra empresa: su admin, su unidad, su tanque y su tanqueta con saldo.
-    const otra = await crearTenantDePrueba(password);
+    const otra = await crearTenantDePrueba(password, { tanquetas: true });
     tenantAjeno = otra.tenant.id;
     await ajeno
       .post("/api/auth/login")

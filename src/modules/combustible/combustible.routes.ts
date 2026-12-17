@@ -66,7 +66,14 @@ import { cargarAlcance, GUARDIAS, requiereTanqueCompleto } from "./alcance";
 import { CombustibleController } from "./combustible.controller";
 import { viajesController } from "./viajes.controller";
 import { subirArchivoComprobante } from "./combustible.upload";
-import { getTanquetasPorPerfil, guardarTanquetasPorPerfil } from "./tanquetasPorPerfil";
+import {
+  esPerfilConTanqueta,
+  exigirTanquetaDelPerfil,
+  exigirTanquetaSegunOrigen,
+  getTanquetaHabilitada,
+  getTanquetasPorPerfil,
+  guardarTanquetasPorPerfil,
+} from "./tanquetasPorPerfil";
 import { EquiposController } from "../equipos/equipos.controller";
 import { withTenant } from "../../server/config/database";
 import { getTenantId } from "../../server/shared/utils/request";
@@ -122,10 +129,10 @@ const requireHistorialDeDespachos = (req: Request, res: Response, next: NextFunc
   // este origen. Los demás perfiles siguen por la regla de abajo.
   if (
     req.query.origen === "tanqueta" &&
-    req.usuario?.rol === "conductor_ruta" &&
-    pestanaPermitida(req.usuario, "combustible", "tanques:registrar_despacho")
+    esPerfilConTanqueta(req.usuario?.rol ?? "") &&
+    pestanaPermitida(req.usuario!, "combustible", "tanques:registrar_despacho")
   ) {
-    return next();
+    return exigirTanquetaDelPerfil()(req, res, next);
   }
   if (!porOrigen) {
     return requirePestana("combustible", "tanques:historial_despacho")(req, res, (err?: unknown) =>
@@ -179,7 +186,16 @@ router.get(
 // formulario pide la placa escrita.
 router.get(
   "/equipos-destino",
-  requireRole("admin", "operador", "grifero", "conductor_ruta", "encargado_urea"),
+  requireRole(
+    "admin",
+    "operador",
+    "grifero",
+    "conductor_ruta",
+    "conductor_mina",
+    "operario",
+    "encargado_urea"
+  ),
+  exigirTanquetaDelPerfil({ rutaSiempre: true }),
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
     if (!(await withTenant(tenantId, (client) => empresaTieneUnidades(client, tenantId)))) {
@@ -194,7 +210,8 @@ router.get(
 router.get(
   "/mi-unidad-asignada",
   requirePestana("combustible", "tanques:registrar_despacho"),
-  requireRole("conductor_ruta"),
+  requireRole("conductor_ruta", "conductor_mina", "operario"),
+  exigirTanquetaDelPerfil({ rutaSiempre: true }),
   asyncHandler(controller.miUnidadAsignada.bind(controller))
 );
 
@@ -205,7 +222,8 @@ router.get(
 router.get(
   "/equipos/:equipoId/ultimo-medidor",
   requirePestana("combustible", "tanques:registrar_despacho"),
-  requireRole("admin", "operador", "conductor_ruta"),
+  requireRole("admin", "operador", "conductor_ruta", "conductor_mina", "operario"),
+  exigirTanquetaDelPerfil({ rutaSiempre: true }),
   validateQuery(ultimoMedidorEquipoQuerySchema),
   asyncHandler(controller.ultimoMedidorEquipo.bind(controller))
 );
@@ -303,7 +321,16 @@ const requirePestanaDelDespacho = (req: Request, res: Response, next: NextFuncti
 router.post(
   "/despachos",
   requirePestanaDelDespacho,
-  requireRole("admin", "operador", "grifero", "conductor_ruta", "encargado_urea"),
+  requireRole(
+    "admin",
+    "operador",
+    "grifero",
+    "conductor_ruta",
+    "conductor_mina",
+    "operario",
+    "encargado_urea"
+  ),
+  exigirTanquetaSegunOrigen,
   validate(crearDespachoCombustibleSchema),
   asyncHandler(controller.crearDespacho.bind(controller))
 );
@@ -546,20 +573,25 @@ router.get(
 router.get(
   "/tanquetas/formulario",
   requirePestana("combustible", "tanques:registrar_despacho"),
+  exigirTanquetaDelPerfil({ rutaSiempre: true }),
   asyncHandler(controller.listarTanquetasParaFormulario.bind(controller))
 );
+// ¿La pestaña «Tanquetas» es de este usuario? (0229). Sin pestaña propia: solo contesta sí o no.
+router.get("/tanquetas/habilitada", asyncHandler(getTanquetaHabilitada));
 // Las tanquetas de la unidad del conductor, para su pantalla (cilindro y kardex).
 router.get(
   "/tanquetas/mias",
   requirePestana("combustible", "tanques:registrar_despacho"),
-  requireRole("conductor_ruta"),
+  requireRole("conductor_ruta", "conductor_mina", "operario"),
+  exigirTanquetaDelPerfil(),
   asyncHandler(controller.listarMisTanquetas.bind(controller))
 );
 // Las que fueron de su unidad y ya no: su historial no se pierde al devolverlas.
 router.get(
   "/tanquetas/mias/cerradas",
   requirePestana("combustible", "tanques:registrar_despacho"),
-  requireRole("conductor_ruta"),
+  requireRole("conductor_ruta", "conductor_mina", "operario"),
+  exigirTanquetaDelPerfil(),
   asyncHandler(controller.listarMisTanquetasCerradas.bind(controller))
 );
 // Asignar la unidad (0139): mismo permiso que editar la tanqueta.
@@ -596,7 +628,8 @@ router.get(
 router.get(
   "/tanquetas/:tanquetaId/kardex",
   requirePestana("combustible", "tanques:registrar_despacho"),
-  requireRole("conductor_ruta"),
+  requireRole("conductor_ruta", "conductor_mina", "operario"),
+  exigirTanquetaDelPerfil(),
   validateQuery(kardexTanquetaQuerySchema),
   asyncHandler(controller.kardexDeMiTanqueta.bind(controller))
 );

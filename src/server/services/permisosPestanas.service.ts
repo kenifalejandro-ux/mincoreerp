@@ -486,10 +486,13 @@ function defaultsDeRol(rol: UsuarioPayload["rol"]): Set<string> {
     // Mantenimiento (0202) y flujo de mina (0218): ninguno tiene pestañas de Combustible. Sus pestañas llegan
     // con la entrega que les abra un módulo.
     case "mecanico":
-    case "operario":
-    case "conductor_mina":
     case "supervisor_ssoma":
       return new Set<string>();
+    // El conductor de mina y el operario (0229) solo entran a Combustible por sus tanquetas: cargan desde la
+    // tanqueta que les asignaron. Que la pestaña esté a la vista lo decide el interruptor de su empresa.
+    case "operario":
+    case "conductor_mina":
+      return new Set(["tanques", "tanques:registrar_despacho"]);
     // El jefe de mantenimiento da la conformidad de las reparaciones (F3).
     case "jefe_mantenimiento":
       return new Set(["conformidad:dar"]);
