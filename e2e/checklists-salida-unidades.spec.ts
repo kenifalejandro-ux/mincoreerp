@@ -15,6 +15,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { botonRegistrar } from "./fixtures/checklists";
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import { entrarComoOperador } from "./fixtures/operador";
 
 const PLANTILLA = "Pre-uso camioneta";
 const AUTORIZAR = { modulo: "checklists", pestana: "salida:autorizar", permitido: true };
@@ -73,12 +74,6 @@ async function entrarComo(page: Page, quien: { dni: string; password: string }) 
   });
 }
 
-/** La vista cargó sus listas al entrar, antes de sembrar: se sale y se vuelve para que las pida de nuevo. */
-async function volverAChecklists(page: Page) {
-  await page.getByRole("button", { name: "Órdenes de Trabajo" }).first().click();
-  await page.getByRole("button", { name: "Checklists" }).first().click();
-}
-
 async function abrirFormulario(page: Page) {
   await page.getByRole("button", { name: "Nuevo Checklist" }).click();
   await page.getByLabel("Plantilla").selectOption({ label: PLANTILLA });
@@ -123,7 +118,8 @@ test("la falla menor la decide otra persona con la casilla, con motivo", async (
   expect((await guardado).status()).toBe(200);
 
   // ── Sin responder la crítica no se registra ───────────────────────────
-  await page.getByRole("button", { name: "Checklists" }).first().click();
+  // El administrador no llena checklists: los llena otra persona (aquí, un operador).
+  await entrarComoOperador(page);
   await abrirFormulario(page);
   await botonRegistrar(page).click();
   await expect.poll(() => avisos.at(-1)).toContain("Falta responder: Frenos");
@@ -133,8 +129,7 @@ test("la falla menor la decide otra persona con la casilla, con motivo", async (
   await page.getByLabel("Respuesta: Luces").selectOption("malo");
   await botonRegistrar(page).click();
   await expect.poll(() => avisos.at(-1)).toContain("autoricen");
-  // Quien lo llenó no decide.
-  await expect(page.getByText("Lo llenaste tú: lo decide otra persona.")).toBeVisible();
+  // Quien lo llenó, sin la casilla, no ve cómo decidir (que quien lo llenó no decida lo cubre mantenimiento-checklists).
   await expect(page.getByRole("button", { name: "Decidir salida" })).toHaveCount(0);
 
   // ── El supervisor la niega ────────────────────────────────────────────
@@ -178,7 +173,8 @@ test("sin señal: el checklist queda por autorizar al enviarse, y decidir pide s
     },
   });
   expect(permiso.status(), await permiso.text()).toBe(200);
-  await volverAChecklists(page);
+  // El administrador no llena checklists: los llena otra persona (aquí, un operador).
+  await entrarComoOperador(page);
   const avisos = escucharAvisos(page);
 
   await abrirFormulario(page);

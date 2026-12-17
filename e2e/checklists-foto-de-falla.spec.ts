@@ -7,6 +7,7 @@ import { test, expect } from "@playwright/test";
 
 import { botonRegistrar } from "./fixtures/checklists";
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import { entrarComoOperador } from "./fixtures/operador";
 
 const PNG = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
@@ -29,8 +30,8 @@ test("sin señal: el checklist y la foto de su falla entran al volver la red @ce
     data: { nombre: "Pre-uso", items: [{ descripcion: "Frenos", critica: true }] },
   });
   expect(plantilla.status(), await plantilla.text()).toBe(201);
-  await page.getByRole("button", { name: "Órdenes de Trabajo" }).first().click();
-  await page.getByRole("button", { name: "Checklists" }).first().click();
+  // El administrador no llena checklists: los llena otra persona (aquí, un operador).
+  await entrarComoOperador(page);
   const avisos: string[] = [];
   page.on("dialog", (d) => {
     avisos.push(d.message());

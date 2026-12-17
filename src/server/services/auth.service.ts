@@ -165,7 +165,7 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   // Firmas es asignable persona por persona, también en perfiles con lista acotada.
   conductor_mina: ["checklists", "ordenes_trabajo"],
   leader_mina: ["checklists", "ordenes_trabajo", "mantenimiento"],
-  supervisor_ssoma: ["mantenimiento"],
+  supervisor_ssoma: ["mantenimiento", "checklists"],
   // Jefe de mantenimiento (F3): opera las órdenes; Mantenimiento y Almacén nacen en «Consultas» (ver perfilesDefaults).
   jefe_mantenimiento: ["ordenes_trabajo", "mantenimiento", "repuestos"],
 };

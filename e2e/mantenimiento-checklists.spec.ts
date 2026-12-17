@@ -114,7 +114,7 @@ async function entrarComo(page: Page, rol: string, autoriza: boolean) {
   });
 }
 
-test("M15: se llena y se elimina desde el ecosistema, y la entrada suelta del menú ya no está", async ({
+test("M15: en oficina no se llena (se registra desde el celular), se elimina desde el ecosistema y la entrada suelta del menú ya no está", async ({
   page,
   request,
 }) => {
@@ -122,16 +122,15 @@ test("M15: se llena y se elimina desde el ecosistema, y la entrada suelta del me
   const empresa = await crearEmpresaSola(request, BASE, "ck-llena");
   const activo = `Faja ${marca()}`;
   await aRegistros(page, empresa, async () => {
-    await sembrar(page);
+    await (
+      await sembrar(page)
+    )(activo);
   });
   page.on("dialog", (d) => void d.accept());
 
-  await page.getByRole("button", { name: /^Llenar checklist/ }).click();
-  await page.getByLabel("Plantilla").selectOption({ label: "Pre-uso" });
-  await page.getByLabel(/^Activo o lugar/).fill(activo);
-  await page.getByLabel("Respuesta: Frenos").selectOption("bien");
-  await page.getByRole("button", { name: "Registrar Checklist" }).click();
+  // El administrador no registra checklists: la pantalla de oficina no ofrece llenarlos.
   await expect(filas(page)).toContainText([activo]);
+  await expect(page.getByRole("button", { name: /^Llenar checklist/ })).toHaveCount(0);
 
   await abrirChecklist(page);
   await panel(page).getByRole("button", { name: "Eliminar checklist" }).click();

@@ -2,8 +2,8 @@
 //
 // Checklists dentro del ecosistema, como la maqueta: en Registros las cifras de hoy, la lista con búsqueda y
 // filtros, y el panel de cada checklist; Formatos vive en FormatosMantenimiento.tsx. Los datos son del módulo Checklists (sin él esta pantalla no se
-// ofrece). Se llena desde aquí (con la ventana del módulo) y el administrador elimina desde el panel.
-import { ChevronLeft, ChevronRight, Plus, Search } from "lucide-react";
+// ofrece). Aquí no se llena: se registra desde el celular. El administrador elimina desde el panel.
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cuandoFue } from "./actividadDelTurno";
@@ -18,13 +18,11 @@ import {
   type ResultadoDeChecklist,
 } from "./checklistsMantenimiento";
 import FormatosMantenimiento from "./FormatosMantenimiento";
-import LlenarChecklist from "./LlenarChecklist";
 import { listarRegistros, registrosDeHoy, type ResumenMantenimiento } from "./mantenimientoApi";
 import PanelDeChecklist from "./PanelDeChecklist";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { SALIDAS } from "../checklists/registro";
-import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 
 /** Cuánto se espera a que la persona termine de escribir. */
@@ -34,9 +32,6 @@ const ESPERA_AL_ESCRIBIR_MS = 300;
 const NOVEDAD_FORMATOS = "mantenimiento-formatos-2026-11";
 const formatosSonNuevos = () => novedadVigente(Date.now(), undefined, NOVEDAD_FORMATOS);
 const marcarFormatosVistos = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD_FORMATOS);
-
-/** La etiqueta «Nuevo» de «Llenar checklist», 24 horas desde el primer clic. */
-const NOVEDAD_LLENAR = "mantenimiento-llenar-checklist-2026-12";
 
 const control =
   "h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700 outline-none focus:border-[#84cc16]";
@@ -77,9 +72,6 @@ export default function ChecklistsMantenimiento({
 }) {
   const { usuario } = useAuth();
   const conOrdenes = tieneModulo(usuario, "ordenes_trabajo");
-  const puedeLlenar = usePuedeEscribir("checklists");
-  const [llenando, setLlenando] = useState(false);
-  const [llenarEsNuevo] = useState(() => novedadVigente(Date.now(), undefined, NOVEDAD_LLENAR));
   const [filtros, setFiltros] = useState<FiltrosDeRegistros>({
     ...SIN_FILTROS,
     ...filtrosIniciales,
@@ -265,24 +257,6 @@ export default function ChecklistsMantenimiento({
               >
                 Por autorizar
               </button>
-              {puedeLlenar && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    marcarNovedadVista(Date.now(), undefined, NOVEDAD_LLENAR);
-                    setLlenando(true);
-                  }}
-                  className="flex min-h-[44px] sm:min-h-10 items-center gap-2 rounded-lg bg-[#BADC1E] px-4 text-sm font-semibold text-[#0A1014] hover:brightness-95"
-                >
-                  <Plus size={16} />
-                  Llenar checklist
-                  {llenarEsNuevo && (
-                    <span className="rounded-full bg-[#0A1014] px-2 py-0.5 text-[10px] font-extrabold text-[#BADC1E]">
-                      Nuevo
-                    </span>
-                  )}
-                </button>
-              )}
             </div>
 
             {error ? (
@@ -402,20 +376,6 @@ export default function ChecklistsMantenimiento({
             </div>
           </section>
         </>
-      )}
-
-      {llenando && (
-        <LlenarChecklist
-          onCerrar={() => setLlenando(false)}
-          onRegistrado={() => {
-            setLlenando(false);
-            // A la primera página, donde sale el recién registrado.
-            if (cursores.length > 1) setCursores([null]);
-            else cargar();
-            cargarHoy();
-            onCambio();
-          }}
-        />
       )}
 
       {abierto !== null && (

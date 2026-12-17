@@ -42,13 +42,6 @@ async function sembrarPlantilla(page: Page) {
   expect(r.status(), await r.text()).toBe(201);
 }
 
-/** La vista cargó sus listas al entrar, antes de sembrar: se sale y se vuelve para que las pida de nuevo
- *  (recargar la página pediría otra vez la clave). */
-async function volverAChecklists(page: Page) {
-  await page.getByRole("button", { name: "Órdenes de Trabajo" }).first().click();
-  await page.getByRole("button", { name: "Checklists" }).first().click();
-}
-
 async function abrirYElegir(page: Page, placa: string) {
   await page.getByRole("button", { name: "Nuevo Checklist" }).click();
   await elegirUnidad(page, "checklist-equipo", placa);
@@ -163,7 +156,8 @@ test("sin señal: con lectura y falla crítica se guarda en el equipo y entra un
   expect(unidad.status(), await unidad.text()).toBe(201);
   const unidadId = (await unidad.json()).id as number;
   await sembrarPlantilla(page);
-  await volverAChecklists(page);
+  // El administrador no llena checklists: los llena otra persona (aquí, un operador).
+  await entrarComoOperador(page);
   const avisos = escucharAvisos(page);
 
   // La unidad y la plantilla se eligen con red, como en la base antes de salir a la cancha.
@@ -212,6 +206,8 @@ test("solo Checklists: no pide lectura y la no apta no habla de órdenes", async
   await nueva.getByRole("button", { name: "Crear Plantilla" }).click();
   await expect(nueva).toHaveCount(0);
 
+  // El administrador no llena checklists: los llena otra persona (aquí, un operador).
+  await entrarComoOperador(page);
   await page.getByRole("button", { name: "Checklists" }).last().click();
   await page.getByRole("button", { name: "Nuevo Checklist" }).click();
   await page.getByLabel("Plantilla").selectOption({ label: PLANTILLA });

@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import { entrarComoOperador } from "./fixtures/operador";
 
 const API = "/api/erp/checklists";
 
@@ -50,6 +51,8 @@ test("un formato se crea, se edita por versiones, se restaura y se desactiva", a
   const id = lista.data[0].id as number;
 
   // ── Se llena mientras el formato cambia: queda con la versión que se vio ─
+  // El administrador no llena checklists: los llena otra persona (aquí, un operador).
+  await entrarComoOperador(page);
   await page.getByRole("button", { name: "Checklists" }).last().click();
   await page.getByRole("button", { name: "Nuevo Checklist" }).click();
   await page.getByLabel("Plantilla").selectOption({ label: nombre });
@@ -113,6 +116,15 @@ test("un formato se crea, se edita por versiones, se restaura y se desactiva", a
   await versiones.getByRole("button", { name: "Cerrar" }).click();
   await expect(fila).toContainText("v5");
 
+  // Borrar una plantilla es del administrador: se vuelve a entrar con su cuenta (ya cambió su clave).
+  await page.request.post("/api/auth/logout");
+  const volver = await page.request.post("/api/auth/login", {
+    data: { identificador: empresa.email, password: `${empresa.password}Nueva` },
+  });
+  expect(volver.status(), await volver.text()).toBe(200);
+  await page.goto("/");
+  await pestania.click();
+
   // ── Con checklists llenados no se borra; desactivado no se ofrece ─────
   const avisos: string[] = [];
   page.on("dialog", async (d) => {
@@ -127,6 +139,7 @@ test("un formato se crea, se edita por versiones, se restaura y se desactiva", a
   await page.waitForTimeout(800);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
   await page.setViewportSize({ width: 1280, height: 720 });
+  await entrarComoOperador(page);
   await page.getByRole("button", { name: "Checklists" }).last().click();
   avisos.length = 0;
   await page.getByRole("button", { name: "Nuevo Checklist" }).click();
