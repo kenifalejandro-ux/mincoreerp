@@ -1778,6 +1778,17 @@ export type UltimoMedidorEquipoQuery = z.infer<typeof ultimoMedidorEquipoQuerySc
 
 export type ConfigCombustibleInput = z.infer<typeof configCombustibleSchema>;
 
+/** Quién usa tanquetas en la empresa (0229): un interruptor por perfil. Los tres son obligatorios y no hay
+ *  campos de más: un PUT con uno solo apagaría los otros dos por descuido. */
+export const tanquetasPorPerfilSchema = z
+  .object({
+    conductor_ruta: z.boolean(),
+    conductor_mina: z.boolean(),
+    operario: z.boolean(),
+  })
+  .strict();
+export type TanquetasPorPerfilInput = z.infer<typeof tanquetasPorPerfilSchema>;
+
 // ── Grifos externos (migrations/0063) ───────────────────────────────────
 // Catálogo chico (3-4 típicos: PRIMAX, VELASQUEZ) -- reemplaza el texto
 // libre `grifo_externo` de 0062 para poder engancharle un precio de forma
