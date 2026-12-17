@@ -32,6 +32,7 @@ import { iconoDe } from "../../ecosistemas/iconos";
 import { MODULOS_CLIENTE } from "../../modules/registry";
 import { puedeVerBandeja } from "../bandeja/bandejaAcceso";
 import { useContadorBandeja } from "../bandeja/useContadorBandeja";
+import { checklistsSoloEnEcosistema } from "../checklists/soloEnEcosistema";
 import { puedeVerCisternas } from "../combustible/cisternasAcceso";
 import { puedeCompraEnRuta, puedeVerDespachoGrifo } from "../combustible/compraEnRutaAcceso";
 import { puedeVerPrecios } from "../combustible/preciosAcceso";
@@ -46,7 +47,6 @@ import {
   puedeVerUnidades,
   puedeVerViajes,
 } from "../flota/flotaAcceso";
-import { checklistsSoloEnEcosistema } from "../mantenimiento/mantenimientoAcceso";
 
 // Submenú de Combustible. Los íconos son de trazo (lucide), los mismos que
 // usan las acciones de la tabla de tanques. El orden sigue el flujo: primero el alta (proveedores

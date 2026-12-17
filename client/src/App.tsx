@@ -11,6 +11,7 @@ import {
 } from "react";
 
 import { puedeVerBandeja } from "./components/bandeja/bandejaAcceso";
+import { checklistsSoloEnEcosistema } from "./components/checklists/soloEnEcosistema";
 import { puedeVerCisternas } from "./components/combustible/cisternasAcceso";
 import {
   puedeCompraEnRuta,
@@ -30,7 +31,6 @@ import {
   puedeVerViajes,
 } from "./components/flota/flotaAcceso";
 import Layout from "./components/layout/Layout";
-import { checklistsSoloEnEcosistema } from "./components/mantenimiento/mantenimientoAcceso";
 import { useAuth } from "./context/AuthContext";
 import {
   ecosistemaDeLaPestana,
@@ -243,7 +243,7 @@ function primeraPestania(usuario: UsuarioDeSesion): string {
 
   // Sin Checklists suelto, a veces lo único que queda es el ecosistema, y «Volver al ERP» no
   // tendría a dónde ir: el administrador entra por Administración.
-  return primero === "mantenimiento" &&
+  return ecosistemaDeModulo(primero) &&
     usuario?.rol === "admin" &&
     permitidos.includes("checklists")
     ? "administracion"

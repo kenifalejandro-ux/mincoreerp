@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { checklistsSoloEnEcosistema } from "../client/src/components/mantenimiento/mantenimientoAcceso";
+import { checklistsSoloEnEcosistema } from "../client/src/components/checklists/soloEnEcosistema";
 
 const con = ["mantenimiento", "checklists"];
 

@@ -11,12 +11,3 @@ type UsuarioDeMantenimiento = { modulosPermitidos: string[] } | null;
 export function puedeVerMantenimiento(usuario: UsuarioDeMantenimiento | undefined): boolean {
   return !!usuario && usuario.modulosPermitidos.includes("mantenimiento");
 }
-
-/** M15: el administrador y el perfil Lectura que entran al ecosistema tienen Checklists ahí adentro, así que
- *  la entrada suelta del menú sobra. Los demás la conservan (el conductor y el líder llenan desde ella). La
- *  dirección del módulo no se toca. */
-export function checklistsSoloEnEcosistema(
-  usuario: { modulosPermitidos: string[]; rol: string } | null | undefined
-): boolean {
-  return !!usuario && ["admin", "lectura"].includes(usuario.rol) && puedeVerMantenimiento(usuario);
-}
