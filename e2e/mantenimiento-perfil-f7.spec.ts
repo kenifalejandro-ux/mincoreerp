@@ -45,14 +45,16 @@ test("el líder ve solo las cifras de su alcance y no carga catálogos generales
   expect(login.status(), await login.text()).toBe(200);
   await page.goto("/");
   const cambio = page.locator("#passwordActual");
+  const entrada = page.getByRole("button", { name: /^Gestión de mantenimiento/ }).first();
+  // Se espera a que haya cargado una de las dos pantallas antes de preguntar cuál es.
+  await cambio.or(entrada).first().waitFor({ timeout: 40_000 });
   if (await cambio.isVisible()) {
     await cambio.fill(password);
     await page.locator("#passwordNueva").fill(`Lider-${marca}-Nueva9x`);
     await page.locator("#confirmacion").fill(`Lider-${marca}-Nueva9x`);
     await page.getByRole("button", { name: "Guardar y continuar" }).click();
   }
-  const entrada = page.getByRole("button", { name: /^Gestión de mantenimiento/ }).first();
-  await expect(entrada).toBeVisible();
+  await expect(entrada).toBeVisible({ timeout: 20_000 });
 
   const peticiones: string[] = [];
   page.on("request", (r) => {

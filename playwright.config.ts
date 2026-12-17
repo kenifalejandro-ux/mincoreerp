@@ -56,7 +56,16 @@ export default defineConfig({
     // Sin service worker solo en WebKit: ahí se interpone a `page.route`, así que los tests que simulan
     // un fallo del servidor o la falta de señal no llegaban a interceptar nada. La nocturna se llenaba
     // de fallos y se pasaba del tiempo. Chromium y Firefox siguen con él, como en producción.
-    { name: "webkit", use: { ...devices["Desktop Safari"], serviceWorkers: "block" } },
+    // Ancho 1290 y no 1280: el WebKit de las pruebas no cuenta los 5 px de la barra de desplazamiento del
+    // ERP en los cortes de pantalla, y a 1280 justos mostraba la vista compacta (no la tabla).
+    {
+      name: "webkit",
+      use: {
+        ...devices["Desktop Safari"],
+        viewport: { width: 1290, height: 720 },
+        serviceWorkers: "block",
+      },
+    },
   ],
 
   webServer: {

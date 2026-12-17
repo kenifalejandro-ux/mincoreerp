@@ -317,7 +317,8 @@ test("cabe en celular (agenda), tablet y laptop", async ({ page, request }) => {
   for (const [ancho, alto] of [
     [1366, 768],
     [1024, 768],
-    [768, 1024],
+    // 780 y no 768 justos: WebKit resta la barra de desplazamiento (ver playwright.config.ts).
+    [780, 1024],
     [393, 851],
     [360, 740],
   ]) {
@@ -325,7 +326,7 @@ test("cabe en celular (agenda), tablet y laptop", async ({ page, request }) => {
     await page.waitForTimeout(300);
     expect(await sinDesborde(page), `desborda a ${ancho} px`).toBe(true);
     await expect(regionDelCalendario(page)).toBeVisible();
-    if (ancho < 768) {
+    if (ancho < 780) {
       await expect(page.getByLabel("Agenda")).toBeVisible();
       await expect(page.getByRole("grid", { name: "Cinco semanas" })).toBeHidden();
       const chips = page.getByLabel("Agenda").getByRole("button");
@@ -388,7 +389,7 @@ test("la cuadrícula es accesible y sus controles se pueden tocar", async ({ pag
     );
   expect.soft(sinFila, "celdas o encabezados fuera de una fila (role=row)").toBe(0);
 
-  for (const ancho of [1366, 1024, 768]) {
+  for (const ancho of [1366, 1024, 780]) {
     await page.setViewportSize({ width: ancho, height: 900 });
     await page.waitForTimeout(300);
     const mas = celda(page, dia(2)).getByRole("button", { name: /más$/ });
