@@ -72,6 +72,8 @@ export default function ChecklistsView() {
   const conUnidades = tieneUnidades(usuario);
   // Autorizar es escribir: Lectura y «Consultas» no ven el botón aunque tengan la casilla.
   const autoriza = puedeEscribir && puedeAutorizarSalida(usuario);
+  // El administrador no registra checklists (los llena quien trabaja la unidad, desde el celular); sí los elimina y autoriza.
+  const puedeLlenar = puedeEscribir && usuario?.rol !== "admin";
   const [soloPorAutorizar, setSoloPorAutorizar] = useState(false);
   // El mismo filtro en un ref: lo leen las recargas que se registraron al montar (al sincronizar la cola).
   const [borradorDeChecklist, setBorradorDeChecklist] = useState<BorradorDeChecklist | null>(null);
@@ -281,7 +283,7 @@ export default function ChecklistsView() {
                 </span>
               )}
             </button>
-            {puedeEscribir && (
+            {puedeLlenar && (
               <button
                 onClick={() => {
                   if (formatosParaLlenar(plantillas).length === 0) {

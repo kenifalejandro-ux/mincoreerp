@@ -71,16 +71,16 @@ test("el formulario ofrece los perfiles de mina y el supervisor SSOMA entra sin 
     timeout: 20_000,
   });
   await expect(page.getByText(/algo salió mal|error inesperado/i)).toHaveCount(0);
-  for (const modulo of [
-    "Combustible",
-    "Almacén",
-    "Equipos",
-    "Checklists",
-    "IPERC",
-    "Órdenes de Trabajo",
-  ]) {
+  for (const modulo of ["Combustible", "Almacén", "Equipos", "IPERC", "Órdenes de Trabajo"]) {
     await expect(page.getByRole("button", { name: modulo, exact: true })).toHaveCount(0);
   }
+  // Checklists sí: el supervisor SSOMA los ve en consulta, pero no los llena.
+  await expect(page.getByRole("button", { name: "Checklists", exact: true }).first()).toBeVisible();
+  expect((await page.request.get("/api/erp/checklists")).status()).toBe(200);
+  const llenar = await page.request.post("/api/erp/checklists", {
+    data: { plantilla_id: 1, activo_texto: "X", items: [] },
+  });
+  expect(llenar.status()).toBe(403);
   const combustible = await page.request.get("/api/erp/combustible");
   expect([401, 403]).toContain(combustible.status());
 

@@ -52,8 +52,9 @@ export function moduloPorDefectoDeRol(
     return { asignado: false, nivel: "operar" };
   }
   if (rol === "supervisor_ssoma") {
+    // Checklists en consulta: ve los de todos para seguir el flujo, no los llena.
     return {
-      asignado: modulo === "mantenimiento",
+      asignado: modulo === "mantenimiento" || modulo === "checklists",
       nivel: "consultas",
     };
   }

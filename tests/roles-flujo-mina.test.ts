@@ -14,7 +14,7 @@ const ROLES_DE_MINA = ["conductor_mina", "leader_mina", "supervisor_ssoma", "jef
 const MODULOS_ESPERADOS: Record<string, string[]> = {
   conductor_mina: ["checklists", "firmas", "ordenes_trabajo"],
   leader_mina: ["checklists", "firmas", "mantenimiento", "ordenes_trabajo"],
-  supervisor_ssoma: ["firmas", "mantenimiento"],
+  supervisor_ssoma: ["checklists", "firmas", "mantenimiento"],
   jefe_mantenimiento: ["mantenimiento", "ordenes_trabajo", "repuestos"],
 };
 
