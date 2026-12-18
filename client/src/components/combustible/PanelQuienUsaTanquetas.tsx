@@ -126,13 +126,15 @@ export default function PanelQuienUsaTanquetas() {
             ))}
           </ul>
           <div className="flex items-center gap-3">
+            {/* «Guardar tanquetas» y no «Guardar»: la ventana de alertas ya tiene su propio «Guardar», y con dos botones
+                iguales los specs que buscan ese nombre exacto dejan de encontrar uno solo. */}
             <button
               type="button"
               onClick={guardar}
               disabled={guardando}
               className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {guardando ? "Guardando…" : "Guardar"}
+              {guardando ? "Guardando…" : "Guardar tanquetas"}
             </button>
             {mensaje && <span className="text-xs text-slate-600">{mensaje}</span>}
           </div>
