@@ -50,7 +50,17 @@ const EQUIPOS = [
   "/api/erp/sedes",
 ];
 
+// Conductor de mina y operario (0229): solo cargan desde su tanqueta. Lo mismo que el conductor, sin grifos
+// ni urea.
+const TANQUETERO = [
+  `${C}/equipos-destino?pageSize=200`,
+  `${C}/tanquetas/formulario`,
+  `${C}/config/formulario-despacho`,
+];
+
 const POR_ROL: Partial<Record<Rol, string[]>> = {
+  conductor_mina: TANQUETERO,
+  operario: TANQUETERO,
   conductor_ruta: CONDUCTOR,
   grifero: GRIFERO,
   operador: [...new Set([...CONDUCTOR, ...GRIFERO, ...EQUIPOS])],

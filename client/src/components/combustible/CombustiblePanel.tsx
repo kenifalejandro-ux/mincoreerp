@@ -1,5 +1,7 @@
 /**client/src/components/combustible/CombustiblePanel */
 
+import { esPerfilConTanquetas, esPerfilSoloTanqueta } from "./tanquetasAcceso";
+import PanelQuienUsaTanquetas from "./PanelQuienUsaTanquetas";
 import {
   BookOpen,
   Bell,
@@ -1634,6 +1636,10 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
   // servidor lo exige con requireRole): al resto el botón ni se le dibuja.
   const puedeAnularVales = usuario?.rol === "admin" || usuario?.rol === "operador";
   const esConductor = usuario?.rol === "conductor_ruta";
+  // «Mi tanqueta» y la carga desde tanqueta: el conductor de ruta, el de mina y el operario (0229). Solo ven
+  // su tanqueta: no hay tanques de la empresa ni compras en grifo para ellos.
+  const esTanquetero = esPerfilConTanquetas(usuario?.rol);
+  const esSoloTanqueta = esPerfilSoloTanqueta(usuario?.rol);
   // El espejo en el front de `defaultsDeRol` (permisosPestanas.service.ts),
   // traducido de la matriz robusta de perfiles (profile_user.xlsx). El
   // backend exige lo mismo ruta por ruta: esto solo evita dibujar un botón
@@ -1642,6 +1648,7 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
   const permiteTanque = (id: string) => {
     const override = usuario?.permisosPestanas?.[`combustible:tanques:${id}`];
     if (override !== undefined) return override;
+    if (esSoloTanqueta) return id === "registrar_despacho";
     if (esAdmin) return true;
     if (esGrifero) return id === "registrar_despacho" || id === "talonarios";
     // Sus compras (solo las suyas, el servidor las filtra) para subir el
@@ -1845,7 +1852,7 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
   // Es el vale del tanque propio, con el destino fijo en «Unidad».
   const conductorEnGrifo = esConductor && pestanaCombustible === "despacho_grifo";
   // El conductor en su flujo de siempre: carga desde la tanqueta que lleva.
-  const conductorEnTanqueta = esConductor && !conductorEnGrifo;
+  const conductorEnTanqueta = esTanquetero && !conductorEnGrifo;
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     if (pestanaInicial) setPestanaCombustible(pestanaInicial);
@@ -2033,7 +2040,7 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
 
   // Excedentes de cisterna sin vale (0112). Los ve quien registra despachos:
   // es el que los regulariza.
-  const puedeDespachar = !esConductor && permiteTanque("registrar_despacho");
+  const puedeDespachar = !esTanquetero && permiteTanque("registrar_despacho");
   // Lo que quedó en la cisterna con saldo (0168): se reparte con vales.
   const [cisternasConSaldo, setCisternasConSaldo] = useState<CisternaConSaldo[]>([]);
   const cargarCisternasConSaldo = useCallback(async () => {
@@ -3849,10 +3856,10 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
       >
         <div className="shrink-0">
           <h1 className="text-lg sm:text-xl lg:text-2xl font-extrabold text-white tracking-tight">
-            {esConductor ? "Mi tanqueta" : "Control de Combustible"}
+            {esTanquetero ? "Mi tanqueta" : "Control de Combustible"}
           </h1>
           <p className="text-xs sm:text-sm text-[#94a3b8]">
-            {esConductor
+            {esTanquetero
               ? "El nivel de tu tanqueta y lo que sacaste de ella. Para tus compras a un proveedor, usa Compra en ruta."
               : "Tanques y puntos de abastecimiento"}
           </p>
@@ -3906,7 +3913,7 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
             )}
             {/* Vista propia (autónoma del historial de despachos): el conductor
                 la usa para subir el comprobante que no subió al comprar. */}
-            {permiteTanque("historial_compras") && !esConductor && (
+            {permiteTanque("historial_compras") && !esTanquetero && (
               <button
                 onClick={() => abrirModalHistorialDespachos("compra_externa")}
                 className={`${BTN_BASE} ${BTN_ESTILO.lime}`}
@@ -3933,7 +3940,7 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
                 className={`${BTN_BASE} ${BTN_ESTILO.secundary}`}
               >
                 <ClipboardCheck className="w-4 h-4 shrink-0" />{" "}
-                {esConductor ? "Carga desde tanqueta" : "Registrar despacho"}
+                {esTanquetero ? "Carga desde tanqueta" : "Registrar despacho"}
               </button>
             )}
             {permiteTanque("nuevo_tanque") && (
@@ -3962,7 +3969,7 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
       {pestanaCombustible === "mi_viaje" && <MiViaje />}
       {pestanaCombustible === "compra_ruta" && <CompraEnRuta />}
       {/* Su tanqueta (cilindro) y, a la derecha, lo que él sacó de ella. */}
-      {esConductor && pestanaCombustible === "tanques" && <MiTanqueta />}
+      {esTanquetero && pestanaCombustible === "tanques" && <MiTanqueta />}
       {/* Despacho grifo: el conductor carga en el grifo de la empresa (no en ruta). */}
       {conductorEnGrifo && (
         <div className="space-y-6">
@@ -3985,7 +3992,7 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
           </div>
         </div>
       )}
-      {!esConductor && pestanaCombustible === "tanques" && importacion.error && (
+      {!esTanquetero && pestanaCombustible === "tanques" && importacion.error && (
         <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
           <p className="text-sm text-red-900 font-light flex-1">{importacion.error}</p>
           <button
@@ -3997,7 +4004,7 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
           </button>
         </div>
       )}
-      {!esConductor && pestanaCombustible === "tanques" && puedeDespachar && verCisternas && (
+      {!esTanquetero && pestanaCombustible === "tanques" && puedeDespachar && verCisternas && (
         <AvisoCisternas
           cantidad={cisternasConSaldo.length}
           onVer={() =>
@@ -4057,7 +4064,7 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
           </div>
         )}
       {/**AGREGAR MAS COLUMNAS  */}{" "}
-      {!esConductor &&
+      {!esTanquetero &&
         pestanaCombustible === "tanques" &&
         (tanques.length === 0 ? (
           <div className="bg-slate-50 border border-dashed rounded-xl p-10 text-center text-slate-500">
@@ -7429,6 +7436,8 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
           anchoInicial={980}
           altoInicial={640}
         >
+          {/* Quién usa tanquetas (0229): solo el administrador enciende o apaga cada perfil. */}
+          {esAdmin && <PanelQuienUsaTanquetas />}
           {/* La ventana de gracia (migrations/0071). Va acá arriba y no en
                 una pantalla de configuración aparte: es el número que
                 decide cuándo una alerta de abajo se vuelve una anomalía, y
