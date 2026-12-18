@@ -83,7 +83,8 @@ export const MODULOS_CLIENTE: ModuloCliente[] = [
     id: "checklists",
     label: "Checklists",
     icono: ClipboardCheck,
-    componente: lazy(() => import("../components/checklists/ChecklistsView")),
+    // El conductor de mina y el líder de mina entran por «Mi jornada»; el resto, por la pantalla de Checklists.
+    componente: lazy(() => import("../components/jornada/ChecklistsEntrada")),
   },
   {
     id: "iperc",

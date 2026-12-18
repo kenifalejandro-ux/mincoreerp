@@ -1,0 +1,123 @@
+/** e2e/celular-mina-mi-jornada.spec.ts
+ *
+ * «Mi jornada»: el inicio del celular del conductor de mina y del líder de mina (B1a). En una empresa solo con
+ * Checklists:
+ *  1. El conductor de mina entra por «Mi jornada» (no por «Checklists») y ve su jornada sin checklist.
+ *  2. Llena el checklist desde ahí y la jornada pasa a «Apta»; con una falla crítica queda «Detenida».
+ *  3. El líder de mina entra por «Mi jornada», con su propio texto de autorización.
+ *  4. El administrador sigue con la pantalla de Checklists de siempre.
+ */
+import { randomBytes } from "node:crypto";
+import { test, expect, type Page } from "@playwright/test";
+import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import { crearPersonaDeMina, entrarEnVentanaAparte } from "./fixtures/personasMina";
+
+const marca = () => randomBytes(2).toString("hex").toUpperCase();
+
+/** Entra como administrador de una empresa solo con Checklists y deja un formato listo. */
+async function empresaConFormato(page: Page, request: Parameters<typeof crearEmpresaSola>[0]) {
+  const empresa = await crearEmpresaSola(request, "checklists", "jornada");
+  await entrarPorPrimeraVez(
+    page,
+    empresa,
+    page.getByRole("button", { name: "Checklists" }).first()
+  );
+  const formato = await page.request.post("/api/erp/checklists/plantillas", {
+    data: {
+      nombre: "Pre-uso",
+      items: [{ descripcion: "Frenos", critica: true }, { descripcion: "Luces" }],
+    },
+  });
+  expect(formato.status(), await formato.text()).toBe(201);
+  return empresa;
+}
+
+/** Llena el formulario de siempre desde «Mi jornada». */
+async function llenar(page: Page, activo: string, frenos: "bien" | "malo") {
+  await page.getByRole("button", { name: /^(Empezar|Hacer otro) checklist$/ }).click();
+  await page.getByLabel("Plantilla").selectOption({ label: "Pre-uso" });
+  await page.getByLabel(/^Activo o lugar/).fill(activo);
+  await page.getByLabel("Respuesta: Frenos").selectOption(frenos);
+  await page.getByRole("button", { name: "Registrar Checklist" }).click();
+}
+
+test("el conductor de mina entra por «Mi jornada» y la llena; con falla crítica queda detenida @celular", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const empresa = await empresaConFormato(page, request);
+  const conductor = await crearPersonaDeMina(page, "conductor_mina", "96");
+
+  const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, conductor, {
+    viewport: { width: 393, height: 852 },
+  });
+  pagina.on("dialog", (d) => void d.accept());
+  try {
+    await expect(pagina.getByRole("heading", { name: /^Hola, Persona/ })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(pagina.getByText("Sin checklist hoy")).toBeVisible();
+    await expect(pagina.getByText("Checklist pre-uso")).toBeVisible();
+    await expect(pagina.getByText("Pendiente de hoy")).toBeVisible();
+    await expect(pagina.getByText("La da tu líder")).toBeVisible();
+    // Sin pasos que todavía no existen.
+    for (const aun of ["Fatiga", "IPERC", "Riesgos críticos"]) {
+      await expect(pagina.getByText(aun)).toHaveCount(0);
+    }
+    // En el celular nada se sale de la pantalla.
+    expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      393
+    );
+
+    // Llena todo bien: la jornada pasa a «Apta» y queda en la lista de hoy.
+    const primera = `Volquete ${marca()}`;
+    await llenar(pagina, primera, "bien");
+    await expect(pagina.getByText("Apta: puede salir").first()).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByText(/^Hecho hoy a las/)).toBeVisible();
+    await expect(pagina.getByText("Lo que llenaste hoy")).toBeVisible();
+    await expect(pagina.getByText(primera).first()).toBeVisible();
+    await expect(pagina.getByRole("button", { name: "Hacer otro checklist" })).toBeVisible();
+
+    // Un segundo checklist con la falla crítica: el más reciente manda y la unidad no sale.
+    await llenar(pagina, `Volquete ${marca()}`, "malo");
+    await expect(pagina.getByText("Detenida: no sale").first()).toBeVisible({ timeout: 20_000 });
+  } finally {
+    await contexto.close();
+  }
+});
+
+test("el líder de mina entra por «Mi jornada» con su propio texto de autorización", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await empresaConFormato(page, request);
+  const lider = await crearPersonaDeMina(page, "leader_mina", "95");
+
+  const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, lider);
+  try {
+    await expect(pagina.getByRole("heading", { name: /^Hola, / })).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByText("La da quien autoriza")).toBeVisible();
+    await expect(pagina.getByText("La da tu líder")).toHaveCount(0);
+    // En el menú la entrada se llama «Mi jornada», no «Checklists».
+    await expect(pagina.getByRole("button", { name: "Mi jornada" })).toBeVisible();
+    await expect(pagina.getByRole("button", { name: "Checklists", exact: true })).toHaveCount(0);
+  } finally {
+    await contexto.close();
+  }
+});
+
+test("el administrador sigue con la pantalla de Checklists de siempre, sin «Mi jornada»", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  await empresaConFormato(page, request);
+  await page.getByRole("button", { name: "Checklists" }).first().click();
+  await expect(page.getByRole("heading", { name: "Checklists de pre-uso" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Mi jornada" })).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: /^Hola, / })).toHaveCount(0);
+});
