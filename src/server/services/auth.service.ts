@@ -456,7 +456,9 @@ async function recordarUltimaEmpresa(cuentaId: string, tenantId: string): Promis
  *  mensaje distinto delataría en qué empresas tiene o no tiene perfil. */
 export async function emitirSesionParaPerfil(
   usuarioId: string,
-  tenantId: string
+  tenantId: string,
+  /** Para renovar el token de una sesión que ya existe (no abrir otra). */
+  sessionIdExistente?: string | null
 ): Promise<{ token: string; usuario: UsuarioPayload; refreshToken: string }> {
   const { fila, pestanas } = await withTenant(tenantId, async (client) => {
     const result = await client.query(
@@ -502,7 +504,7 @@ export async function emitirSesionParaPerfil(
 
   if (fila.cuenta_id) await recordarUltimaEmpresa(fila.cuenta_id, tenantId);
 
-  return emitirSesionCompleta(usuario);
+  return emitirSesionCompleta(usuario, sessionIdExistente);
 }
 
 // ── Token de selección de empresa ───────────────────────────────────────
@@ -1782,6 +1784,27 @@ export async function resetearClaveUsuarioService(
   await revocarSesionesService(usuarioId, tenantId);
 
   return { ...fila, modo: "clave-temporal" };
+}
+
+/** Tras cambiar su propia clave: la MISMA sesión con un token nuevo, armado desde la base, que ya no dice
+ *  «debe cambiar la clave». Sin esto el token firmado al entrar sigue diciendo `true` hasta que vence, y al
+ *  recargar la página la app volvía a pedir el cambio.
+ *
+ *  Mismo `sessionId` (no abre otra sesión ni toca las de otros dispositivos). El refresh token con el que
+ *  llegó se revoca: queda uno solo vivo para esta sesión. */
+export async function renovarSesionTrasCambiarClave(
+  usuario: Pick<UsuarioPayload, "id" | "tenantId" | "sessionId">,
+  refreshTokenActual?: string
+): Promise<{ token: string; usuario: UsuarioPayload; refreshToken: string }> {
+  const sesion = await emitirSesionParaPerfil(usuario.id, usuario.tenantId, usuario.sessionId);
+  if (refreshTokenActual) {
+    await pool.query(
+      `UPDATE refresh_tokens SET revocado_en = now()
+        WHERE token_hash = $1 AND usuario_id = $2 AND revocado_en IS NULL`,
+      [hashRefreshToken(refreshTokenActual), usuario.id]
+    );
+  }
+  return sesion;
 }
 
 /** Cambia su propia clave, ya autenticado. Pensado primero para la pantalla

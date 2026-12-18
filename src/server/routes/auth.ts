@@ -31,6 +31,7 @@ import {
   solicitarRecuperacionService,
   restablecerPasswordService,
   cambiarMiPasswordUsuarioService,
+  renovarSesionTrasCambiarClave,
   elegirEmpresaService,
   misEmpresasService,
   cambiarEmpresaService,
@@ -375,7 +376,15 @@ authRouter.post(
         passwordActual,
         passwordNueva
       );
-      res.status(200).json({ ok: true });
+      // Token nuevo de la misma sesión: el que traía decía «debe cambiar la clave», y al recargar la página la
+      // app volvía a pedir el cambio.
+      const sesion = await renovarSesionTrasCambiarClave(
+        req.usuario!,
+        req.cookies?.[REFRESH_COOKIE_NAME]
+      );
+      setCookieSesion(res, sesion.token);
+      setCookieRefresh(res, sesion.refreshToken);
+      res.status(200).json({ ok: true, usuario: aPublico(sesion.usuario) });
     } catch (err) {
       next(err);
     }

@@ -211,16 +211,12 @@ describe("clave temporal + cambio obligatorio en el primer login (usuarios de te
       .send({ passwordActual: passwordTemporal, passwordNueva: "ClaveDefinitiva456" });
     expect(cambiar.status).toBe(200);
 
-    // El access token vigente es de ANTES del cambio -- debeCambiarPassword
-    // se arma en cada login/refresh desde una lectura fresca de la base, no
-    // vive recalculado en el JWT ya firmado. Por eso /me todavía dice
-    // `true`: es el mismo comportamiento ya aceptado para rol/
-    // modulosPermitidos, y por lo que el frontend actualiza el usuario en
-    // memoria en vez de volver a pedir /me (ver App.tsx).
-    const meConTokenViejo = await agent.get("/api/auth/me");
-    expect(meConTokenViejo.body.usuario.debeCambiarPassword).toBe(true);
+    // Tras el cambio la sesión trae un token NUEVO, armado desde la base: /me ya dice `false`. Antes decía
+    // `true` hasta el siguiente refresh, y al recargar la página la app volvía a pedir el cambio de clave.
+    const meConTokenNuevo = await agent.get("/api/auth/me");
+    expect(meConTokenNuevo.body.usuario.debeCambiarPassword).toBe(false);
 
-    // Pero SÍ se refleja en el próximo refresh, que re-lee la base.
+    // Y el próximo refresh sigue diciendo lo mismo.
     const refresh = await agent.post("/api/auth/refresh");
     expect(refresh.status).toBe(200);
     expect(refresh.body.usuario.debeCambiarPassword).toBe(false);
@@ -359,6 +355,115 @@ describe("restablecer contraseña vía link de recuperación (POST /reset-passwo
     } finally {
       await borrarTenantDePrueba(creado.tenant.id);
     }
+  });
+});
+
+describe("cambiar la clave temporal renueva la sesión (que al recargar no se pida otra vez)", () => {
+  const temporal = "ClaveTemporal123";
+  const nueva = "ClaveDefinitiva456";
+  const refreshVivos = async (usuarioId: string) =>
+    Number(
+      (
+        await pool.query(
+          `SELECT count(*)::int AS n FROM refresh_tokens
+            WHERE usuario_id = $1 AND revocado_en IS NULL AND expira_en > now()`,
+          [usuarioId]
+        )
+      ).rows[0].n
+    );
+
+  // Cada prueba con su propia empresa y su propia clave temporal: ninguna depende del estado de otra.
+  async function conEmpresa(
+    prueba: (c: Awaited<ReturnType<typeof crearTenantDePrueba>>) => Promise<void>
+  ) {
+    const creado = await crearTenantDePrueba(temporal);
+    try {
+      await prueba(creado);
+    } finally {
+      await borrarTenantDePrueba(creado.tenant.id);
+    }
+  }
+  const entrar = (c: Awaited<ReturnType<typeof crearTenantDePrueba>>) => {
+    const agente = request.agent(app);
+    return {
+      agente,
+      login: agente
+        .post("/api/auth/login")
+        .send({ tenantSlug: c.tenant.slug, email: c.usuario.email, password: temporal }),
+    };
+  };
+
+  it("el cambio responde con el usuario ya sin la marca y deja las dos cookies nuevas", async () => {
+    await conEmpresa(async (c) => {
+      const { agente, login } = entrar(c);
+      const inicial = await login;
+      const tokenAntes = extraerCookie(inicial.headers["set-cookie"], env.authCookieName);
+      expect(inicial.body.usuario.debeCambiarPassword).toBe(true);
+
+      const cambio = await agente
+        .post("/api/auth/mi-password")
+        .send({ passwordActual: temporal, passwordNueva: nueva });
+      expect(cambio.status).toBe(200);
+      expect(cambio.body.usuario.debeCambiarPassword).toBe(false);
+
+      const tokenDespues = extraerCookie(cambio.headers["set-cookie"], env.authCookieName);
+      expect(tokenDespues).toBeTruthy();
+      expect(tokenDespues).not.toBe(tokenAntes);
+      expect(
+        extraerCookie(cambio.headers["set-cookie"], `${env.authCookieName}_refresh`)
+      ).toBeTruthy();
+
+      // Lo que hace la app al recargar la página: pedir /me con las cookies que tiene.
+      const recarga = await agente.get("/api/auth/me");
+      expect(recarga.status).toBe(200);
+      expect(recarga.body.usuario.debeCambiarPassword).toBe(false);
+    });
+  });
+
+  it("es la misma sesión: queda un solo refresh token vivo y las sesiones de otros dispositivos siguen", async () => {
+    await conEmpresa(async (c) => {
+      const celular = entrar(c);
+      const inicial = await celular.login;
+      const otro = entrar(c);
+      await otro.login;
+      expect(await refreshVivos(c.usuario.id)).toBe(2);
+
+      const cambio = await celular.agente
+        .post("/api/auth/mi-password")
+        .send({ passwordActual: temporal, passwordNueva: nueva });
+      expect(cambio.status).toBe(200);
+
+      // El del celular se reemplazó (no se sumó uno), y el del otro dispositivo no se tocó.
+      expect(await refreshVivos(c.usuario.id)).toBe(2);
+      expect((await otro.agente.get("/api/auth/me")).status).toBe(200);
+      expect(inicial.status).toBe(200);
+    });
+  });
+
+  it("con la clave actual incorrecta responde 401 y no cambia ni el token ni la marca", async () => {
+    await conEmpresa(async (c) => {
+      const { agente, login } = entrar(c);
+      await login;
+      const mal = await agente
+        .post("/api/auth/mi-password")
+        .send({ passwordActual: "NoEsLaClave000", passwordNueva: nueva });
+      expect(mal.status).toBe(401);
+      expect(mal.headers["set-cookie"]).toBeUndefined();
+      expect((await agente.get("/api/auth/me")).body.usuario.debeCambiarPassword).toBe(true);
+    });
+  });
+
+  it("tras cambiarla, el próximo refresh sigue funcionando con la cookie nueva", async () => {
+    await conEmpresa(async (c) => {
+      const { agente, login } = entrar(c);
+      await login;
+      await agente
+        .post("/api/auth/mi-password")
+        .send({ passwordActual: temporal, passwordNueva: nueva });
+      const refresh = await agente.post("/api/auth/refresh");
+      expect(refresh.status).toBe(200);
+      expect(refresh.body.usuario.debeCambiarPassword).toBe(false);
+    });
   });
 });
 
