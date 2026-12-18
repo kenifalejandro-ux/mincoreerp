@@ -46,7 +46,7 @@ describe("combustible: historial de cargas desde tanqueta del conductor", () => 
   }
 
   beforeAll(async () => {
-    const c = await crearTenantDePrueba(password);
+    const c = await crearTenantDePrueba(password, { tanquetas: true });
     tenantId = c.tenant.id;
     slug = c.tenant.slug;
     await admin

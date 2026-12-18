@@ -42,10 +42,13 @@ export function moduloPorDefectoDeRol(
   if (rol === "conductor_ruta" && modulo === "viajes") return { asignado: true, nivel: "operar" };
   // El mecánico trabaja sus órdenes; el operario (0202) sigue sin otros módulos: ver MODULOS_POR_ROL en auth.service.ts.
   if (rol === "mecanico") return { asignado: modulo === "ordenes_trabajo", nivel: "operar" };
-  if (rol === "operario") return { asignado: false, nivel: "operar" };
+  // Solo Combustible, para sus tanquetas (0229).
+  if (rol === "operario") return { asignado: modulo === "combustible", nivel: "operar" };
   // Los perfiles del flujo de mina consultan sus Órdenes de trabajo; Checklists sigue operando.
   if (rol === "conductor_mina" || rol === "leader_mina") {
     if (modulo === "checklists") return { asignado: true, nivel: "operar" };
+    if (rol === "conductor_mina" && modulo === "combustible")
+      return { asignado: true, nivel: "operar" };
     if (modulo === "ordenes_trabajo") return { asignado: true, nivel: "consultas" };
     if (rol === "leader_mina" && modulo === "mantenimiento")
       return { asignado: true, nivel: "consultas" };

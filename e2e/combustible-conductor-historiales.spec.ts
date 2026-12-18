@@ -15,6 +15,7 @@ import { test, expect } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import {
   darDeBajaAlConductor,
+  encenderTanquetas,
   entrarAMiViaje,
   type ViajeDeConductor,
 } from "./fixtures/conductorConViaje";
@@ -47,6 +48,7 @@ test("el conductor ve sus boletas en Compra en ruta y sus cargas en Tanques @cel
   const a = nuevo("96", `Conductor A ${marca}`);
   const b = nuevo("95", `Conductor B ${marca}`);
   for (const c of [a, b]) await crear("/api/erp/usuarios", { ...c, rol: "conductor_ruta" });
+  await encenderTanquetas(page);
 
   const tanque = await crear("/api/erp/combustible", {
     codigo: `HMH-${marca}`,

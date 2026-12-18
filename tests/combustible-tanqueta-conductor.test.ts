@@ -29,7 +29,7 @@ describe("combustible: el conductor carga la tanqueta asignada a su unidad (0139
   let medidor = 1000;
 
   beforeAll(async () => {
-    const creado = await crearTenantDePrueba(password);
+    const creado = await crearTenantDePrueba(password, { tanquetas: true });
     tenantId = creado.tenant.id;
     const slug = creado.tenant.slug;
     await admin

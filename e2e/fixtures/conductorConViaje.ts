@@ -26,6 +26,16 @@ export interface ViajeDeConductor {
 }
 
 /** Entra como admin y deja programado un viaje A → B → A para un conductor nuevo. */
+/** Una empresa trae las tanquetas del conductor de ruta APAGADAS (0229: carga en grifos). Los specs que prueban
+ *  «Mi tanqueta» o la carga desde la tanqueta como conductor de ruta las encienden con esto. Hace falta una
+ *  sesión de administrador abierta en `page`. */
+export async function encenderTanquetas(page: Page): Promise<void> {
+  const r = await page.request.put("/api/erp/combustible/config/tanquetas", {
+    data: { conductor_ruta: true, conductor_mina: true, operario: true },
+  });
+  expect(r.status(), await r.text()).toBe(200);
+}
+
 export async function prepararViajeDeConductor(
   page: Page,
   opciones: {
@@ -57,6 +67,7 @@ export async function prepararViajeDeConductor(
     data: { nombre, dni, password, rol: "conductor_ruta" },
   });
   expect(alta.status()).toBe(201);
+  await encenderTanquetas(page);
 
   const equipo = await page.request.post("/api/erp/equipos", {
     data: {

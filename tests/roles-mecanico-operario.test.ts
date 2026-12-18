@@ -47,11 +47,13 @@ describe("roles de mantenimiento: mecánico y operario (0202)", () => {
     it(`${rol}: se da de alta, entra y recibe solo los módulos que ya se le abrieron`, async () => {
       const { usuario } = await entrar(rol);
       expect(usuario.rol).toBe(rol);
-      const esperados = rol === "mecanico" ? ["firmas", "ordenes_trabajo"] : ["firmas"];
+      // El operario entra a Combustible solo por sus tanquetas (0229).
+      const esperados =
+        rol === "mecanico" ? ["firmas", "ordenes_trabajo"] : ["combustible", "firmas"];
       expect([...usuario.modulosPermitidos].sort()).toEqual(esperados);
     });
 
-    it(`${rol}: no puede tocar Combustible ni Equipos aunque la empresa los tenga`, async () => {
+    it(`${rol}: no puede tocar el panel de Combustible ni Equipos aunque la empresa los tenga (el operario solo entra a sus tanquetas)`, async () => {
       const { agente } = await entrar(rol);
       const combustible = await agente.get("/api/erp/combustible");
       const equipos = await agente.get("/api/erp/equipos");

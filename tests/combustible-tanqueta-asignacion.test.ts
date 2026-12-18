@@ -59,7 +59,7 @@ describe("combustible: tanqueta asignada a una unidad (0139)", () => {
     ).body.id as number;
 
   beforeAll(async () => {
-    const creado = await crearTenantDePrueba(password);
+    const creado = await crearTenantDePrueba(password, { tanquetas: true });
     tenantId = creado.tenant.id;
     slug = creado.tenant.slug;
     await admin
@@ -85,7 +85,7 @@ describe("combustible: tanqueta asignada a una unidad (0139)", () => {
     grifero = await conRol("grifero");
 
     // Otra empresa: su unidad no se puede asignar desde esta.
-    const otro = await crearTenantDePrueba(password);
+    const otro = await crearTenantDePrueba(password, { tanquetas: true });
     otroTenantId = otro.tenant.id;
     const ajeno = request.agent(app);
     await ajeno

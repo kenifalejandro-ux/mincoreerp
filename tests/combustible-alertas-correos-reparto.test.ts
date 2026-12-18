@@ -145,7 +145,7 @@ describe("combustible: los correos nuevos van a quien tiene ese grifo", () => {
   const emails = (c: { destinatarios: { email: string }[] }) => c.destinatarios.map((d) => d.email);
 
   beforeAll(async () => {
-    const c = await crearTenantDePrueba(PASSWORD);
+    const c = await crearTenantDePrueba(PASSWORD, { tanquetas: true });
     tenantId = c.tenant.id;
     slug = c.tenant.slug;
     const sesion = await admin

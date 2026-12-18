@@ -159,11 +159,12 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   // módulo (con «solo lo suyo») les suma aquí ese módulo.
   // El mecánico (perfil del mecánico) ve y trabaja las órdenes que tiene asignadas.
   mecanico: ["ordenes_trabajo"],
-  operario: [],
+  // Combustible solo para sus tanquetas (0229): la pestaña la enciende o apaga la empresa en su configuración.
+  operario: ["combustible"],
   // Perfiles del flujo de mina (migración 0218). Cada entrega que les abre una pantalla (con «solo lo suyo»)
   // les suma su módulo. Órdenes de trabajo queda en nivel «consultas» en perfilesDefaults.
   // Firmas es asignable persona por persona, también en perfiles con lista acotada.
-  conductor_mina: ["checklists", "ordenes_trabajo"],
+  conductor_mina: ["checklists", "ordenes_trabajo", "combustible"],
   leader_mina: ["checklists", "ordenes_trabajo", "mantenimiento"],
   supervisor_ssoma: ["mantenimiento", "checklists"],
   // Jefe de mantenimiento (F3): opera las órdenes; Mantenimiento y Almacén nacen en «Consultas» (ver perfilesDefaults).
