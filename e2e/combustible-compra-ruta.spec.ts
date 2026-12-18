@@ -15,6 +15,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import {
   darDeBajaAlConductor,
+  encenderTanquetas,
   entrarAMiViaje,
   type ViajeDeConductor,
 } from "./fixtures/conductorConViaje";
@@ -886,6 +887,8 @@ test("conductor: sin pestaña Urea en el menú y su historial se filtra por prod
   const presentacion = envases.find((e) => e.activa)!.codigo;
 
   try {
+    // El conductor de ruta nace sin tanquetas (0229): la prueba mira su menú con la pestaña encendida.
+    await encenderTanquetas(page);
     await entrarAMiViaje(page, conductor);
     const equipos = (await (
       await page.request.get("/api/erp/combustible/equipos-destino?pageSize=200")
