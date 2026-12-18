@@ -37,6 +37,11 @@ import { puedeVerCisternas } from "../combustible/cisternasAcceso";
 import { puedeCompraEnRuta, puedeVerDespachoGrifo } from "../combustible/compraEnRutaAcceso";
 import { puedeVerPrecios } from "../combustible/preciosAcceso";
 import { edicionDeProveedoresEnElEcosistema } from "../combustible/proveedoresEnEcosistema";
+import {
+  esPerfilConTanquetas,
+  esPerfilSoloTanqueta,
+  useTanquetasHabilitadas,
+} from "../combustible/tanquetasAcceso";
 import { SubmenuDesplegable } from "../comunes/SubmenuDesplegable";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 import {
@@ -103,6 +108,8 @@ interface SidebarProps {
 
 export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: SidebarProps) {
   const { usuario } = useAuth();
+  // «Tanquetas» (0229): el interruptor de su perfil en la empresa. Sin él, el conductor no ve la pestaña.
+  const tanquetasOn = useTanquetasHabilitadas(usuario);
 
   // Flota aparece si hay algo adentro: quien solo tiene Viajes (sin Registro de
   // unidades) también ve el grupo.
@@ -129,6 +136,11 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
       )
     : SUBMENU_COMBUSTIBLE_BASE;
   const submenusVisibles = submenuCombustible.filter(({ tab }) => {
+    // El conductor de mina y el operario solo tienen «Tanquetas», y solo si su empresa la enciende.
+    if (esPerfilSoloTanqueta(usuario?.rol)) return tab === "combustible" && tanquetasOn;
+    // «Tanquetas» del conductor de ruta (la pestaña «Tanques» para él): depende del interruptor, aunque
+    // tenga el permiso a mano, porque el servidor le respondería 403.
+    if (tab === "combustible" && esPerfilConTanquetas(usuario?.rol)) return tanquetasOn;
     // No tiene pestaña propia en la matriz de permisos: junta dos que sí (ver
     // compraEnRutaAcceso.ts).
     if (tab === "combustible:compra_ruta") return puedeCompraEnRuta(usuario);
@@ -273,7 +285,7 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
           const esFlota = tab.id === "flota";
           // El conductor de ruta no sabe de "módulos": ve sus pantallas (Mi viaje, Compra en
           // ruta, Tanquetas) sueltas, sin el encabezado "Combustible" ni el submenú.
-          if (esCombustible && usuario?.rol === "conductor_ruta") {
+          if (esCombustible && esPerfilConTanquetas(usuario?.rol)) {
             return (
               <Fragment key={tab.id}>
                 {submenusVisibles.map(({ tab: destino, label, Icono }) => {

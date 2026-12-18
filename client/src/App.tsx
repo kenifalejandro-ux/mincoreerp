@@ -19,6 +19,12 @@ import {
 } from "./components/combustible/compraEnRutaAcceso";
 import { puedeVerPrecios } from "./components/combustible/preciosAcceso";
 import { edicionDeProveedoresEnElEcosistema } from "./components/combustible/proveedoresEnEcosistema";
+import {
+  esPerfilConTanquetas,
+  esPerfilSoloTanqueta,
+  tanquetasHabilitadasPara,
+  useTanquetasHabilitadas,
+} from "./components/combustible/tanquetasAcceso";
 import PantallaDeCarga from "./components/ecosistema/PantallaDeCarga";
 import {
   duracionDeTransicion,
@@ -59,6 +65,7 @@ const BandejaView = lazy(() => import("./components/bandeja/BandejaView"));
 // -----------------------------------------------------------------------------
 
 type UsuarioDeSesion = {
+  id?: string;
   rol: string;
   modulosPermitidos: string[];
   permisosPestanas?: Record<string, boolean>;
@@ -83,6 +90,12 @@ function moduloIdDe(tab: string): string {
  */
 function pestaniaDisponible(tab: string, usuario: UsuarioDeSesion): boolean {
   const moduloId = moduloIdDe(tab);
+  // «Tanquetas» (0229): el conductor de ruta, el de mina y el operario la ven solo si su empresa la enciende.
+  // El conductor de mina y el operario no tienen otras pestañas de Combustible.
+  if (tab.startsWith("combustible") && esPerfilConTanquetas(usuario?.rol)) {
+    if (tab === "combustible") return tanquetasHabilitadasPara(usuario?.id);
+    if (esPerfilSoloTanqueta(usuario?.rol)) return false;
+  }
   // Facturación.
   if (moduloId === "facturacion") {
     if (usuario?.rol === "admin") return true;
@@ -207,7 +220,11 @@ function primeraPestania(usuario: UsuarioDeSesion): string {
     return miViajeVaEnFlota(usuario) ? "flota:mi_viaje" : "combustible:mi_viaje";
   }
 
-  if (usuario?.rol === "conductor_ruta" && override("tanques") !== false) {
+  if (
+    usuario?.rol === "conductor_ruta" &&
+    override("tanques") !== false &&
+    tanquetasHabilitadasPara(usuario?.id)
+  ) {
     return "combustible";
   }
 
@@ -256,6 +273,8 @@ function primeraPestania(usuario: UsuarioDeSesion): string {
 
 function App() {
   const { usuario, cargando, estaAutenticado, login } = useAuth();
+  // Pide una vez «Tanquetas» para el perfil y vuelve a dibujar cuando llega (ver tanquetasAcceso.ts).
+  useTanquetasHabilitadas(usuario);
 
   // ---------------------------------------------------------------------------
   // ESTADO DE NAVEGACIÓN

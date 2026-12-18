@@ -27,7 +27,9 @@ async function fijarPlazo(page: Page, dias: number) {
 test("Configurar alertas: el plazo de la cisterna baja directo y subirlo pide motivo", async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  // La ventana «Configurar alertas» es pesada con la base de los e2e ya cargada de alertas: cada paso tarda
+  // segundos y la prueba entera ronda los 90 s. Con 90 s de tope quedaba justo al borde y fallaba al azar.
+  test.setTimeout(180_000);
   const admin = adminA();
   await loginPorUI(page, admin.email, admin.password);
   await fijarPlazo(page, 10);
