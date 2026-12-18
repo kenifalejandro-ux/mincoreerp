@@ -221,11 +221,10 @@ export async function getMeApi(): Promise<UsuarioPayload> {
 
 /** Cambia la propia contraseña estando ya logueado -- pensado primero para
  *  la pantalla obligatoria del primer login con clave temporal (ver
- *  debeCambiarPassword). El JWT actual sigue diciendo `true` hasta el
- *  próximo login/refresh (se arma en cada uno desde una lectura fresca de
- *  la base, no vive en el token) -- por eso quien llama a esto debe
- *  actualizar el `usuario` en memoria a mano en vez de volver a pedir
- *  /api/auth/me, que devolvería el token viejo sin refrescar. */
+ *  debeCambiarPassword). El servidor responde con un token NUEVO de la misma
+ *  sesión (en las cookies), ya sin la marca de «debe cambiar la clave»: así,
+ *  si la persona recarga la página, /api/auth/me ya no se la vuelve a pedir.
+ *  Quien llama puede seguir actualizando el `usuario` en memoria. */
 export async function cambiarMiPasswordApi(
   passwordActual: string,
   passwordNueva: string
