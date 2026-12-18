@@ -22,6 +22,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import {
   darDeBajaAlConductor,
+  encenderTanquetas,
   entrarAMiViaje,
   type ViajeDeConductor,
 } from "./fixtures/conductorConViaje";
@@ -139,6 +140,7 @@ test("Mi tanqueta: el cilindro baja solo cuando se carga y avisa sin señal @cel
 
     const conductor = nuevoConductor(marca, "96", `Conductor ${marca}`);
     await crear(oficina, "/api/erp/usuarios", { ...conductor, rol: "conductor_ruta" });
+    await encenderTanquetas(oficina);
     creados.push(conductor);
     const tanque = await crearTanque(oficina, marca, grifoInternoId);
     const placa = `VM-${marca}`;
@@ -389,6 +391,7 @@ test("Mi tanqueta: selector con dos tanquetas, y mensajes sin tanqueta o sin uni
     const sinUnidad = nuevoConductor(marca, "94", `Sin unidad ${marca}`);
     for (const c of [conDos, sinTanqueta, sinUnidad]) {
       await crear(page, "/api/erp/usuarios", { ...c, rol: "conductor_ruta" });
+      await encenderTanquetas(page);
       creados.push(c);
     }
     const tanque = await crearTanque(page, marca, grifoInternoId);
@@ -480,6 +483,7 @@ async function sembrarConductor(page: Page, marca: string, galones: number) {
   const conductor = nuevoConductor(marca, "96", `Conductor ${marca}`);
   const grifoInternoId = await primerGrifoActivo(page);
   await crear(page, "/api/erp/usuarios", { ...conductor, rol: "conductor_ruta" });
+  await encenderTanquetas(page);
   const tanque = await crearTanque(page, marca, grifoInternoId);
   const placa = `VM-${marca}`;
   const equipo = await crear(page, "/api/erp/equipos", {
@@ -846,6 +850,7 @@ test("Mi tanqueta: si el administrador corrige la unidad en Equipos, la tanqueta
     const grifoInternoId = await primerGrifoActivo(oficina);
     const conductor = nuevoConductor(marca, "96", `Conductor ${marca}`);
     await crear(oficina, "/api/erp/usuarios", { ...conductor, rol: "conductor_ruta" });
+    await encenderTanquetas(oficina);
     creados.push(conductor);
     const tanque = await crearTanque(oficina, marca, grifoInternoId);
     // El grifero asignó la tanqueta a la unidad correcta, pero en Equipos esa unidad quedó con otro
