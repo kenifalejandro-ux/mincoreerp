@@ -1,17 +1,15 @@
 // client/src/components/jornada/AbrirChecklist.tsx
 //
-// Lee los formatos y las unidades y abre el formulario de siempre (NuevoChecklist), con la unidad de la
-// última vez ya elegida. Es lo que «Mi jornada» abre al tocar «Empezar checklist».
+// Lee los formatos y las unidades y abre el checklist por pasos del celular, con la unidad de la última vez
+// ya elegida. Es lo que «Mi jornada» abre al tocar «Empezar checklist».
 import { useEffect, useState } from "react";
 
+import ChecklistPorPasos from "./ChecklistPorPasos";
 import { useAuth } from "../../context/AuthContext";
 import { tieneUnidades } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import { formatosParaLlenar, type Plantilla } from "../checklists/formatos";
-import NuevoChecklist, {
-  type BorradorDeChecklist,
-  type UnidadParaChecklist,
-} from "../checklists/NuevoChecklist";
+import type { UnidadParaChecklist } from "../checklists/NuevoChecklist";
 
 async function lista<T>(ruta: string): Promise<T[]> {
   const res = await apiFetch(ruta);
@@ -66,22 +64,10 @@ export default function AbrirChecklist({
 
   if (!datos) return null;
 
-  const propuesta: BorradorDeChecklist | null =
-    equipoIdInicial !== null && datos.equipos.some((e) => e.id === equipoIdInicial)
-      ? {
-          equipo_id: String(equipoIdInicial),
-          activo_texto: "",
-          plantilla_id: "",
-          turno: "",
-          lectura: "",
-          observaciones_generales: "",
-        }
-      : null;
-
   return (
-    <NuevoChecklist
+    <ChecklistPorPasos
       {...datos}
-      borrador={propuesta}
+      equipoIdInicial={equipoIdInicial}
       onCerrar={onCerrar}
       onRegistrado={onRegistrado}
     />

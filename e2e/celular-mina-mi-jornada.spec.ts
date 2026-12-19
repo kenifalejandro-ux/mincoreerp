@@ -10,6 +10,14 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import {
+  abrirChecklist,
+  adjuntarFoto,
+  checklist,
+  llenarDatos,
+  responder,
+  revisarYEnviar,
+} from "./fixtures/checklistPorPasos";
 import { crearPersonaDeMina, entrarEnVentanaAparte } from "./fixtures/personasMina";
 
 const marca = () => randomBytes(2).toString("hex").toUpperCase();
@@ -32,13 +40,17 @@ async function empresaConFormato(page: Page, request: Parameters<typeof crearEmp
   return empresa;
 }
 
-/** Llena el formulario de siempre desde «Mi jornada». */
+/** Llena el checklist por pasos desde «Mi jornada» y vuelve a la pantalla. */
 async function llenar(page: Page, activo: string, frenos: "bien" | "malo") {
-  await page.getByRole("button", { name: /^(Empezar|Hacer otro) checklist$/ }).click();
-  await page.getByLabel("Plantilla").selectOption({ label: "Pre-uso" });
-  await page.getByLabel(/^Activo o lugar/).fill(activo);
-  await page.getByLabel("Respuesta: Frenos").selectOption(frenos);
-  await page.getByRole("button", { name: "Registrar Checklist" }).click();
+  await abrirChecklist(page);
+  await llenarDatos(page, activo);
+  await responder(page, "Frenos", frenos === "bien" ? "OK" : "Malo");
+  if (frenos === "malo") await adjuntarFoto(page, "Frenos");
+  await revisarYEnviar(page);
+  await expect(checklist(page).getByRole("heading", { name: "Checklist enviado" })).toBeVisible({
+    timeout: 20_000,
+  });
+  await checklist(page).getByRole("button", { name: "Terminar" }).click();
 }
 
 test("el conductor de mina entra por «Mi jornada» y la llena; con falla crítica queda detenida @celular", async ({
@@ -53,7 +65,6 @@ test("el conductor de mina entra por «Mi jornada» y la llena; con falla críti
   const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, conductor, {
     viewport: { width: 393, height: 852 },
   });
-  pagina.on("dialog", (d) => void d.accept());
   try {
     await expect(pagina.getByRole("heading", { name: /^Hola, Persona/ })).toBeVisible({
       timeout: 20_000,

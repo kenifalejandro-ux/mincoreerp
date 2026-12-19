@@ -214,14 +214,16 @@ export default function MiJornada() {
           </h2>
           <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
             {hoy.map((c) => (
-              <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
-                <span className="min-w-0">
-                  <b className="block truncate text-slate-900">{unidadDe(c)}</b>
-                  <span className="text-xs text-slate-500">{hora(c.creado_en)}</span>
-                </span>
-                <span className={`text-sm font-semibold ${resultadoDe(c.resultado).clase}`}>
-                  {resultadoDe(c.resultado).texto}
-                </span>
+              <li key={c.id} className="px-4 py-3 text-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="min-w-0">
+                    <b className="block truncate text-slate-900">{unidadDe(c)}</b>
+                    <span className="text-xs text-slate-500">{hora(c.creado_en)}</span>
+                  </span>
+                  <span className={`text-sm font-semibold ${resultadoDe(c.resultado).clase}`}>
+                    {resultadoDe(c.resultado).texto}
+                  </span>
+                </div>
               </li>
             ))}
           </ul>
