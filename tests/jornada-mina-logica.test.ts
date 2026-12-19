@@ -1,0 +1,203 @@
+/** tests/jornada-mina-logica.test.ts
+ *
+ * La lógica de «Mi jornada» y del checklist por pasos del celular de mina, sin pantalla (client/src/components/jornada):
+ * quién entra por «Mi jornada», cómo está la jornada según el último checklist de hoy (con el día en hora de Lima),
+ * y cuándo se puede pasar al paso siguiente del formulario.
+ */
+import { describe, it, expect } from "vitest";
+import {
+  deHoy,
+  diaEnLima,
+  estadoDeLaJornada,
+  etiquetaDeEntrada,
+  ultimaUnidad,
+  unidadDe,
+  usaMiJornada,
+  type ChecklistDeLaJornada,
+} from "../client/src/components/jornada/jornadaAcceso";
+import {
+  consecuenciaDeEnviar,
+  criticasSinFoto,
+  criticasSinResponder,
+  resumenDeFallas,
+  respuestaDe,
+  turnoSegunLaHora,
+  type PreguntaDelFormato,
+  type RespuestasPorPregunta,
+} from "../client/src/components/jornada/pasosDelChecklist";
+
+// Un mediodía de Lima (UTC-5): las 17:00 UTC.
+const AHORA = new Date("2026-12-18T17:00:00Z");
+
+const checklist = (extra: Partial<ChecklistDeLaJornada>): ChecklistDeLaJornada => ({
+  id: 1,
+  equipo_id: 10,
+  placa_codigo: "T0J-829",
+  activo_texto: null,
+  resultado: "bien",
+  salida: null,
+  creado_en: "2026-12-18T15:00:00Z",
+  ...extra,
+});
+
+describe("quién entra por «Mi jornada»", () => {
+  it("solo el conductor de mina y el líder de mina", () => {
+    expect(usaMiJornada("conductor_mina")).toBe(true);
+    expect(usaMiJornada("leader_mina")).toBe(true);
+    for (const otro of ["admin", "operador", "lectura", "conductor_ruta", "operario", "mecanico"]) {
+      expect(usaMiJornada(otro), otro).toBe(false);
+    }
+    expect(usaMiJornada(undefined)).toBe(false);
+  });
+
+  it("la entrada «Checklists» se llama «Mi jornada» solo para ellos", () => {
+    expect(etiquetaDeEntrada("checklists", "Checklists", "conductor_mina")).toBe("Mi jornada");
+    expect(etiquetaDeEntrada("checklists", "Checklists", "leader_mina")).toBe("Mi jornada");
+    expect(etiquetaDeEntrada("checklists", "Checklists", "admin")).toBe("Checklists");
+    expect(etiquetaDeEntrada("iperc", "IPERC", "conductor_mina")).toBe("IPERC");
+  });
+});
+
+describe("el día en hora de Lima", () => {
+  it("las 23:30 de Lima siguen siendo del mismo día aunque en UTC ya sea el siguiente", () => {
+    expect(diaEnLima("2026-12-19T04:30:00Z")).toBe("2026-12-18");
+    expect(diaEnLima("2026-12-19T05:30:00Z")).toBe("2026-12-19");
+  });
+
+  it("uno de las 23:30 de ayer en Lima no cuenta como de hoy", () => {
+    const ayerNoche = checklist({ creado_en: "2026-12-18T04:30:00Z" }); // 17-dic 23:30 en Lima
+    expect(deHoy([ayerNoche], AHORA)).toHaveLength(0);
+  });
+
+  it("los de hoy salen del más nuevo al más viejo", () => {
+    const a = checklist({ id: 1, creado_en: "2026-12-18T13:00:00Z" });
+    const b = checklist({ id: 2, creado_en: "2026-12-18T16:00:00Z" });
+    expect(deHoy([a, b], AHORA).map((c) => c.id)).toEqual([2, 1]);
+  });
+});
+
+describe("cómo está la jornada", () => {
+  const estado = (extra: Partial<ChecklistDeLaJornada>) =>
+    estadoDeLaJornada([checklist(extra)], AHORA);
+
+  it("sin checklist de hoy", () => {
+    expect(estadoDeLaJornada([], AHORA)).toEqual({ texto: "Sin checklist hoy", color: "m" });
+    // Uno de ayer no cuenta.
+    expect(estadoDeLaJornada([checklist({ creado_en: "2026-12-17T15:00:00Z" })], AHORA).texto).toBe(
+      "Sin checklist hoy"
+    );
+  });
+
+  it.each([
+    [{ resultado: "bien" }, "Apta: puede salir", "g"],
+    [{ resultado: "observado" }, "Apta con observaciones", "g"],
+    [{ resultado: "observado", salida: "por_autorizar" }, "Esperando autorización", "a"],
+    [{ resultado: "observado", salida: "autorizada" }, "Salida autorizada", "g"],
+    [{ resultado: "observado", salida: "rechazada" }, "Salida no autorizada", "r"],
+    [{ resultado: "no_apta", salida: "no_sale" }, "Detenida: no sale", "r"],
+    [{ resultado: "no_apta" }, "Detenida: no sale", "r"],
+  ] as const)("%j → %s", (extra, texto, color) => {
+    expect(estado({ ...extra })).toEqual({ texto, color });
+  });
+
+  it("manda el más reciente de hoy: uno bueno tras uno detenido libera la jornada", () => {
+    const detenido = checklist({ id: 1, resultado: "no_apta", creado_en: "2026-12-18T13:00:00Z" });
+    const bueno = checklist({ id: 2, resultado: "bien", creado_en: "2026-12-18T16:00:00Z" });
+    expect(estadoDeLaJornada([detenido, bueno], AHORA).texto).toBe("Apta: puede salir");
+    expect(estadoDeLaJornada([bueno, detenido], AHORA).texto).toBe("Apta: puede salir");
+  });
+});
+
+describe("la unidad de la última vez", () => {
+  it("es la del checklist más reciente de cualquier día, o el texto del activo", () => {
+    const vieja = checklist({
+      id: 1,
+      equipo_id: 1,
+      placa_codigo: "VIEJA",
+      creado_en: "2026-12-10T15:00:00Z",
+    });
+    const nueva = checklist({
+      id: 2,
+      equipo_id: 2,
+      placa_codigo: "NUEVA",
+      creado_en: "2026-12-17T15:00:00Z",
+    });
+    expect(ultimaUnidad([vieja, nueva])).toEqual({ equipoId: 2, nombre: "NUEVA" });
+    expect(ultimaUnidad([])).toBeNull();
+    expect(unidadDe({ placa_codigo: null, activo_texto: "Horno 4" })).toBe("Horno 4");
+    expect(unidadDe({ placa_codigo: null, activo_texto: null })).toBe("—");
+  });
+});
+
+describe("cuándo se puede pasar al paso siguiente del checklist", () => {
+  const preguntas: PreguntaDelFormato[] = [
+    { id: 1, descripcion: "Frenos", critica: true },
+    { id: 2, descripcion: "Luces", critica: false },
+    { id: 3, descripcion: "Cinturón", critica: true },
+  ];
+  const r = (x: RespuestasPorPregunta) => x;
+
+  it("las críticas nacen sin responder y las demás en «bien»", () => {
+    expect(respuestaDe(preguntas[0], {})).toBe("");
+    expect(respuestaDe(preguntas[1], {})).toBe("bien");
+    expect(criticasSinResponder(preguntas, {}).map((p) => p.id)).toEqual([1, 3]);
+  });
+
+  it("respondidas las críticas ya no faltan", () => {
+    const resp = r({
+      1: { estado: "bien", observacion: "" },
+      3: { estado: "na", observacion: "" },
+    });
+    expect(criticasSinResponder(preguntas, resp)).toHaveLength(0);
+  });
+
+  it("la foto es obligatoria solo en una crítica que falla; en las demás es opcional", () => {
+    const resp = r({
+      1: { estado: "malo", observacion: "" },
+      2: { estado: "malo", observacion: "" },
+      3: { estado: "bien", observacion: "" },
+    });
+    expect(criticasSinFoto(preguntas, resp, {}).map((p) => p.id)).toEqual([1]);
+    expect(criticasSinFoto(preguntas, resp, { 1: {} })).toHaveLength(0);
+    // Una crítica en «bien» no pide foto.
+    expect(
+      criticasSinFoto(preguntas, r({ 1: { estado: "bien", observacion: "" } }), {})
+    ).toHaveLength(0);
+  });
+
+  it("dice antes de enviar qué pasará con la unidad", () => {
+    const sin = resumenDeFallas(
+      preguntas,
+      r({ 1: { estado: "bien", observacion: "" }, 3: { estado: "bien", observacion: "" } })
+    );
+    expect(consecuenciaDeEnviar(sin).color).toBe("g");
+
+    const menor = resumenDeFallas(
+      preguntas,
+      r({
+        1: { estado: "bien", observacion: "" },
+        2: { estado: "malo", observacion: "" },
+        3: { estado: "bien", observacion: "" },
+      })
+    );
+    expect(consecuenciaDeEnviar(menor)).toMatchObject({ color: "a" });
+    expect(consecuenciaDeEnviar(menor).texto).toMatch(/autoricen su salida/);
+
+    const critica = resumenDeFallas(
+      preguntas,
+      r({
+        1: { estado: "malo", observacion: "" },
+        2: { estado: "malo", observacion: "" },
+        3: { estado: "bien", observacion: "" },
+      })
+    );
+    expect(consecuenciaDeEnviar(critica)).toMatchObject({ color: "r" });
+    expect(consecuenciaDeEnviar(critica).texto).toMatch(/detenida/);
+  });
+
+  it("el turno sale por la hora: de mañana A, de tarde B", () => {
+    expect(turnoSegunLaHora(new Date(2026, 11, 18, 6, 0))).toBe("A");
+    expect(turnoSegunLaHora(new Date(2026, 11, 18, 13, 59))).toBe("A");
+    expect(turnoSegunLaHora(new Date(2026, 11, 18, 14, 0))).toBe("B");
+  });
+});
