@@ -1,0 +1,85 @@
+// client/src/components/jornada/jornadaAcceso.ts
+//
+// «Mi jornada»: el inicio del celular del conductor de mina y del líder de mina (maqueta
+// maqueta_mobile_perfil_conductor_minero). Es lo que ven en lugar de la pantalla de Checklists de la oficina.
+//
+// Sin React, para probarlo y para que el menú pueda preguntarlo sin cargar la pantalla.
+
+/** Los perfiles que entran por «Mi jornada»: el conductor de mina y el líder de mina. El resto sigue con
+ *  la pantalla de Checklists de siempre. */
+export function usaMiJornada(rol: string | undefined | null): boolean {
+  return rol === "conductor_mina" || rol === "leader_mina";
+}
+
+/** El nombre de la entrada del menú: para ellos «Mi jornada»; para los demás, el del módulo. */
+export function etiquetaDeEntrada(id: string, etiqueta: string, rol: string | undefined | null) {
+  return id === "checklists" && usaMiJornada(rol) ? "Mi jornada" : etiqueta;
+}
+
+export interface ChecklistDeLaJornada {
+  id: number;
+  equipo_id: number | null;
+  placa_codigo: string | null;
+  activo_texto: string | null;
+  resultado: string;
+  /** libre, no_sale, por_autorizar, autorizada o rechazada. */
+  salida?: string | null;
+  creado_en: string;
+}
+
+export type ColorDeEstado = "g" | "a" | "r" | "m";
+
+export interface EstadoDeLaJornada {
+  texto: string;
+  color: ColorDeEstado;
+}
+
+/** El día en Lima (la mina trabaja con esa hora aunque el teléfono esté en otra), como «2026-12-18». */
+export function diaEnLima(fecha: Date | string): string {
+  return new Date(fecha).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
+}
+
+/** Los de hoy, del más nuevo al más viejo. */
+export function deHoy(
+  lista: ChecklistDeLaJornada[],
+  ahora: Date = new Date()
+): ChecklistDeLaJornada[] {
+  const hoy = diaEnLima(ahora);
+  return lista
+    .filter((c) => diaEnLima(c.creado_en) === hoy)
+    .sort((a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime());
+}
+
+/** Cómo está la jornada según el checklist más reciente de hoy. Sin ninguno, «Sin checklist hoy». */
+export function estadoDeLaJornada(
+  lista: ChecklistDeLaJornada[],
+  ahora: Date = new Date()
+): EstadoDeLaJornada {
+  const ultimo = deHoy(lista, ahora)[0];
+  if (!ultimo) return { texto: "Sin checklist hoy", color: "m" };
+  if (ultimo.resultado === "no_apta" || ultimo.salida === "no_sale") {
+    return { texto: "Detenida: no sale", color: "r" };
+  }
+  if (ultimo.salida === "rechazada") return { texto: "Salida no autorizada", color: "r" };
+  if (ultimo.salida === "por_autorizar") return { texto: "Esperando autorización", color: "a" };
+  if (ultimo.salida === "autorizada") return { texto: "Salida autorizada", color: "g" };
+  return {
+    texto: ultimo.resultado === "observado" ? "Apta con observaciones" : "Apta: puede salir",
+    color: "g",
+  };
+}
+
+/** La unidad (o el activo) de un checklist, para mostrarla. */
+export function unidadDe(c: Pick<ChecklistDeLaJornada, "placa_codigo" | "activo_texto">): string {
+  return c.placa_codigo ?? c.activo_texto ?? "—";
+}
+
+/** La unidad del checklist más reciente (de cualquier día): «Mi jornada» la propone la próxima vez. */
+export function ultimaUnidad(
+  lista: ChecklistDeLaJornada[]
+): { equipoId: number | null; nombre: string } | null {
+  const ultimo = [...lista].sort(
+    (a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime()
+  )[0];
+  return ultimo ? { equipoId: ultimo.equipo_id, nombre: unidadDe(ultimo) } : null;
+}

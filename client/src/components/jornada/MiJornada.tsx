@@ -1,0 +1,243 @@
+// client/src/components/jornada/MiJornada.tsx
+//
+// «Mi jornada»: el inicio del celular del conductor de mina y del líder de mina. Reúne en una pantalla lo
+// que tiene que hacer hoy, en orden, con su estado. Hoy solo existe el checklist (la fatiga, el IPERC y los
+// riesgos críticos se suman aquí cuando se construyan): no se dibuja ningún paso que todavía no funcione.
+//
+// Los datos son los de siempre: la lista de checklists del servidor, que para estos perfiles ya viene
+// acotada a lo suyo. El formulario es el mismo de la oficina (NuevoChecklist) con la unidad de la última vez
+// ya puesta; el cambio al formulario por pasos va en la entrega siguiente.
+import { ChevronRight, Check } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+
+import AbrirChecklist from "./AbrirChecklist";
+import {
+  deHoy,
+  estadoDeLaJornada,
+  ultimaUnidad,
+  unidadDe,
+  type ChecklistDeLaJornada,
+  type ColorDeEstado,
+} from "./jornadaAcceso";
+import { useAuth } from "../../context/AuthContext";
+import { suscribirseASincronizacion } from "../../offline/offlineSync";
+import { apiFetch } from "../../services/apiClient";
+import { resultadoDe } from "../checklists/registro";
+
+const CHIP: Record<ColorDeEstado, string> = {
+  g: "bg-emerald-100 text-emerald-700",
+  a: "bg-amber-100 text-amber-700",
+  r: "bg-red-100 text-red-700",
+  m: "bg-slate-100 text-slate-600",
+};
+
+function Chip({ texto, color }: { texto: string; color: ColorDeEstado }) {
+  return (
+    <span
+      className={`rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${CHIP[color]}`}
+    >
+      {texto}
+    </span>
+  );
+}
+
+const hora = (iso: string) =>
+  new Date(iso).toLocaleTimeString("es-PE", {
+    timeZone: "America/Lima",
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+/** La lista de checklists del servidor (para estos perfiles ya viene acotada a lo suyo). null = no se pudo
+ *  leer: sin señal no hay lista, pero el checklist se puede llenar igual y queda en la cola del teléfono. */
+async function leerJornada(): Promise<ChecklistDeLaJornada[] | null> {
+  try {
+    const res = await apiFetch("/api/erp/checklists?pageSize=30");
+    if (!res.ok) return null;
+    const cuerpo = await res.json();
+    return Array.isArray(cuerpo.data) ? cuerpo.data : [];
+  } catch {
+    return null;
+  }
+}
+
+export default function MiJornada() {
+  const { usuario } = useAuth();
+  const [lista, setLista] = useState<ChecklistDeLaJornada[] | null>(null);
+  const [error, setError] = useState(false);
+  const [abierto, setAbierto] = useState(false);
+
+  // Lee la lista y la aplica. Se usa desde eventos (reintentar, sincronizar, registrar): el efecto de
+  // abajo hace su propia lectura al abrir, para no tocar el estado de forma síncrona dentro del efecto.
+  const recargar = useCallback(async () => {
+    const leida = await leerJornada();
+    if (leida) setLista(leida);
+    setError(leida === null);
+  }, []);
+
+  useEffect(() => {
+    let vigente = true;
+    void leerJornada().then((leida) => {
+      if (!vigente) return;
+      if (leida) setLista(leida);
+      setError(leida === null);
+    });
+    return () => {
+      vigente = false;
+    };
+  }, []);
+
+  // Al sincronizar lo que se llenó sin señal, el estado de hoy cambia solo.
+  useEffect(
+    () =>
+      suscribirseASincronizacion(({ sincronizadas }) => {
+        if (sincronizadas > 0) void recargar();
+      }),
+    [recargar]
+  );
+
+  const hoy = deHoy(lista ?? []);
+  const estado = estadoDeLaJornada(lista ?? []);
+  const ultima = ultimaUnidad(lista ?? []);
+  const hecho = hoy.length > 0;
+  const fecha = new Date().toLocaleDateString("es-PE", {
+    timeZone: "America/Lima",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  const primerNombre = usuario?.nombre?.split(" ")[0] ?? "";
+  const esLider = usuario?.rol === "leader_mina";
+
+  return (
+    <div className="mx-auto w-full max-w-xl space-y-5 pb-10">
+      <header>
+        <p className="text-sm text-slate-500">{fecha.charAt(0).toUpperCase() + fecha.slice(1)}</p>
+        <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+          Hola, {primerNombre}
+        </h1>
+      </header>
+
+      <section
+        aria-label="Tu unidad"
+        className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm"
+      >
+        <div className="min-w-0 flex-1">
+          <span className="block text-xs text-slate-500">
+            {ultima ? "Última unidad" : "Tu unidad"}
+          </span>
+          <b className="block truncate text-slate-900">
+            {ultima ? ultima.nombre : "La eliges al empezar"}
+          </b>
+        </div>
+        <Chip texto={lista === null && !error ? "Cargando…" : estado.texto} color={estado.color} />
+      </section>
+
+      {error && (
+        <div
+          role="alert"
+          className="rounded-xl border-l-4 border-amber-400 bg-amber-50 px-4 py-3 text-sm"
+        >
+          No se pudo leer tu jornada (¿sin señal?). Puedes llenar el checklist igual: se envía solo
+          al volver la red.
+          <button
+            type="button"
+            onClick={recargar}
+            className="ml-2 min-h-[44px] font-semibold underline"
+          >
+            Reintentar
+          </button>
+        </div>
+      )}
+
+      <section aria-labelledby="tu-jornada">
+        <h2
+          id="tu-jornada"
+          className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500"
+        >
+          Tu jornada, en este orden
+        </h2>
+        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          <button
+            type="button"
+            onClick={() => setAbierto(true)}
+            className="grid min-h-[68px] w-full grid-cols-[32px_1fr_auto_18px] items-center gap-3 px-4 py-3 text-left"
+          >
+            <span
+              className={`grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${
+                hecho ? "bg-emerald-500 text-white" : "bg-[#BADC1E] text-[#0A1014]"
+              }`}
+            >
+              {hecho ? <Check size={16} aria-hidden /> : 1}
+            </span>
+            <span className="min-w-0">
+              <b className="block text-[15px] text-slate-900">Checklist pre-uso</b>
+              <span className="block text-xs text-slate-500">
+                {hecho ? `Hecho hoy a las ${hora(hoy[0].creado_en)}` : "Pendiente de hoy"}
+              </span>
+            </span>
+            <Chip texto={hecho ? "Hecho" : "Pendiente"} color={hecho ? "g" : "m"} />
+            <ChevronRight size={18} className="text-slate-400" aria-hidden />
+          </button>
+
+          <div className="grid min-h-[68px] w-full grid-cols-[32px_1fr_auto_18px] items-center gap-3 border-t border-slate-200 px-4 py-3">
+            <span className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 text-sm font-bold text-slate-500">
+              2
+            </span>
+            <span className="min-w-0">
+              <b className="block text-[15px] text-slate-900">Autorización de la salida</b>
+              <span className="block text-xs text-slate-500">
+                {esLider ? "La da quien autoriza" : "La da tu líder"}
+              </span>
+            </span>
+            <Chip texto={hecho ? estado.texto : "Al terminar"} color={hecho ? estado.color : "m"} />
+            <span aria-hidden />
+          </div>
+        </div>
+      </section>
+
+      <button
+        type="button"
+        onClick={() => setAbierto(true)}
+        className="min-h-[52px] w-full rounded-2xl bg-[#BADC1E] px-4 text-base font-bold text-[#0A1014] hover:brightness-95"
+      >
+        {hecho ? "Hacer otro checklist" : "Empezar checklist"}
+      </button>
+
+      {hoy.length > 0 && (
+        <section aria-labelledby="de-hoy">
+          <h2
+            id="de-hoy"
+            className="mb-2 text-xs font-semibold uppercase tracking-widest text-slate-500"
+          >
+            Lo que llenaste hoy
+          </h2>
+          <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            {hoy.map((c) => (
+              <li key={c.id} className="flex items-center justify-between gap-3 px-4 py-3 text-sm">
+                <span className="min-w-0">
+                  <b className="block truncate text-slate-900">{unidadDe(c)}</b>
+                  <span className="text-xs text-slate-500">{hora(c.creado_en)}</span>
+                </span>
+                <span className={`text-sm font-semibold ${resultadoDe(c.resultado).clase}`}>
+                  {resultadoDe(c.resultado).texto}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      {abierto && (
+        <AbrirChecklist
+          equipoIdInicial={ultima?.equipoId ?? null}
+          onCerrar={() => setAbierto(false)}
+          onRegistrado={() => {
+            setAbierto(false);
+            void recargar();
+          }}
+        />
+      )}
+    </div>
+  );
+}

@@ -52,6 +52,7 @@ import {
   puedeVerUnidades,
   puedeVerViajes,
 } from "../flota/flotaAcceso";
+import { etiquetaDeEntrada } from "../jornada/jornadaAcceso";
 
 // Submenú de Combustible. Los íconos son de trazo (lucide), los mismos que
 // usan las acciones de la tabla de tanques. El orden sigue el flujo: primero el alta (proveedores
@@ -383,7 +384,9 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
                     strokeWidth={2}
                     className={`shrink-0 ${isActive ? "text-[#0A1014]" : "text-slate-400 group-hover:text-[#0A1014]"}`}
                   />
-                  <span className="tracking-tight flex-1">{tab.label}</span>
+                  <span className="tracking-tight flex-1">
+                    {etiquetaDeEntrada(tab.id, tab.label, usuario?.rol)}
+                  </span>
                   {ecosistema?.novedad &&
                     novedadVigente(undefined, undefined, ecosistema.novedad) && (
                       <span className="text-[9px] font-extrabold px-1.5 py-0.5 rounded-full bg-[#BADC1E] text-[#0A1014] group-hover:bg-[#0A1014] group-hover:text-[#BADC1E]">
