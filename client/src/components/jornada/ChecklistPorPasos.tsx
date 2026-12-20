@@ -20,7 +20,7 @@ import {
   type RespuestasPorPregunta,
 } from "./pasosDelChecklist";
 import { useAuth } from "../../context/AuthContext";
-import { tieneUnidades } from "../../modules/tieneModulo";
+import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import { formatosParaLlenar, type Plantilla, type PlantillaConItems } from "../checklists/formatos";
 import { enviarFotosDeFalla, fotosParaEnviar } from "../checklists/fotosDeFalla";
@@ -35,6 +35,7 @@ import {
 import { comprimirImagen } from "../combustible/comprimirImagen";
 import { opcionesDeUnidad } from "../comunes/opcionesDeUnidad";
 import { SelectorBuscable } from "../comunes/SelectorBuscable";
+import FirmaDigital from "../firmas/FirmaDigital";
 
 type Paso = "datos" | "preguntas" | "revisar" | "enviado";
 const ORDEN: Paso[] = ["datos", "preguntas", "revisar", "enviado"];
@@ -88,9 +89,12 @@ export default function ChecklistPorPasos({
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [enviado, setEnviado] = useState<{
+    /** El id del checklist, si quedó registrado con señal: solo entonces se puede firmar aquí. */
+    id: number | null;
     enCola: boolean;
     texto: string;
   } | null>(null);
+  const puedeFirmar = tieneModulo(usuario, "firmas");
   // Se fija al ABRIR, no al enviar: un doble toque manda el mismo código y el servidor no duplica.
   const [clienteUuid] = useState(() => crypto.randomUUID());
 
@@ -179,6 +183,7 @@ export default function ChecklistPorPasos({
       if (res.status === 202) {
         const perdidas = await enviarFotosDeFalla(clienteUuid, fotosAEnviar, true);
         setEnviado({
+          id: null,
           enCola: true,
           texto:
             avisoSinSenal(resp.fallaCritica, resp.fallaMenor) +
@@ -188,6 +193,7 @@ export default function ChecklistPorPasos({
         const registrado = await res.json().catch(() => ({}));
         const rechazadas = await enviarFotosDeFalla(clienteUuid, fotosAEnviar, false);
         setEnviado({
+          id: typeof registrado.id === "number" ? registrado.id : null,
           enCola: false,
           texto:
             (avisoDelRegistro(registrado) ?? "Checklist registrado.") +
@@ -484,6 +490,14 @@ export default function ChecklistPorPasos({
             <p role="status" className="text-base text-slate-700">
               {enviado.texto}
             </p>
+            {enviado.id !== null && puedeFirmar && (
+              <FirmaDigital registroTipo="checklist" registroId={String(enviado.id)} />
+            )}
+            {enviado.enCola && puedeFirmar && (
+              <p className="text-sm text-slate-500">
+                La firma se hace cuando haya señal, desde «Mi jornada».
+              </p>
+            )}
           </>
         )}
 
