@@ -15,6 +15,7 @@ import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { tieneUnidades } from "../../server/shared/utils/modulos";
 import { getTenantId } from "../../server/shared/utils/request";
+import { ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import { crearMiddlewareDeSubida } from "../../server/shared/utils/subidaDeArchivo";
 import { agregarFotoDeFalla, fotosDelChecklist, leerFotoDeFalla } from "./checklists.fotos";
 import { ChecklistsService } from "./checklists.service";
@@ -34,7 +35,7 @@ const cuerpo = z.object({ pregunta: z.string().min(1).max(300) });
 
 router.post(
   "/por-uuid/:clienteUuid/fotos",
-  requireRole("admin", "operador", "conductor_mina", "leader_mina"),
+  requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
   subirFoto,
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);

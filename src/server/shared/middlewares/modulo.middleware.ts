@@ -2,6 +2,8 @@
 
 import type { Request, Response, NextFunction } from "express";
 
+import { esLider } from "../utils/rolesDeLider";
+
 /** Debe usarse siempre después de authMiddleware. Bloquea un módulo entero
  *  (repuestos, combustible, etc.) si el tenant no lo tiene contratado o si
  *  el panel de plataforma no se lo asignó a este usuario en particular —
@@ -54,7 +56,7 @@ export function requireNivelParaEscribir(modulo: string) {
     // El líder entra a Órdenes en «consultas» y no debe poder cargar nada más.
     if (
       modulo === "ordenes_trabajo" &&
-      usuario.rol === "leader_mina" &&
+      esLider(usuario.rol) &&
       req.method === "PATCH" &&
       /^\/\d{1,9}\/(pasar-al-jefe|liberar-unidad)\/?$/.test(req.path)
     ) {

@@ -275,5 +275,15 @@ describe("Solo lo suyo: lecturas de Checklists y Órdenes de trabajo", () => {
       expect(await idsChecklists({ id: otro, rol: "leader_mina" })).toEqual([]);
       expect(await idsOrdenes({ id: otro, rol: "leader_mina" })).toEqual([]);
     });
+
+    it("el segundo líder (leader_mina2) se comporta igual: sin reglas, solo lo suyo", async () => {
+      const admin = request.agent(app);
+      await admin
+        .post("/api/auth/login")
+        .send({ tenantSlug: a.tenant.slug, email: a.usuario.email, password: PASSWORD });
+      const otro = await alta(admin, "leader_mina2", "Líder 2 Sin Reglas");
+      expect(await idsChecklists({ id: otro, rol: "leader_mina2" })).toEqual([]);
+      expect(await idsOrdenes({ id: otro, rol: "leader_mina2" })).toEqual([]);
+    });
   });
 });

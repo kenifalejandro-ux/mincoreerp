@@ -1,3 +1,5 @@
+import { esLider } from "../../server/shared/utils/rolesDeLider";
+
 export const AREAS_CENTRO = ["mecanica", "ssoma"] as const;
 export type AreaCentro = (typeof AREAS_CENTRO)[number];
 
@@ -68,7 +70,7 @@ export function normalizarAreasPorCifra(valor: unknown): AreasPorCifraCentro {
 
 export function areasDePerfil(rol: string | undefined): readonly AreaCentro[] | null {
   if (rol === "admin" || rol === "operador") return null;
-  if (rol === "jefe_mantenimiento" || rol === "leader_mina") return ["mecanica"];
+  if (rol === "jefe_mantenimiento" || esLider(rol)) return ["mecanica"];
   if (rol === "supervisor_ssoma") return ["ssoma"];
   return null;
 }

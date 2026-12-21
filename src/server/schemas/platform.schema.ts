@@ -147,6 +147,7 @@ export const crearUsuarioEnTenantSchema = z
         "operario",
         "conductor_mina",
         "leader_mina",
+        "leader_mina2",
         "supervisor_ssoma",
         "jefe_mantenimiento",
       ])
@@ -200,6 +201,7 @@ export const reemplazarAdminSchema = z.object({
     "operario",
     "conductor_mina",
     "leader_mina",
+    "leader_mina2",
     "supervisor_ssoma",
     "jefe_mantenimiento",
   ]),

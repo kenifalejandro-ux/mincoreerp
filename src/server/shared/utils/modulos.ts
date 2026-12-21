@@ -9,6 +9,8 @@
  * Mira `modulosPermitidos` del usuario (ya viaja en el JWT), no la empresa: si
  * la empresa tiene el módulo pero a este usuario no se lo dieron, tampoco ve esos
  * datos. Espejo en el cliente: client/src/modules/tieneModulo.ts. */
+import { ROLES_DE_LIDER } from "./rolesDeLider";
+
 export function tieneModulo(
   usuario: { modulosPermitidos: string[] } | null | undefined,
   modulo: string
@@ -27,7 +29,7 @@ export const MODULOS_DUENOS_DE_UNIDADES = ["flota", "mantenimiento"] as const;
  *  tipo) y nada más del maestro. */
 const ROLES_QUE_ELIGEN_UNIDADES = [
   "conductor_mina",
-  "leader_mina",
+  ...ROLES_DE_LIDER,
   "jefe_mantenimiento",
   "mecanico",
 ];

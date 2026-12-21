@@ -42,6 +42,7 @@ import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { tieneModulo } from "../../server/shared/utils/modulos";
 import { getTenantId } from "../../server/shared/utils/request";
+import { esLider, ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { actividadReciente } from "./mantenimiento.actividad";
 import { areasDePerfil, cifraVisible, type CifraCentro } from "./mantenimiento.cifras";
@@ -59,7 +60,7 @@ const escribe = requireRole("admin", "operador");
 /** Las reglas y las metas las decide el administrador; las demás personas con el módulo las miran. */
 const soloAdmin = requireRole("admin");
 
-const perfilesConArea = new Set(["jefe_mantenimiento", "leader_mina", "supervisor_ssoma"]);
+const perfilesConArea = new Set(["jefe_mantenimiento", ...ROLES_DE_LIDER, "supervisor_ssoma"]);
 const cifrasDeOrdenes: CifraCentro[] = [
   "ordenes_abiertas",
   "ordenes_sin_mecanico",
@@ -114,7 +115,7 @@ async function fuentesSegunPerfil(
 router.use((req: Request, _res: Response, next: NextFunction) => {
   const rol = req.usuario?.rol;
   if (
-    (rol === "leader_mina" || rol === "supervisor_ssoma") &&
+    (esLider(rol) || rol === "supervisor_ssoma") &&
     (req.method !== "GET" || !["/resumen", "/indicadores"].includes(req.path))
   ) {
     return next(new AppError(403, "Solo puedes consultar el Centro y los Indicadores de tu área"));
@@ -169,7 +170,7 @@ const idDe = (req: Request) => Number(req.params.id);
 /** Lo de otros módulos se calcula con lo que ESTA persona tiene: sin el módulo no se lee su tabla. */
 const fuentesDe = (req: Request) => ({
   conOrdenes: tieneModulo(req.usuario, "ordenes_trabajo"),
-  conChecklists: req.usuario?.rol !== "leader_mina" && tieneModulo(req.usuario, "checklists"),
+  conChecklists: !esLider(req.usuario?.rol) && tieneModulo(req.usuario, "checklists"),
 });
 
 type ResumenCentroServidor = Awaited<ReturnType<MantenimientoService["resumen"]>>;
@@ -483,10 +484,9 @@ router.get(
           areas ?? null,
           config.centro_areas_por_cifra
         )) ?? fuentesDe(req);
-      const alcance =
-        rol === "leader_mina" ? await visibilidadDe(client, tenantId, req.usuario!) : null;
+      const alcance = esLider(rol) ? await visibilidadDe(client, tenantId, req.usuario!) : null;
       const resumen = await service.resumen(client, tenantId, fuentes, alcance);
-      const vistaLiderResumida = rol === "leader_mina" && config.lider_centro_resumido;
+      const vistaLiderResumida = esLider(rol) && config.lider_centro_resumido;
       return {
         ...filtrarResumenCentro(resumen, areas, config.centro_areas_por_cifra, vistaLiderResumida),
       };
@@ -523,8 +523,7 @@ router.get(
           areas ?? null,
           config.centro_areas_por_cifra
         )) ?? fuentesDe(req);
-      const visibilidad =
-        rol === "leader_mina" ? await visibilidadDe(client, tenantId, req.usuario!) : null;
+      const visibilidad = esLider(rol) ? await visibilidadDe(client, tenantId, req.usuario!) : null;
       const indicadores = await indicadoresDeMantenimiento(
         client,
         tenantId,
@@ -536,7 +535,7 @@ router.get(
         indicadores,
         areas,
         config.centro_areas_por_cifra,
-        rol === "leader_mina" && config.lider_centro_resumido
+        esLider(rol) && config.lider_centro_resumido
       );
     });
     res.json(resultado);

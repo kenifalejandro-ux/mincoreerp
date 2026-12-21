@@ -5,6 +5,7 @@ import { validate, validateQuery } from "../../server/middleware/validate";
 import { requirePestana } from "../../server/shared/middlewares/pestana.middleware";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
+import { ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import {
   crearOrdenTrabajoSchema,
   actualizarOrdenTrabajoSchema,
@@ -64,7 +65,7 @@ router.use(fotosRouter);
 router.get("/:id(\\d{1,9})/pasos", asyncHandler(OrdenesTrabajoController.getPasos));
 router.patch(
   "/:id(\\d{1,9})/pasar-al-jefe",
-  requireRole("leader_mina"),
+  requireRole(...ROLES_DE_LIDER),
   asyncHandler(OrdenesTrabajoController.pasarAlJefe)
 );
 router.get("/:id", asyncHandler(OrdenesTrabajoController.getById));
@@ -131,7 +132,7 @@ router.patch(
 // segunda escritura (ver la excepción en modulo.middleware). Solo con señal.
 router.patch(
   "/:id(\\d{1,9})/liberar-unidad",
-  requireRole("admin", "leader_mina"),
+  requireRole("admin", ...ROLES_DE_LIDER),
   asyncHandler(OrdenesTrabajoController.liberarUnidad)
 );
 

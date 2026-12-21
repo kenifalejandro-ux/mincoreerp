@@ -14,6 +14,7 @@
  * permisosPestanas.service.ts (`defaultsDeRol`); acá está solo el nivel con
  * el que se entra a cada módulo.
  */
+import { esLider, ROLES_DE_LIDER } from "../shared/utils/rolesDeLider";
 import type { UsuarioPayload } from "./auth.service";
 
 export type NivelModulo = "operar" | "consultas";
@@ -34,7 +35,7 @@ export function moduloPorDefectoDeRol(
   if (rol === "admin" || rol === "operador") return { asignado: true, nivel: "operar" };
   if (
     modulo === "firmas" &&
-    ["conductor_mina", "leader_mina", "supervisor_ssoma", "mecanico", "operario"].includes(rol)
+    ["conductor_mina", ...ROLES_DE_LIDER, "supervisor_ssoma", "mecanico", "operario"].includes(rol)
   ) {
     return { asignado: true, nivel: "operar" };
   }
@@ -45,13 +46,12 @@ export function moduloPorDefectoDeRol(
   // Solo Combustible, para sus tanquetas (0229).
   if (rol === "operario") return { asignado: modulo === "combustible", nivel: "operar" };
   // Los perfiles del flujo de mina consultan sus Órdenes de trabajo; Checklists sigue operando.
-  if (rol === "conductor_mina" || rol === "leader_mina") {
+  if (rol === "conductor_mina" || esLider(rol)) {
     if (modulo === "checklists") return { asignado: true, nivel: "operar" };
     if (rol === "conductor_mina" && modulo === "combustible")
       return { asignado: true, nivel: "operar" };
     if (modulo === "ordenes_trabajo") return { asignado: true, nivel: "consultas" };
-    if (rol === "leader_mina" && modulo === "mantenimiento")
-      return { asignado: true, nivel: "consultas" };
+    if (esLider(rol) && modulo === "mantenimiento") return { asignado: true, nivel: "consultas" };
     return { asignado: false, nivel: "operar" };
   }
   if (rol === "supervisor_ssoma") {

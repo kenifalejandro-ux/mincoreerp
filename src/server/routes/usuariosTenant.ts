@@ -112,6 +112,7 @@ const guardarPermisosSchema = z.object({
       "operario",
       "conductor_mina",
       "leader_mina",
+      "leader_mina2",
       "supervisor_ssoma",
       "jefe_mantenimiento",
     ])
@@ -358,6 +359,7 @@ export function createUsuariosTenantRouter() {
           | "operario"
           | "conductor_mina"
           | "leader_mina"
+          | "leader_mina2"
           | "supervisor_ssoma"
           | "jefe_mantenimiento";
         modulos: { modulo: string; asignado: boolean; nivel: "operar" | "consultas" }[];
