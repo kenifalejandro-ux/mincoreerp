@@ -92,8 +92,11 @@ test("la crítica sin responder o con falla y sin foto no deja revisar; con la f
       timeout: 20_000,
     });
     await expect(f.getByText(/NO APTA/)).toBeVisible();
+    // Sin el módulo Firmas no se ofrece firmar.
+    await expect(pagina.locator("canvas#firma-dibujada")).toHaveCount(0);
     await f.getByRole("button", { name: "Terminar" }).click();
     await expect(pagina.getByText("Detenida: no sale").first()).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByRole("button", { name: "Firmar", exact: true })).toHaveCount(0);
   } finally {
     await contexto.close();
   }

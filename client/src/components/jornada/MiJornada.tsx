@@ -20,9 +20,11 @@ import {
   type ColorDeEstado,
 } from "./jornadaAcceso";
 import { useAuth } from "../../context/AuthContext";
+import { tieneModulo } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
 import { resultadoDe } from "../checklists/registro";
+import FirmaDigital from "../firmas/FirmaDigital";
 
 const CHIP: Record<ColorDeEstado, string> = {
   g: "bg-emerald-100 text-emerald-700",
@@ -66,6 +68,9 @@ export default function MiJornada() {
   const [lista, setLista] = useState<ChecklistDeLaJornada[] | null>(null);
   const [error, setError] = useState(false);
   const [abierto, setAbierto] = useState(false);
+  // El checklist de hoy cuya firma está abierta (los enviados sin señal se firman desde aquí).
+  const [firmando, setFirmando] = useState<number | null>(null);
+  const puedeFirmar = tieneModulo(usuario, "firmas");
 
   // Lee la lista y la aplica. Se usa desde eventos (reintentar, sincronizar, registrar): el efecto de
   // abajo hace su propia lectura al abrir, para no tocar el estado de forma síncrona dentro del efecto.
@@ -224,6 +229,23 @@ export default function MiJornada() {
                     {resultadoDe(c.resultado).texto}
                   </span>
                 </div>
+                {puedeFirmar && (
+                  <div className="mt-2">
+                    <button
+                      type="button"
+                      aria-expanded={firmando === c.id}
+                      onClick={() => setFirmando(firmando === c.id ? null : c.id)}
+                      className="min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-semibold"
+                    >
+                      {firmando === c.id ? "Ocultar la firma" : "Firmar"}
+                    </button>
+                    {firmando === c.id && (
+                      <div className="mt-2">
+                        <FirmaDigital registroTipo="checklist" registroId={String(c.id)} />
+                      </div>
+                    )}
+                  </div>
+                )}
               </li>
             ))}
           </ul>
