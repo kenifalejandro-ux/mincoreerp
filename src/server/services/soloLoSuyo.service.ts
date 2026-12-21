@@ -14,6 +14,7 @@
 import type { PoolClient } from "pg";
 
 import { alcanceDelLider } from "../../modules/mantenimiento/mantenimiento.lideres";
+import { esLider } from "../shared/utils/rolesDeLider";
 
 export interface Visibilidad {
   /** Las personas cuyos registros se ven (siempre incluye a quien consulta). */
@@ -33,7 +34,7 @@ export async function visibilidadDe(
     return { usuarioIds: [usuario.id], equipoIds: [], soloAsignadas: true };
   }
   if (usuario.rol === "conductor_mina") return { usuarioIds: [usuario.id], equipoIds: [] };
-  if (usuario.rol === "leader_mina") {
+  if (esLider(usuario.rol)) {
     const alcance = await alcanceDelLider(client, tenantId, usuario.id);
     return { usuarioIds: [usuario.id, ...alcance.personas], equipoIds: alcance.equipos };
   }

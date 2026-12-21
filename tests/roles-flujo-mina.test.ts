@@ -9,11 +9,18 @@ import request from "supertest";
 import { app, crearTenantDePrueba, borrarTenantDePrueba, dniUnico } from "./helpers";
 import { closeDatabase } from "../src/server/config/database";
 
-const ROLES_DE_MINA = ["conductor_mina", "leader_mina", "supervisor_ssoma", "jefe_mantenimiento"];
+const ROLES_DE_MINA = [
+  "conductor_mina",
+  "leader_mina",
+  "leader_mina2",
+  "supervisor_ssoma",
+  "jefe_mantenimiento",
+];
 // Cada entrega que les abre una pantalla suma su módulo aquí. Órdenes de trabajo queda en consultas.
 const MODULOS_ESPERADOS: Record<string, string[]> = {
   conductor_mina: ["checklists", "combustible", "firmas", "ordenes_trabajo"],
   leader_mina: ["checklists", "firmas", "mantenimiento", "ordenes_trabajo"],
+  leader_mina2: ["checklists", "firmas", "mantenimiento", "ordenes_trabajo"],
   supervisor_ssoma: ["checklists", "firmas", "mantenimiento"],
   jefe_mantenimiento: ["mantenimiento", "ordenes_trabajo", "repuestos"],
 };

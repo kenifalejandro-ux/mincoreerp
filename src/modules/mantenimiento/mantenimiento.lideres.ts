@@ -16,6 +16,7 @@ import type { PoolClient } from "pg";
 
 import type { GuardarAlcanceLiderInput } from "../../server/schemas/mantenimiento.schema";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
+import { esLider, ROLES_DE_LIDER_SQL } from "../../server/shared/utils/rolesDeLider";
 
 export interface TurnoConPersonas {
   id: number;
@@ -141,7 +142,7 @@ export async function listarLideres(
             (SELECT count(*)::int FROM mantenimiento_leader_alcance a
               WHERE a.tenant_id = u.tenant_id AND a.leader_id = u.id) AS reglas
        FROM usuarios u
-      WHERE u.tenant_id = $1 AND u.activo AND u.rol = 'leader_mina'
+      WHERE u.tenant_id = $1 AND u.activo AND u.rol IN (${ROLES_DE_LIDER_SQL})
       ORDER BY lower(u.nombre), u.id`,
     [tenantId]
   );
@@ -188,7 +189,7 @@ export async function asignarTurno(
 /** Solo los líderes tienen alcance: el servicio rechaza a cualquier otro perfil. */
 async function exigirLider(client: PoolClient, tenantId: string, liderId: string) {
   const persona = await personaDeLaEmpresa(client, tenantId, liderId);
-  if (persona.rol !== "leader_mina") {
+  if (!esLider(persona.rol)) {
     throw new AppError(409, "Solo un líder tiene alcance");
   }
 }

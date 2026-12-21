@@ -14,6 +14,7 @@ import {
   restaurarPlantillaSchema,
   decidirSalidaSchema,
 } from "../../server/schemas/checklists.schema";
+import { ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import { ChecklistsController } from "./checklists.controller";
 import fotosRouter from "./checklists.fotos.routes";
 import { FormatosController } from "./checklists.formatos.controller";
@@ -71,7 +72,7 @@ router.get("/:id", asyncHandler(ChecklistsController.getById));
 // Llenar un checklist: también el conductor y el líder de mina (cada uno ve solo lo suyo, ver soloLoSuyo.service.ts).
 router.post(
   "/",
-  requireRole("admin", "operador", "conductor_mina", "leader_mina"),
+  requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
   validate(crearChecklistSchema),
   asyncHandler(ChecklistsController.crear)
 );

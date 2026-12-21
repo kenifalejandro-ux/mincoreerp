@@ -430,6 +430,7 @@ describe("permisos por perfil (autonomías)", () => {
       for (const rol of [
         "conductor_mina",
         "leader_mina",
+        "leader_mina2",
         "supervisor_ssoma",
         "mecanico",
         "operario",

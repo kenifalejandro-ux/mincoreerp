@@ -5,14 +5,13 @@
 import type { PoolClient } from "pg";
 
 import { AppError } from "../../server/shared/middlewares/error.middleware";
+import { esLider } from "../../server/shared/utils/rolesDeLider";
 
 export const esMecanico = (usuario: { rol: string } | undefined) => usuario?.rol === "mecanico";
 
 /** Mecánico y personal de mina consultan el trabajo, pero nunca los importes del mantenimiento. */
 export const noVeCostosNiPrecios = (usuario: { rol: string } | undefined) =>
-  usuario?.rol === "mecanico" ||
-  usuario?.rol === "conductor_mina" ||
-  usuario?.rol === "leader_mina";
+  usuario?.rol === "mecanico" || usuario?.rol === "conductor_mina" || esLider(usuario?.rol);
 
 /** Deja la orden bloqueada hasta el final de la transacción: nadie la reasigna mientras el mecánico la cambia.
  *  Una que no es suya es, para él, como si no existiera. */

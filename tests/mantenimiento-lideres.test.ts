@@ -103,7 +103,7 @@ describe("Mantenimiento: turnos y alcance del líder", () => {
     adminB = await entrar(b);
 
     lider1 = await alta(admin, "leader_mina", "Líder Uno");
-    lider2 = await alta(admin, "leader_mina", "Líder Dos");
+    lider2 = await alta(admin, "leader_mina2", "Líder Dos");
     c1 = await alta(admin, "conductor_mina", "Conductor Uno");
     c2 = await alta(admin, "conductor_mina", "Conductor Dos");
     c3 = await alta(admin, "conductor_mina", "Conductor Tres");

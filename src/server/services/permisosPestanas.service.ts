@@ -498,6 +498,7 @@ function defaultsDeRol(rol: UsuarioPayload["rol"]): Set<string> {
       return new Set(["conformidad:dar"]);
     // El líder autoriza la salida de las unidades de su gente (F2b-2b); lo demás no trae pestañas.
     case "leader_mina":
+    case "leader_mina2":
       return new Set(["salida:autorizar"]);
   }
 }

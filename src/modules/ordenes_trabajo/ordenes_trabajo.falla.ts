@@ -14,6 +14,7 @@ import type { PoolClient } from "pg";
 
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { empresaTieneModulo } from "../../server/shared/utils/modulosEmpresa";
+import { ROLES_DE_LIDER_SQL } from "../../server/shared/utils/rolesDeLider";
 
 export const FIRMA_CONDUCTOR = "ot_confirmacion_conductor";
 export const FIRMA_LIDER = "ot_recepcion";
@@ -70,7 +71,7 @@ export async function pasosDeLaOrden(
 
   const firmas = await client.query<{ conductor_en: Date | null; lider_en: Date | null }>(
     `SELECT min(f.firmado_en) FILTER (WHERE f.registro_tipo = $3 AND f.usuario_id = $5) AS conductor_en,
-            min(f.firmado_en) FILTER (WHERE f.registro_tipo = $4 AND u.rol = 'leader_mina') AS lider_en
+            min(f.firmado_en) FILTER (WHERE f.registro_tipo = $4 AND u.rol IN (${ROLES_DE_LIDER_SQL})) AS lider_en
        FROM firmas_registros f
        JOIN usuarios u ON u.tenant_id = f.tenant_id AND u.id = f.usuario_id
       WHERE f.tenant_id = $1 AND f.registro_id = $2::text AND f.registro_tipo IN ($3, $4)
