@@ -725,6 +725,8 @@ describe("barra superior y Centro", () => {
   it("nombra el perfil y saca dos iniciales", () => {
     expect(etiquetaDelPerfil("admin")).toBe("Administrador");
     expect(etiquetaDelPerfil("mecanico")).toBe("Mecánico");
+    expect(etiquetaDelPerfil("leader_mina")).toBe("Líder de mina");
+    expect(etiquetaDelPerfil("leader_mina2")).toBe("Líder de mina 2");
     expect(etiquetaDelPerfil(undefined)).toBe("");
     expect(inicialesDe("Jefe de mantenimiento")).toBe("JD");
     expect(inicialesDe("Admin")).toBe("AD");

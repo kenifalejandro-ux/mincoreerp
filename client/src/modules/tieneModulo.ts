@@ -6,6 +6,8 @@
 //
 // Espejo de src/server/shared/utils/modulos.ts: mismo criterio (los
 // `modulosPermitidos` del usuario), para que menú, pantalla y servidor coincidan.
+import { ROLES_DE_LIDER } from "./rolesDeLider";
+
 export function tieneModulo(
   usuario: { modulosPermitidos: string[] } | null | undefined,
   modulo: string
@@ -22,7 +24,7 @@ const MODULOS_DUENOS_DE_UNIDADES = ["flota", "mantenimiento"];
 // ROLES_QUE_ELIGEN_UNIDADES en src/server/shared/utils/modulos.ts.
 const ROLES_QUE_ELIGEN_UNIDADES = [
   "conductor_mina",
-  "leader_mina",
+  ...ROLES_DE_LIDER,
   "jefe_mantenimiento",
   "mecanico",
 ];

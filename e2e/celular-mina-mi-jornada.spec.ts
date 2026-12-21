@@ -5,7 +5,8 @@
  *  1. El conductor de mina entra por «Mi jornada» (no por «Checklists») y ve su jornada sin checklist.
  *  2. Llena el checklist desde ahí y la jornada pasa a «Apta»; con una falla crítica queda «Detenida».
  *  3. El líder de mina entra por «Mi jornada», con su propio texto de autorización.
- *  4. El administrador sigue con la pantalla de Checklists de siempre.
+ *  4. El segundo líder de mina (leader_mina2) entra exactamente igual que el primero.
+ *  5. El administrador sigue con la pantalla de Checklists de siempre.
  */
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
@@ -116,6 +117,32 @@ test("el líder de mina entra por «Mi jornada» con su propio texto de autoriza
     // En el menú la entrada se llama «Mi jornada», no «Checklists».
     await expect(pagina.getByRole("button", { name: "Mi jornada" })).toBeVisible();
     await expect(pagina.getByRole("button", { name: "Checklists", exact: true })).toHaveCount(0);
+  } finally {
+    await contexto.close();
+  }
+});
+
+test("el segundo líder de mina entra por «Mi jornada» igual que el primero", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await empresaConFormato(page, request);
+  const lider2 = await crearPersonaDeMina(page, "leader_mina2", "94");
+
+  const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, lider2, {
+    viewport: { width: 393, height: 852 },
+  });
+  try {
+    await expect(pagina.getByRole("heading", { name: /^Hola, / })).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByText("La da quien autoriza")).toBeVisible();
+    await expect(pagina.getByText("La da tu líder")).toHaveCount(0);
+    await expect(pagina.getByRole("button", { name: "Mi jornada" })).toBeVisible();
+    await expect(pagina.getByRole("button", { name: "Checklists", exact: true })).toHaveCount(0);
+    expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      393
+    );
   } finally {
     await contexto.close();
   }

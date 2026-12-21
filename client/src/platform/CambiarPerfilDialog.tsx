@@ -54,6 +54,11 @@ const PERFILES: { rol: RolUsuarioTenant; nombre: string; detalle: string }[] = [
     detalle: "Lidera a conductores de mina: firma y libera. Entra a Checklists.",
   },
   {
+    rol: "leader_mina2",
+    nombre: "Líder de mina 2",
+    detalle: "Igual que el Líder de mina, para repartir el equipo en dos. Entra a Checklists.",
+  },
+  {
     rol: "supervisor_ssoma",
     nombre: "Supervisor SSOMA",
     detalle: "Ingeniero de SSOMA: visto bueno y formatos. Al inicio no ve ningún módulo.",

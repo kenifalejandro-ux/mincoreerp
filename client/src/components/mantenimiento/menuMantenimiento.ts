@@ -7,6 +7,7 @@
 // Órdenes de trabajo, Almacén, IPERC) solo se dibujan si la persona TIENE ese módulo, como lo hace la maqueta
 // con los módulos que la empresa enciende; sin él, no hay entrada ni pantalla rota.
 import type { SeccionDeRuta } from "./rutaMantenimiento";
+import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 
 export type IconoDeMenu =
@@ -95,7 +96,7 @@ export function gruposDelMenu(
     ...g,
     entradas: g.entradas.filter((e) => {
       if (
-        ["leader_mina", "supervisor_ssoma"].includes(usuario?.rol ?? "") &&
+        (esLider(usuario?.rol) || usuario?.rol === "supervisor_ssoma") &&
         !["centro", "indicadores"].includes(e.id)
       )
         return false;

@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useAuth } from "../../context/AuthContext";
+import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
@@ -102,7 +103,7 @@ export default function PasosDeFalla({
 
   const firmaDeConductor = !pasos.conductor_firmo_en && usuario?.id === pasos.conductor.id;
   const pasoDeLider =
-    pasos.recepcion === "lider" && !pasos.pasada_al_jefe_en && usuario?.rol === "leader_mina";
+    pasos.recepcion === "lider" && !pasos.pasada_al_jefe_en && esLider(usuario?.rol);
   const meToca = !cancelada && (firmaDeConductor || pasoDeLider);
 
   return (

@@ -1,4 +1,6 @@
 // Qué firma le falta a quien mira una orden de falla (para el aviso de la tarjeta). Sin React, para probarlo.
+import { esLider } from "../../modules/rolesDeLider";
+
 export interface PasosParaAviso {
   recepcion: "lider" | "jefe";
   conductor: { id: string; nombre: string };
@@ -17,7 +19,7 @@ export function pendienteDe(
   if (!pasos.conductor_firmo_en && pasos.conductor.id === usuario.id) {
     faltas.push("tu firma de confirmación");
   }
-  if (usuario.rol === "leader_mina" && pasos.recepcion === "lider" && !pasos.pasada_al_jefe_en) {
+  if (esLider(usuario.rol) && pasos.recepcion === "lider" && !pasos.pasada_al_jefe_en) {
     faltas.push(pasos.lider_firmo_en ? "pasarla al jefe" : "tu firma de recepción");
   }
   return faltas.length > 0 ? `Falta ${faltas.join(" y ")}` : null;

@@ -1,4 +1,6 @@
 // Qué dice la orden sobre la liberación de la unidad (F5), sin React, para probarlo.
+import { esLider } from "../../modules/rolesDeLider";
+
 export interface OrdenParaLiberar {
   estado: string;
   requiere_conformidad?: boolean;
@@ -25,4 +27,4 @@ export function estadoDeLiberacion(o: OrdenParaLiberar): EstadoDeLiberacion {
 
 /** Solo el líder (y el administrador) pulsan el botón; el servidor decide si la orden es de su alcance. */
 export const puedeLiberar = (usuario: { rol: string } | null | undefined) =>
-  usuario?.rol === "leader_mina" || usuario?.rol === "admin";
+  esLider(usuario?.rol) || usuario?.rol === "admin";

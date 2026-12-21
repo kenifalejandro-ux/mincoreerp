@@ -20,6 +20,7 @@ import {
   type ColorDeEstado,
 } from "./jornadaAcceso";
 import { useAuth } from "../../context/AuthContext";
+import { esLider as esRolDeLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
@@ -112,7 +113,7 @@ export default function MiJornada() {
     month: "long",
   });
   const primerNombre = usuario?.nombre?.split(" ")[0] ?? "";
-  const esLider = usuario?.rol === "leader_mina";
+  const esLider = esRolDeLider(usuario?.rol);
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-5 pb-10">

@@ -15,6 +15,7 @@ const pasos: PasosParaAviso = {
 };
 const conductor = { id: "c1", rol: "conductor_mina" };
 const lider = { id: "l1", rol: "leader_mina" };
+const lider2 = { id: "l2", rol: "leader_mina2" };
 
 describe("aviso de firma en la tarjeta", () => {
   it("al conductor que llenó el checklist le falta su firma; a otro conductor, nada", () => {
@@ -28,6 +29,11 @@ describe("aviso de firma en la tarjeta", () => {
     expect(pendienteDe({ ...pasos, lider_firmo_en: "hoy" }, lider)).toBe("Falta pasarla al jefe");
     expect(pendienteDe({ ...pasos, pasada_al_jefe_en: "hoy" }, lider)).toBeNull();
     expect(pendienteDe({ ...pasos, recepcion: "jefe" }, lider)).toBeNull();
+  });
+
+  it("el segundo líder recibe el mismo aviso que el primero", () => {
+    expect(pendienteDe(pasos, lider2)).toBe("Falta tu firma de recepción");
+    expect(pendienteDe({ ...pasos, lider_firmo_en: "hoy" }, lider2)).toBe("Falta pasarla al jefe");
   });
 
   it("si el líder es quien llenó el checklist, le faltan las dos cosas", () => {
