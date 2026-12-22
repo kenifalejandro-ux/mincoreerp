@@ -252,14 +252,19 @@ export class MantenimientoService {
   private async validarArea(
     client: PoolClient,
     tenantId: string,
-    areaId: number | null | undefined
+    areaId: number | null | undefined,
+    /** El área que la unidad ya tiene: aunque esté desactivada, puede conservarla al guardar. */
+    areaActualId?: number | null
   ) {
     if (areaId == null) return;
-    const r = await client.query(
-      "SELECT 1 FROM mantenimiento_areas WHERE tenant_id = $1 AND id = $2",
+    const r = await client.query<{ activa: boolean }>(
+      "SELECT activa FROM mantenimiento_areas WHERE tenant_id = $1 AND id = $2",
       [tenantId, areaId]
     );
     if (r.rowCount === 0) throw new AppError(400, "El área elegida no existe");
+    if (!r.rows[0].activa && areaId !== areaActualId) {
+      throw new AppError(400, "El área elegida está desactivada");
+    }
   }
 
   /** El equipo de la empresa con esa placa o código (sin mirar mayúsculas), esté activo o quitado. */
@@ -408,7 +413,7 @@ export class MantenimientoService {
   ): Promise<{ equipo: EquipoMantenimiento; campos: string[] }> {
     const antes = await this.obtenerEquipo(client, tenantId, id);
     if (!antes) throw new AppError(404, "El equipo no existe");
-    await this.validarArea(client, tenantId, data.area_id);
+    await this.validarArea(client, tenantId, data.area_id, antes.area_id);
     await this.validarPlacaLibre(client, tenantId, data.placa_codigo, id);
     const nuevo = {
       placa_codigo: data.placa_codigo,
@@ -443,8 +448,8 @@ export class MantenimientoService {
 
   /** Las áreas de la empresa con cuántos equipos activos tiene cada una. */
   async listarAreas(client: PoolClient, tenantId: string) {
-    const r = await client.query<{ id: number; nombre: string; equipos: number }>(
-      `SELECT a.id::int AS id, a.nombre, count(e.id)::int AS equipos
+    const r = await client.query<{ id: number; nombre: string; activa: boolean; equipos: number }>(
+      `SELECT a.id::int AS id, a.nombre, a.activa, count(e.id)::int AS equipos
          FROM mantenimiento_areas a
          LEFT JOIN mantenimiento_equipo_datos d ON d.tenant_id = a.tenant_id AND d.area_id = a.id
          LEFT JOIN equipos e ON e.tenant_id = d.tenant_id AND e.id = d.equipo_id AND e.activo
@@ -462,12 +467,48 @@ export class MantenimientoService {
       [tenantId, nombre]
     );
     if (repetida.rowCount) throw new AppError(409, `Ya hay un área llamada «${nombre}»`);
-    const r = await client.query<{ id: number; nombre: string }>(
+    const r = await client.query<{ id: number; nombre: string; activa: boolean }>(
       `INSERT INTO mantenimiento_areas (tenant_id, nombre, creado_por)
-       VALUES ($1, $2, $3) RETURNING id::int AS id, nombre`,
+       VALUES ($1, $2, $3) RETURNING id::int AS id, nombre, activa`,
       [tenantId, nombre, usuarioId]
     );
     return { ...r.rows[0], equipos: 0 };
+  }
+
+  /**
+   * Cambia el nombre de un área o la activa/desactiva (#741). Las unidades apuntan al área por su id: renombrar no
+   * les quita nada y desactivar tampoco (solo deja de ofrecerse para elegirla). Devuelve los campos que cambiaron.
+   */
+  async actualizarArea(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    cambios: { nombre?: string; activa?: boolean }
+  ) {
+    const antes = await this.listarAreas(client, tenantId).then((l) => l.find((a) => a.id === id));
+    if (!antes) throw new AppError(404, "El área no existe");
+    const campos: string[] = [];
+    if (cambios.nombre !== undefined && cambios.nombre.trim() !== antes.nombre) {
+      const repetida = await client.query(
+        `SELECT 1 FROM mantenimiento_areas
+          WHERE tenant_id = $1 AND lower(trim(nombre)) = lower(trim($2)) AND id <> $3`,
+        [tenantId, cambios.nombre, id]
+      );
+      if (repetida.rowCount) throw new AppError(409, `Ya hay un área llamada «${cambios.nombre}»`);
+      campos.push("nombre");
+    }
+    if (cambios.activa !== undefined && cambios.activa !== antes.activa) campos.push("activa");
+    if (campos.length === 0) return { area: antes, campos };
+    await client.query(
+      `UPDATE mantenimiento_areas
+          SET nombre = $3, activa = $4
+        WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, id, cambios.nombre?.trim() ?? antes.nombre, cambios.activa ?? antes.activa]
+    );
+    const despues = await this.listarAreas(client, tenantId).then((l) =>
+      l.find((a) => a.id === id)
+    );
+    return { area: despues!, campos };
   }
 
   /** Un área con equipos activos no se quita: primero se cambian de área. */

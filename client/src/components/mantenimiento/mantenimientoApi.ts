@@ -102,6 +102,8 @@ export interface AreaMantenimiento {
   nombre: string;
   /** Equipos activos que tiene; con alguno no se puede quitar. */
   equipos: number;
+  /** Una desactivada no se ofrece al elegir área; las unidades que ya la tienen la conservan. */
+  activa: boolean;
 }
 
 /** Lo que se manda al registrar o editar un equipo. */
@@ -127,6 +129,8 @@ export const quitarEquipo = (id: number, motivo: string) =>
   escribir<{ ok: true }>("PATCH", `/equipos/${id}/quitar`, { motivo });
 export const crearArea = (nombre: string) =>
   escribir<AreaMantenimiento>("POST", "/areas", { nombre });
+export const actualizarArea = (id: number, cambios: { nombre?: string; activa?: boolean }) =>
+  escribir<AreaMantenimiento>("PATCH", `/areas/${id}`, cambios);
 export const quitarArea = (id: number) => escribir<{ ok: true }>("DELETE", `/areas/${id}`);
 
 /** Un turno de la empresa y cuántas personas lo tienen; con alguna no se puede quitar. */

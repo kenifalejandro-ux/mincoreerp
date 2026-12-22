@@ -221,6 +221,115 @@ describe("Mantenimiento: equipos y áreas (escritura)", () => {
     expect((await admin.delete(`/api/erp/mantenimiento/areas/${area.body.id}`)).status).toBe(404);
   });
 
+  it("áreas: cambiar el nombre no quita nada a las unidades y no admite uno repetido (#741)", async () => {
+    const base = randomUUID().slice(0, 4);
+    const a1 = (
+      await admin.post("/api/erp/mantenimiento/areas").send({ nombre: `Personal_mina ${base}` })
+    ).body;
+    const a2 = (
+      await admin.post("/api/erp/mantenimiento/areas").send({ nombre: `Cantera ${base}` })
+    ).body;
+    const e = (await crear(admin, { area_id: a1.id })).body;
+
+    const nuevoNombre = `Personal mina ${base}`;
+    const r = await admin
+      .patch(`/api/erp/mantenimiento/areas/${a1.id}`)
+      .send({ nombre: nuevoNombre });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect(r.body).toMatchObject({ id: a1.id, nombre: nuevoNombre, activa: true, equipos: 1 });
+    // La unidad conserva su área y la ve con el nombre nuevo.
+    const lista = (await admin.get("/api/erp/mantenimiento/equipos")).body.equipos as {
+      id: number;
+      area_id: number | null;
+      area: string | null;
+    }[];
+    expect(lista.find((x) => x.id === e.id)).toMatchObject({ area_id: a1.id, area: nuevoNombre });
+
+    // Un nombre ya usado por otra área es 409; el suyo propio (con otras mayúsculas) sí se admite.
+    const repetido = await admin
+      .patch(`/api/erp/mantenimiento/areas/${a1.id}`)
+      .send({ nombre: a2.nombre.toUpperCase() });
+    expect(repetido.status).toBe(409);
+    expect(
+      (
+        await admin
+          .patch(`/api/erp/mantenimiento/areas/${a1.id}`)
+          .send({ nombre: nuevoNombre.toUpperCase() })
+      ).status
+    ).toBe(200);
+    expect((await admin.patch(`/api/erp/mantenimiento/areas/${a1.id}`).send({})).status).toBe(400);
+    expect(
+      (await admin.patch("/api/erp/mantenimiento/areas/999999999").send({ nombre: "X" })).status
+    ).toBe(404);
+  });
+
+  it("áreas: una desactivada no se elige en unidades nuevas, pero las que ya la tienen la conservan (#741)", async () => {
+    const area = (
+      await admin
+        .post("/api/erp/mantenimiento/areas")
+        .send({ nombre: `Temporal ${randomUUID().slice(0, 4)}` })
+    ).body;
+    const e = (await crear(admin, { area_id: area.id })).body;
+
+    const off = await admin
+      .patch(`/api/erp/mantenimiento/areas/${area.id}`)
+      .send({ activa: false });
+    expect(off.status).toBe(200);
+    expect(off.body).toMatchObject({ activa: false, equipos: 1 });
+
+    // Una unidad nueva no puede elegirla (400); la lista de equipos y el conteo no pierden nada.
+    expect((await crear(admin, { area_id: area.id })).status).toBe(400);
+    const lista = (await admin.get("/api/erp/mantenimiento/equipos")).body.equipos as {
+      id: number;
+      area_id: number | null;
+    }[];
+    expect(lista.find((x) => x.id === e.id)!.area_id).toBe(area.id);
+
+    // La unidad que ya la tiene puede guardarse con ella; otra unidad sin área no puede pasarla a la desactivada.
+    expect(
+      (
+        await admin
+          .put(`/api/erp/mantenimiento/equipos/${e.id}`)
+          .send(equipo({ placa_codigo: e.placa_codigo, area_id: area.id, marca: "Volvo" }))
+      ).status
+    ).toBe(200);
+    const otra = (await crear(admin)).body;
+    expect(
+      (
+        await admin
+          .put(`/api/erp/mantenimiento/equipos/${otra.id}`)
+          .send(equipo({ placa_codigo: otra.placa_codigo, area_id: area.id }))
+      ).status
+    ).toBe(400);
+
+    // Se vuelve a activar y entonces sí se elige.
+    expect(
+      (await admin.patch(`/api/erp/mantenimiento/areas/${area.id}`).send({ activa: true })).body
+        .activa
+    ).toBe(true);
+    expect(
+      (
+        await admin
+          .put(`/api/erp/mantenimiento/equipos/${otra.id}`)
+          .send(equipo({ placa_codigo: otra.placa_codigo, area_id: area.id }))
+      ).status
+    ).toBe(200);
+  });
+
+  it("áreas: Lectura no edita y otra empresa no ve ni toca las de esta (#741)", async () => {
+    const area = (
+      await admin
+        .post("/api/erp/mantenimiento/areas")
+        .send({ nombre: `Privada ${randomUUID().slice(0, 4)}` })
+    ).body;
+    expect(
+      (await lectura.patch(`/api/erp/mantenimiento/areas/${area.id}`).send({ nombre: "No" })).status
+    ).toBe(403);
+    expect(
+      (await adminB.patch(`/api/erp/mantenimiento/areas/${area.id}`).send({ nombre: "No" })).status
+    ).toBe(404);
+  });
+
   it("permisos: el operador escribe, Lectura solo mira", async () => {
     expect((await crear(operador)).status).toBe(201);
     expect(

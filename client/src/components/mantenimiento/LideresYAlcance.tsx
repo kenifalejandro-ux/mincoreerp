@@ -222,7 +222,13 @@ export default function LideresYAlcance({ recargar = 0 }: { recargar?: number })
       ])
         .then(([l, personas, turnos, eq, areas]) => {
           setLideres(l);
-          setCatalogo({ personas, turnos, equipos: eq.equipos, areas });
+          setCatalogo({
+            personas,
+            turnos,
+            equipos: eq.equipos,
+            // Una regla nueva solo ofrece áreas activas; las reglas que ya existen siguen valiendo.
+            areas: areas.filter((a) => a.activa),
+          });
         })
         .catch((e: unknown) => setError(e instanceof Error ? e.message : "No se pudo cargar.")),
     []

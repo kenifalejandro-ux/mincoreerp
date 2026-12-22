@@ -1,18 +1,26 @@
 // client/src/components/mantenimiento/AreasDeMantenimiento.tsx
 //
 // El panel «Áreas» de Configuración: dónde trabajan los equipos (Cantera, Planta de hornos, Taller…). Cada área
-// es una ficha con cuántos equipos tiene; solo se puede quitar la que está vacía. Admin y operador agregan y
-// quitan; Lectura mira.
-import { Plus, X } from "lucide-react";
+// es una ficha con cuántos equipos tiene; se puede cambiar su nombre, activarla o desactivarla (una desactivada no
+// se ofrece al elegir área, pero las unidades que la tienen la conservan) y quitar la que está vacía. Admin y
+// operador editan; Lectura mira.
+import { Check, Pencil, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { crearArea, listarAreas, quitarArea, type AreaMantenimiento } from "./mantenimientoApi";
+import {
+  actualizarArea,
+  crearArea,
+  listarAreas,
+  quitarArea,
+  type AreaMantenimiento,
+} from "./mantenimientoApi";
 
 export default function AreasDeMantenimiento({ puedeEscribir }: { puedeEscribir: boolean }) {
   const [areas, setAreas] = useState<AreaMantenimiento[] | null>(null);
   const [nombre, setNombre] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [editando, setEditando] = useState<{ id: number; texto: string } | null>(null);
 
   const cargar = useCallback(
     () =>
@@ -38,6 +46,25 @@ export default function AreasDeMantenimiento({ puedeEscribir }: { puedeEscribir:
       await cargar();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo agregar el área.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const cambiar = async (
+    area: AreaMantenimiento,
+    cambios: { nombre?: string; activa?: boolean }
+  ) => {
+    if (guardando) return;
+    setError(null);
+    setGuardando(true);
+    try {
+      await actualizarArea(area.id, cambios);
+      setEditando(null);
+      await cargar();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo guardar el área.");
+      await cargar();
     } finally {
       setGuardando(false);
     }
@@ -92,12 +119,81 @@ export default function AreasDeMantenimiento({ puedeEscribir }: { puedeEscribir:
             {areas.map((a) => (
               <li
                 key={a.id}
-                className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800"
+                className={`flex items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-semibold ${a.activa ? "bg-slate-50 text-slate-800" : "bg-slate-100 text-slate-400"}`}
               >
-                {a.nombre}
+                {editando?.id === a.id ? (
+                  <form
+                    className="flex items-center gap-1"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (!editando.texto.trim()) return setError("Escribe el nombre del área.");
+                      void cambiar(a, { nombre: editando.texto.trim() });
+                    }}
+                  >
+                    <input
+                      autoFocus
+                      value={editando.texto}
+                      onChange={(e) => setEditando({ id: a.id, texto: e.target.value })}
+                      maxLength={80}
+                      aria-label={`Nuevo nombre del área ${a.nombre}`}
+                      className="h-8 w-44 rounded-md border border-slate-300 bg-white px-2 text-sm font-semibold text-slate-800 outline-none focus:border-[#84cc16]"
+                    />
+                    <button
+                      type="submit"
+                      disabled={guardando}
+                      aria-label="Guardar el nombre"
+                      title="Guardar el nombre"
+                      className="p-1 rounded text-emerald-700 hover:bg-emerald-50 disabled:opacity-40"
+                    >
+                      <Check size={15} />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditando(null)}
+                      aria-label="Cancelar"
+                      title="Cancelar"
+                      className="p-1 rounded text-slate-400 hover:text-slate-700"
+                    >
+                      <X size={15} />
+                    </button>
+                  </form>
+                ) : (
+                  <>
+                    {a.nombre}
+                    {!a.activa && (
+                      <span className="rounded bg-slate-200 px-1.5 py-0.5 text-[10px] font-bold uppercase text-slate-500">
+                        Inactiva
+                      </span>
+                    )}
+                  </>
+                )}
                 <small className="text-xs font-medium text-slate-500">
                   {a.equipos === 1 ? "1 equipo" : `${a.equipos} equipos`}
                 </small>
+                {puedeEscribir && editando?.id !== a.id && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => setEditando({ id: a.id, texto: a.nombre })}
+                      disabled={guardando}
+                      aria-label={`Cambiar el nombre del área ${a.nombre}`}
+                      title="Cambiar el nombre"
+                      className="p-0.5 rounded text-slate-400 hover:text-slate-700 disabled:opacity-40"
+                    >
+                      <Pencil size={13} />
+                    </button>
+                    <label className="flex items-center gap-1 text-xs font-medium text-slate-500">
+                      <input
+                        type="checkbox"
+                        checked={a.activa}
+                        disabled={guardando}
+                        onChange={(e) => void cambiar(a, { activa: e.target.checked })}
+                        aria-label={`Área ${a.nombre} activa`}
+                      />
+                      Activa
+                    </label>
+                  </>
+                )}
                 {puedeEscribir && a.equipos === 0 && (
                   <button
                     type="button"
@@ -138,7 +234,8 @@ export default function AreasDeMantenimiento({ puedeEscribir }: { puedeEscribir:
           </form>
         )}
         <small className="block text-xs text-slate-500">
-          Un área con equipos no se puede quitar: primero se cambian de área.
+          Un área con equipos no se puede quitar: primero se cambian de área. Una desactivada no se
+          ofrece al elegir área, pero sus equipos la conservan.
         </small>
       </div>
     </section>

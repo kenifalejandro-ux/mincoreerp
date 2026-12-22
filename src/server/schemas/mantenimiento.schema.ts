@@ -46,6 +46,17 @@ export const crearAreaMantenimientoSchema = z.object({
 });
 export type CrearAreaMantenimientoInput = z.infer<typeof crearAreaMantenimientoSchema>;
 
+/** Editar un área (#741): su nombre, o si está activa; al menos uno de los dos. */
+export const actualizarAreaMantenimientoSchema = z
+  .object({
+    nombre: texto(80).min(1, "Escribe el nombre del área").optional(),
+    activa: z.boolean().optional(),
+  })
+  .refine((d) => d.nombre !== undefined || d.activa !== undefined, {
+    message: "Indica el nombre nuevo o si el área está activa",
+  });
+export type ActualizarAreaMantenimientoInput = z.infer<typeof actualizarAreaMantenimientoSchema>;
+
 /** Tope de equipos por archivo de Excel. Espejo del que usa el cliente (MAX_FILAS_IMPORTACION). */
 export const MAX_FILAS_IMPORTACION_EQUIPOS = 1000;
 
