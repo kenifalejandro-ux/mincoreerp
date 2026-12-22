@@ -17,7 +17,9 @@ import type {
   CambiarEstadoIpercInput,
   CrearLineaBaseInput,
 } from "../../server/schemas/iperc.schema";
+import { veredictoDeAprobacion } from "./iperc.aprobacion";
 import { IpercService } from "./iperc.service";
+import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 
 export const IpercController = {
   async getAll(req: Request, res: Response) {
@@ -25,8 +27,14 @@ export const IpercController = {
       const tenantId = getTenantId(req);
       const paginacion = parseCursorPaginacion(req.query);
       const tipo = typeof req.query.tipo === "string" ? req.query.tipo : undefined;
-      const filas = await withTenant(tenantId, (client) =>
-        IpercService.getAll(client, tenantId, paginacion, tipo)
+      const filas = await withTenant(tenantId, async (client) =>
+        IpercService.getAll(
+          client,
+          tenantId,
+          paginacion,
+          tipo,
+          await visibilidadDe(client, tenantId, req.usuario!)
+        )
       );
       res.json(armarRespuestaCursor(filas, paginacion.pageSize));
     } catch {
@@ -37,8 +45,13 @@ export const IpercController = {
   async getById(req: Request, res: Response) {
     try {
       const tenantId = getTenantId(req);
-      const iperc = await withTenant(tenantId, (client) =>
-        IpercService.getById(client, tenantId, Number(req.params.id))
+      const iperc = await withTenant(tenantId, async (client) =>
+        IpercService.getById(
+          client,
+          tenantId,
+          Number(req.params.id),
+          await visibilidadDe(client, tenantId, req.usuario!)
+        )
       );
       if (!iperc) {
         res.status(404).json({ message: "IPERC no encontrado" });
@@ -93,9 +106,15 @@ export const IpercController = {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
       const { estado } = req.validatedBody as CambiarEstadoIpercInput;
-      const resultado = await withTenant(tenantId, (client) =>
-        IpercService.cambiarEstado(client, tenantId, id, estado, req.usuario!.id)
-      );
+      const resultado = await withTenant(tenantId, async (client) => {
+        const veredicto = await veredictoDeAprobacion(client, tenantId, req.usuario!, id);
+        if (!veredicto.permitido) return veredicto;
+        return IpercService.cambiarEstado(client, tenantId, id, estado, req.usuario!.id);
+      });
+      if ("permitido" in resultado) {
+        res.status(resultado.estado).json({ message: resultado.mensaje });
+        return;
+      }
       if (!resultado.ok) {
         if (resultado.motivo === "no_encontrado") {
           res.status(404).json({ message: "IPERC no encontrado" });
@@ -122,7 +141,7 @@ export const IpercController = {
         accion: autoaprobado ? "iperc.autoaprobado" : "iperc.cambiar_estado",
         tenantId,
         usuarioId: req.usuario!.id,
-        detalle: { ipercId: id, estado, autoaprobado },
+        detalle: { ipercId: id, estado, autoaprobado, rol: req.usuario!.rol },
         contexto: contextoAuditoriaModulo(req),
       });
       await publicarEventoTenant(tenantId, "iperc.estado_cambiado", { ipercId: id, estado });

@@ -62,6 +62,16 @@ export function requireNivelParaEscribir(modulo: string) {
     ) {
       return next();
     }
+    // La única escritura de IPERC para quien solo consulta: el líder y el supervisor SSOMA aprueban o rechazan (#728).
+    // El veredicto (alcance, no el suyo) lo da el módulo; aquí no se les abre nada más.
+    if (
+      modulo === "iperc" &&
+      (esLider(usuario.rol) || usuario.rol === "supervisor_ssoma") &&
+      req.method === "PATCH" &&
+      /^\/\d{1,9}\/estado\/?$/.test(req.path)
+    ) {
+      return next();
+    }
     // Operador parte con acceso amplio a cualquier módulo (matriz robusta de
     // perfiles, profile_user.xlsx: "Operador = Sí" en Registrar/Editar/
     // Eliminar en general) -- lo único que lo frena acá es Lectura (siempre

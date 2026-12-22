@@ -51,7 +51,8 @@ const PERFILES: { rol: RolUsuarioTenant; nombre: string; detalle: string }[] = [
   {
     rol: "leader_mina",
     nombre: "Líder de mina",
-    detalle: "Lidera a conductores de mina: firma y libera. Entra a Checklists.",
+    detalle:
+      "Lidera a conductores de mina: firma, aprueba el IPERC de su gente y libera. Entra a Checklists.",
   },
   {
     rol: "leader_mina2",
@@ -62,7 +63,7 @@ const PERFILES: { rol: RolUsuarioTenant; nombre: string; detalle: string }[] = [
     rol: "supervisor_ssoma",
     nombre: "Supervisor SSOMA",
     detalle:
-      "Ingeniero de SSOMA: solo mira, en consulta, los checklists, las órdenes que nacen de un checklist y el IPERC.",
+      "Ingeniero de SSOMA: mira en consulta los checklists, las órdenes que nacen de un checklist y el IPERC, y aprueba el IPERC de los líderes.",
   },
   {
     rol: "jefe_mantenimiento",

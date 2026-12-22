@@ -4,6 +4,7 @@ import { Router } from "express";
 import { validate } from "../../server/middleware/validate";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
+import { ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import {
   crearIpercSchema,
   cambiarEstadoIpercSchema,
@@ -49,13 +50,11 @@ router.post(
   asyncHandler(IpercController.crear)
 );
 
-// Aprobar/rechazar: solo admin — se reutiliza el rol existente en vez de
-// sumar un rol "supervisor" nuevo (decisión documentada desde que se armó
-// este módulo; si en la práctica hace falta un rol intermedio, se ajusta
-// después sin tocar el resto del sistema de auth).
+// Aprobar/rechazar (#728): el administrador, los líderes de mina (solo lo de su alcance y nunca lo suyo) y el
+// supervisor SSOMA (a los líderes y de respaldo). El veredicto fino lo da `iperc.aprobacion.ts` en el controlador.
 router.patch(
   "/:id/estado",
-  requireRole("admin"),
+  requireRole("admin", ...ROLES_DE_LIDER, "supervisor_ssoma"),
   validate(cambiarEstadoIpercSchema),
   asyncHandler(IpercController.cambiarEstado)
 );

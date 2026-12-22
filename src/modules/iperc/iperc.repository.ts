@@ -3,6 +3,7 @@
 import type { PoolClient } from "pg";
 import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pagination";
 import type { CrearIpercInput, CrearLineaBaseInput } from "../../server/schemas/iperc.schema";
+import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 
 interface FilaEstadoCambiado {
   id: number;
@@ -25,6 +26,18 @@ export type ResultadoCambiarEstado =
   | { ok: false; motivo: "no_encontrado" }
   | { ok: false; motivo: "ya_procesado"; estadoActual: string };
 
+/** La condición de «solo lo suyo»; agrega sus dos parámetros a `params`. */
+function condicionDeVisibilidad(
+  params: (string | number | string[] | number[] | null)[],
+  visibilidad: Visibilidad
+): string {
+  params.push(visibilidad.usuarioIds);
+  const personas = `$${params.length}::uuid[]`;
+  params.push(visibilidad.equipoIds);
+  const equipos = `$${params.length}::int[]`;
+  return `(i.usuario_id = ANY(${personas}) OR i.equipo_id = ANY(${equipos}))`;
+}
+
 export const IpercRepository = {
   // Paginación por cursor (ver src/server/shared/utils/pagination.ts): la
   // otra tabla particionada además de checklists (migrations/0037).
@@ -32,14 +45,17 @@ export const IpercRepository = {
     client: PoolClient,
     tenantId: string,
     { pageSize, cursor }: CursorPaginacion,
-    tipo?: string
+    tipo?: string,
+    visibilidad: Visibilidad | null = null
   ) {
-    const params: (string | number | null)[] = [tenantId, cursor];
+    const params: (string | number | string[] | number[] | null)[] = [tenantId, cursor];
     let filtroTipo = "";
     if (tipo) {
       params.push(tipo);
       filtroTipo = ` AND i.tipo = $${params.length}`;
     }
+    // «Solo lo suyo» del líder: lo que redactó él o su gente, o lo de sus unidades.
+    if (visibilidad) filtroTipo += ` AND ${condicionDeVisibilidad(params, visibilidad)}`;
     params.push(pageSize + 1);
 
     const result = await client.query(
@@ -61,7 +77,14 @@ export const IpercRepository = {
     return result.rows;
   },
 
-  async findById(client: PoolClient, tenantId: string, id: number) {
+  async findById(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    visibilidad: Visibilidad | null = null
+  ) {
+    const params: (string | number | string[] | number[])[] = [id, tenantId];
+    const suyo = visibilidad ? ` AND ${condicionDeVisibilidad(params, visibilidad)}` : "";
     const iperc = await client.query(
       `SELECT i.id, i.tipo, i.fecha, i.turno, i.area_frente, i.equipo_id, e.placa_codigo,
          i.linea_base_id, i.tarea_especifica,
@@ -71,8 +94,8 @@ export const IpercRepository = {
        JOIN usuarios u ON u.id = i.usuario_id
        LEFT JOIN equipos e ON e.id = i.equipo_id
        LEFT JOIN usuarios ap ON ap.id = i.aprobado_por
-       WHERE i.id = $1 AND i.tenant_id = $2`,
-      [id, tenantId]
+       WHERE i.id = $1 AND i.tenant_id = $2${suyo}`,
+      params
     );
     if (iperc.rows.length === 0) return null;
 

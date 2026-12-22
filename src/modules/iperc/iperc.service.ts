@@ -3,16 +3,28 @@
 import type { PoolClient } from "pg";
 import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pagination";
 import type { CrearIpercInput, CrearLineaBaseInput } from "../../server/schemas/iperc.schema";
+import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { IpercRepository } from "./iperc.repository";
 
 export const IpercService = {
-  getAll(client: PoolClient, tenantId: string, paginacion: CursorPaginacion, tipo?: string) {
-    return IpercRepository.findAll(client, tenantId, paginacion, tipo);
+  getAll(
+    client: PoolClient,
+    tenantId: string,
+    paginacion: CursorPaginacion,
+    tipo?: string,
+    visibilidad: Visibilidad | null = null
+  ) {
+    return IpercRepository.findAll(client, tenantId, paginacion, tipo, visibilidad);
   },
 
-  getById(client: PoolClient, tenantId: string, id: number) {
-    return IpercRepository.findById(client, tenantId, id);
+  getById(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    visibilidad: Visibilidad | null = null
+  ) {
+    return IpercRepository.findById(client, tenantId, id, visibilidad);
   },
 
   /** Devuelve `creado: false` cuando este IPERC ya se había creado con el

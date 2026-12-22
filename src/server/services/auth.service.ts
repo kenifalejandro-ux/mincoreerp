@@ -166,8 +166,9 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   // les suma su módulo. Órdenes de trabajo queda en nivel «consultas» en perfilesDefaults.
   // Firmas es asignable persona por persona, también en perfiles con lista acotada.
   conductor_mina: ["checklists", "ordenes_trabajo", "combustible"],
-  leader_mina: ["checklists", "ordenes_trabajo", "mantenimiento"],
-  leader_mina2: ["checklists", "ordenes_trabajo", "mantenimiento"],
+  // IPERC (#728): en consulta; aprueban el de su gente (el veredicto lo da iperc.aprobacion.ts).
+  leader_mina: ["checklists", "ordenes_trabajo", "mantenimiento", "iperc"],
+  leader_mina2: ["checklists", "ordenes_trabajo", "mantenimiento", "iperc"],
   // Supervisor SSOMA (#736): solo mira lo de seguridad dentro de Mantenimiento: checklists, órdenes que nacen de un
   // checklist e IPERC (todo en «consultas», ver perfilesDefaults). Sin Equipos, Preventivo ni Almacén.
   supervisor_ssoma: ["mantenimiento", "checklists", "ordenes_trabajo", "iperc"],
