@@ -1185,6 +1185,17 @@ export const MODULOS: ModuloDefinicion[] = [
           creado_por: "usuarios",
         },
       },
+      // Historial de traspasos de unidades entre líderes (0234).
+      {
+        nombre: "mantenimiento_traspasos_unidad",
+        pk: "serial",
+        fks: {
+          equipo_id: "equipos",
+          de_leader_id: "usuarios",
+          a_leader_id: "usuarios",
+          cambiado_por: "usuarios",
+        },
+      },
     ],
     // Los datos apuntan al área con ON DELETE SET NULL (no cascadea): las dos se vacían explícitamente, y la
     // configuración, que no cuelga de ninguna, también.
@@ -1196,6 +1207,7 @@ export const MODULOS: ModuloDefinicion[] = [
       "mantenimiento_servicios",
       "mantenimiento_programaciones",
       "mantenimiento_historial_diario",
+      "mantenimiento_traspasos_unidad",
       "mantenimiento_leader_alcance",
       "mantenimiento_usuario_datos",
       "mantenimiento_turnos",
