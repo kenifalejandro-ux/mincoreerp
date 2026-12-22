@@ -106,5 +106,7 @@ export type DecidirSalidaInput = z.infer<typeof decidirSalidaSchema>;
 export const filtrosDeListaSchema = z.object({
   q: z.string().trim().max(80).optional(),
   resultado: z.enum(["bien", "observado", "no_apta"]).optional(),
+  /** `pendiente`: solo los checklists de líderes que esperan el visto bueno de SSOMA (#739). */
+  visto_bueno: z.literal("pendiente").optional(),
 });
 export type FiltrosDeListaInput = z.infer<typeof filtrosDeListaSchema>;

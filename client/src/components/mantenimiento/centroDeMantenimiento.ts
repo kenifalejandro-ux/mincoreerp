@@ -140,6 +140,17 @@ export function avisosDelCentro(
       destino: { seccion: "checklists", filtros: { porAutorizar: true } },
     });
   }
+  if (ck?.sin_visto_bueno && ck.sin_visto_bueno.total > 0) {
+    avisos.push({
+      id: "sin-visto-bueno",
+      icono: "checklist",
+      tono: "amber",
+      titulo: `${plural(ck.sin_visto_bueno.total, "checklist de líder", "checklists de líderes")} sin visto bueno de SSOMA`,
+      detalle: nombrar(ck.sin_visto_bueno, (c) => c.unidad ?? `#${c.id}`, ", "),
+      accion: "Ver checklists",
+      destino: { seccion: "checklists", filtros: { sinVistoBueno: true } },
+    });
+  }
   if (ck?.sin_checklist_hoy && ck.sin_checklist_hoy.total > 0) {
     avisos.push({
       id: "sin-checklist",

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { cuandoFue } from "./actividadDelTurno";
 import {
   consultaDeRegistros,
+  estadoDeVistoBueno,
   RESULTADO_EN_OFICINA,
   SIN_FILTROS,
   unidadDelRegistro,
@@ -257,6 +258,21 @@ export default function ChecklistsMantenimiento({
               >
                 Por autorizar
               </button>
+              {usuario?.rol === "supervisor_ssoma" && (
+                <button
+                  type="button"
+                  aria-pressed={filtros.sinVistoBueno}
+                  onClick={() => filtrar({ sinVistoBueno: !filtros.sinVistoBueno })}
+                  className={`min-h-[44px] sm:min-h-10 rounded-lg border px-4 text-sm font-semibold ${
+                    filtros.sinVistoBueno
+                      ? "bg-[#BADC1E] border-[#BADC1E] text-[#0A1014]"
+                      : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  Pendientes de mi firma
+                  {hoy?.sin_visto_bueno !== undefined && ` (${hoy.sin_visto_bueno})`}
+                </button>
+              )}
             </div>
 
             {error ? (
@@ -312,7 +328,21 @@ export default function ChecklistsMantenimiento({
                           <td className="px-4 py-3 max-w-[200px] break-words font-semibold text-slate-800">
                             {unidadDelRegistro(c)}
                           </td>
-                          <td className="px-4 py-3 text-slate-600">{c.usuario_nombre}</td>
+                          <td className="px-4 py-3 text-slate-600">
+                            {c.usuario_nombre}
+                            {(() => {
+                              const vb = estadoDeVistoBueno(c);
+                              return vb ? (
+                                <span
+                                  className={`block mt-1 text-xs font-semibold ${
+                                    vb.dado ? "text-emerald-700" : "text-amber-700"
+                                  }`}
+                                >
+                                  {vb.texto}
+                                </span>
+                              ) : null;
+                            })()}
+                          </td>
                           <td className="px-4 py-3">
                             <span
                               className={`px-2.5 py-1 rounded-full text-xs font-bold whitespace-nowrap ${r.clase}`}

@@ -27,6 +27,9 @@ export interface ChecklistDeLaJornada {
   /** libre, no_sale, por_autorizar, autorizada o rechazada. */
   salida?: string | null;
   creado_en: string;
+  /** El que lo llenó es un líder de mina: su checklist lleva el visto bueno de SSOMA (#739). */
+  de_lider?: boolean;
+  visto_bueno?: { firmado_en: string; por_nombre: string } | null;
 }
 
 export type ColorDeEstado = "g" | "a" | "r" | "m";

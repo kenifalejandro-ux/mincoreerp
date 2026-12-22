@@ -168,6 +168,7 @@ const areasPorCifraCentroSchema = z.strictObject({
   unidad_no_apta_motivo: areaDeCifra,
   salidas_por_autorizar: areaDeCifra,
   ordenes_de_checklist: areaDeCifra,
+  checklists_sin_visto_bueno: areaDeCifra,
 });
 
 /** Reglas y metas. Se manda solo lo que cambia: lo que no viene se queda como estaba. Un campo desconocido es

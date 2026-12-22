@@ -230,6 +230,17 @@ export default function MiJornada() {
                     {resultadoDe(c.resultado).texto}
                   </span>
                 </div>
+                {c.de_lider && (
+                  <p
+                    className={`mt-1 text-xs font-semibold ${
+                      c.visto_bueno ? "text-emerald-700" : "text-amber-700"
+                    }`}
+                  >
+                    {c.visto_bueno
+                      ? `Visto bueno de SSOMA: ${c.visto_bueno.por_nombre}`
+                      : "Pendiente de SSOMA"}
+                  </p>
+                )}
                 {puedeFirmar && (
                   <div className="mt-2">
                     <button

@@ -9,6 +9,7 @@
  * «Hoy» y «este mes» son los de Perú, y cuentan desde que el registro llegó al servidor: un checklist llenado
  * sin señal cuenta el día en que se envió. */
 import type { PoolClient } from "pg";
+import { condicionSinVistoBueno } from "../../server/services/vistoBuenoSsoma.service";
 
 import { estadosDeUnidades, type EstadoDeUnidad, type Fuentes } from "./mantenimiento.estado";
 
@@ -76,6 +77,8 @@ export interface ChecklistsDelCentro {
   no_aptos_hoy: Aviso<ChecklistDelCentro>;
   /** Esperan que alguien decida la salida, sean de hoy o de antes. */
   por_autorizar: Aviso<ChecklistDelCentro>;
+  /** Checklists de líderes de la última semana que esperan el visto bueno de SSOMA (#739). */
+  sin_visto_bueno: Aviso<ChecklistDelCentro>;
 }
 
 export interface AlcanceDelCentro {
@@ -287,6 +290,13 @@ async function checklistsDelCentro(
       client,
       tenantId,
       `salida = 'por_autorizar'`,
+      false,
+      alcance
+    ),
+    sin_visto_bueno: await checklistsQue(
+      client,
+      tenantId,
+      condicionSinVistoBueno("checklists"),
       false,
       alcance
     ),

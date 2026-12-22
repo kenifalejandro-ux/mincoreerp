@@ -23,6 +23,7 @@ import type {
   DecidirSalidaInput,
   FiltrosDeListaInput,
 } from "../../server/schemas/checklists.schema";
+import { contarSinVistoBueno, ROL_SSOMA } from "../../server/services/vistoBuenoSsoma.service";
 import { quitarFotosDelChecklist } from "./checklists.fotos";
 import { ChecklistsService } from "./checklists.service";
 import { decidirSalida } from "./checklists.salida";
@@ -116,7 +117,7 @@ export const ChecklistsController = {
     try {
       const tenantId = getTenantId(req);
       const paginacion = parseCursorPaginacion(req.query);
-      const { q, resultado } = req.validatedQuery as FiltrosDeListaInput;
+      const { q, resultado, visto_bueno } = req.validatedQuery as FiltrosDeListaInput;
       const filas = await withTenant(tenantId, async (client) =>
         ChecklistsService.getAll(
           client,
@@ -127,6 +128,7 @@ export const ChecklistsController = {
             soloPorAutorizar: req.query.salida === "por_autorizar",
             q: q || undefined,
             resultado,
+            soloSinVistoBueno: visto_bueno === "pendiente",
           },
           await visibilidadDe(client, tenantId, req.usuario!)
         )
@@ -141,13 +143,17 @@ export const ChecklistsController = {
     try {
       const tenantId = getTenantId(req);
       res.json(
-        await withTenant(tenantId, async (client) =>
-          ChecklistsService.deHoy(
+        await withTenant(tenantId, async (client) => ({
+          ...(await ChecklistsService.deHoy(
             client,
             tenantId,
             await visibilidadDe(client, tenantId, req.usuario!)
-          )
-        )
+          )),
+          // Para el supervisor SSOMA: cuántos checklists de líderes esperan su visto bueno (#739).
+          ...(req.usuario?.rol === ROL_SSOMA
+            ? { sin_visto_bueno: await contarSinVistoBueno(client, tenantId) }
+            : {}),
+        }))
       );
     } catch {
       res.status(500).json({ message: "Error al obtener los checklists de hoy" });
