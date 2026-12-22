@@ -60,6 +60,7 @@ export const LOCK_IDS = {
   combustibleConciliacion: 483928,
   combustibleResumenAlertas: 483929,
   mantenimientoHistorial: 483930,
+  mantenimientoTraspasos: 483931,
 } as const;
 
 /** Corre `fn(client)` solo si logra tomar el lock `lockId`, dentro de una

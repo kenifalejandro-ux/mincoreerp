@@ -248,6 +248,12 @@ export const env = {
     process.env.MANTENIMIENTO_HISTORIAL_CHECK_INTERVAL_MS,
     10 * 60_000
   ),
+  // Regreso de unidades a su líder (mantenimientoTraspasos.worker.ts): cada cuánto se revisa si venció algún traspaso
+  // temporal. Revisar de más no hace daño: solo se mueve lo que ya venció, una sola vez.
+  mantenimientoTraspasosCheckIntervalMs: readNumber(
+    process.env.MANTENIMIENTO_TRASPASOS_CHECK_INTERVAL_MS,
+    10 * 60_000
+  ),
   // Backups de tenant (platformBackup.service.ts) — filesystem local por
   // default. El storage queda detrás de platformBackupStorage.ts a
   // propósito, para que pasar a S3-compatible el día que haga falta sea

@@ -4,7 +4,7 @@
 // los de siempre (descanso, vacaciones, cambio de turno, rotación de personal) y los que la empresa ya usó.
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 
-import { motivosSugeridos } from "./repartoDeUnidades";
+import { diaDeRegreso, hoyEnLima, motivosSugeridos } from "./repartoDeUnidades";
 
 export default function TraspasoDeUnidades({
   titulo,
@@ -21,12 +21,15 @@ export default function TraspasoDeUnidades({
   motivosUsados: readonly string[];
   puedeConfirmar?: boolean;
   textoDeConfirmar: string;
-  onConfirmar: (motivo: string) => Promise<void>;
+  /** `hasta` = último día con el líder temporal; nulo = traspaso definitivo. */
+  onConfirmar: (motivo: string, hasta: string | null) => Promise<void>;
   onCerrar: () => void;
   /** Campos extra encima del motivo (por ejemplo, de qué líder a cuál). */
   children?: ReactNode;
 }) {
   const [motivo, setMotivo] = useState("");
+  const [temporal, setTemporal] = useState(false);
+  const [hasta, setHasta] = useState("");
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const campo = useRef<HTMLInputElement>(null);
@@ -43,10 +46,13 @@ export default function TraspasoDeUnidades({
     e.preventDefault();
     if (guardando) return;
     if (!motivo.trim()) return setError("Indica el motivo del cambio.");
+    if (temporal && !hasta) return setError("Indica hasta qué día se queda con este líder.");
+    if (temporal && hasta < hoyEnLima())
+      return setError("La fecha de regreso no puede ser anterior a hoy.");
     setError(null);
     setGuardando(true);
     try {
-      await onConfirmar(motivo.trim());
+      await onConfirmar(motivo.trim(), temporal ? hasta : null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo pasar las unidades.");
       setGuardando(false);
@@ -105,6 +111,34 @@ export default function TraspasoDeUnidades({
                 {m}
               </button>
             ))}
+          </div>
+          <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
+            <label className="flex items-center gap-2 text-sm font-semibold text-slate-700">
+              <input
+                type="checkbox"
+                checked={temporal}
+                onChange={(e) => setTemporal(e.target.checked)}
+              />
+              Es temporal: vuelven solas al líder anterior
+            </label>
+            {temporal && (
+              <label className="flex flex-col gap-1.5 text-[11px] font-semibold text-slate-500">
+                Hasta el (último día con este líder)
+                <input
+                  type="date"
+                  value={hasta}
+                  min={hoyEnLima()}
+                  onChange={(e) => setHasta(e.target.value)}
+                  className="h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-[#84cc16]"
+                />
+                {hasta && (
+                  <span className="text-xs font-medium text-slate-600">
+                    Vuelven el {diaDeRegreso(hasta)} de madrugada. Si antes las mueves a mano, ya no
+                    vuelven solas.
+                  </span>
+                )}
+              </label>
+            )}
           </div>
           {error && (
             <p
