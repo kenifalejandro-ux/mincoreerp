@@ -41,6 +41,7 @@ import {
   quitarTurno,
 } from "./mantenimiento.lideres";
 import {
+  cancelarRegreso,
   historialDeTraspasos,
   repartoDeUnidades,
   traspasarTodoElEquipo,
@@ -211,6 +212,7 @@ router.post(
         unidades: cuerpo.unidades,
         aLiderId: cuerpo.a_leader_id,
         motivo: cuerpo.motivo,
+        hasta: cuerpo.hasta,
       })
     );
     await auditarTraspaso(req, tenantId, resultado.movidas, cuerpo.a_leader_id);
@@ -230,10 +232,30 @@ router.post(
         deLiderId: cuerpo.de_leader_id,
         aLiderId: cuerpo.a_leader_id,
         motivo: cuerpo.motivo,
+        hasta: cuerpo.hasta,
       })
     );
     await auditarTraspaso(req, tenantId, resultado.movidas, cuerpo.a_leader_id);
     res.json(resultado);
+  })
+);
+
+router.post(
+  "/lideres/traspasos/:id/cancelar-regreso",
+  soloAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) throw new AppError(400, "El traspaso no es válido");
+    await withTenant(tenantId, (client) => cancelarRegreso(client, tenantId, id));
+    await registrarAuditoria({
+      accion: "mantenimiento.traspaso_regreso_cancelado",
+      tenantId,
+      usuarioId: req.usuario!.id,
+      detalle: { traspasoId: id },
+      contexto: contextoAuditoriaModulo(req),
+    });
+    res.json({ ok: true });
   })
 );
 

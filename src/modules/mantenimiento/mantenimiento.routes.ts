@@ -51,6 +51,7 @@ import { areasDePerfil, cifraVisible, type CifraCentro } from "./mantenimiento.c
 import { indicadoresDeMantenimiento } from "./mantenimiento.indicadores";
 import { recursosDeAlmacen, recursosDeIperc, resumenDeIperc } from "./mantenimiento.recursos";
 import "../../server/services/mantenimientoHistorial.worker";
+import "../../server/services/mantenimientoTraspasos.worker";
 import lideresRouter from "./mantenimiento.lideres.routes";
 import planesRouter from "./mantenimiento.planes.routes";
 import preventivoRouter from "./mantenimiento.preventivo.routes";

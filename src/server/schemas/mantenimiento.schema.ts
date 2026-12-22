@@ -46,11 +46,23 @@ export const crearAreaMantenimientoSchema = z.object({
 });
 export type CrearAreaMantenimientoInput = z.infer<typeof crearAreaMantenimientoSchema>;
 
+/** Último día con el líder temporal (YYYY-MM-DD); sin ella el traspaso es definitivo. */
+const fechaDeRegreso = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "La fecha de regreso no es válida")
+  .refine((f) => {
+    const d = new Date(`${f}T00:00:00Z`);
+    // Ida y vuelta: «2030-02-31» se acomoda solo a marzo y ese cambio la delata.
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === f;
+  }, "La fecha de regreso no es válida")
+  .nullish();
+
 /** Pasar unidades a un líder (#740); `a_leader_id` nulo las deja sin líder. El motivo es libre. */
 export const traspasarUnidadesSchema = z.object({
   unidades: z.array(z.number().int().positive()).min(1).max(500),
   a_leader_id: z.string().uuid().nullable(),
   motivo: texto(120).min(1, "Indica el motivo del cambio"),
+  hasta: fechaDeRegreso,
 });
 export type TraspasarUnidadesInput = z.infer<typeof traspasarUnidadesSchema>;
 
@@ -59,6 +71,7 @@ export const traspasarTodoSchema = z.object({
   de_leader_id: z.string().uuid(),
   a_leader_id: z.string().uuid(),
   motivo: texto(120).min(1, "Indica el motivo del cambio"),
+  hasta: fechaDeRegreso,
 });
 export type TraspasarTodoInput = z.infer<typeof traspasarTodoSchema>;
 

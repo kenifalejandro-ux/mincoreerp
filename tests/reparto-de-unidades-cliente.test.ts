@@ -8,8 +8,11 @@ import { describe, it, expect } from "vitest";
 import type { UnidadDelReparto } from "../client/src/components/mantenimiento/mantenimientoApi";
 import {
   areasDelReparto,
+  diaDeRegreso,
+  fechaCorta,
   filtrarUnidades,
   FILTROS_INICIALES,
+  hoyEnLima,
   MOTIVOS_POR_DEFECTO,
   motivosSugeridos,
   resumenDelTraspaso,
@@ -26,6 +29,7 @@ const unidad = (id: number, extra: Partial<UnidadDelReparto> = {}): UnidadDelRep
   area: null,
   lider_id: null,
   por_area: [],
+  regreso: null,
   ...extra,
 });
 
@@ -96,5 +100,32 @@ describe("motivos y avisos", () => {
     expect(resumenDelTraspaso({ movidas: [], sinCambio: [1, 2] })).toBe(
       "No cambió nada: ya estaban así."
     );
+  });
+
+  it("avisa de las unidades que no tenían líder y por eso no vuelven solas", () => {
+    expect(resumenDelTraspaso({ movidas: [1, 2], sinCambio: [], sinRegreso: [2] })).toBe(
+      "Pasaron 2 unidades. 1 no tenía líder, así que no vuelve sola."
+    );
+    expect(resumenDelTraspaso({ movidas: [1, 2, 3], sinCambio: [], sinRegreso: [2, 3] })).toBe(
+      "Pasaron 3 unidades. 2 no tenían líder, así que no vuelven solas."
+    );
+  });
+});
+
+describe("fechas del regreso", () => {
+  it("la unidad vuelve el día siguiente al último día con el líder temporal", () => {
+    expect(diaDeRegreso("2026-12-30")).toBe("31/12/2026");
+    expect(diaDeRegreso("2026-12-31")).toBe("01/01/2027");
+    expect(diaDeRegreso("2028-02-28")).toBe("29/02/2028");
+  });
+
+  it("muestra la fecha sin pasar por la zona horaria", () => {
+    expect(fechaCorta("2026-12-30")).toBe("30/12/2026");
+  });
+
+  it("hoy es el de Lima, no el del servidor ni el UTC", () => {
+    // 02:00 UTC del 31/12 todavía es 21:00 del 30/12 en Lima.
+    expect(hoyEnLima(new Date("2026-12-31T02:00:00Z"))).toBe("2026-12-30");
+    expect(hoyEnLima(new Date("2026-12-31T05:00:00Z"))).toBe("2026-12-31");
   });
 });

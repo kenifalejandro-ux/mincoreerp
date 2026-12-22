@@ -574,6 +574,16 @@ export interface UnidadDelReparto {
   lider_id: string | null;
   /** Otros líderes que también la alcanzan, por el área entera. */
   por_area: { id: string; nombre: string }[];
+  /** Si la tiene un líder temporal: cuándo y a quién vuelve; o que no se pudo devolver. */
+  regreso: RegresoDeUnidad | null;
+}
+export interface RegresoDeUnidad {
+  traspaso_id: number;
+  /** Último día con el líder temporal (YYYY-MM-DD). */
+  hasta: string;
+  estado: "pendiente" | "no_devuelto";
+  /** El líder al que vuelve (o al que debía volver). */
+  a_nombre: string | null;
 }
 export interface LiderDelReparto {
   id: string;
@@ -595,24 +605,43 @@ export interface TraspasoRegistrado {
   motivo: string;
   cambiado_por_nombre: string | null;
   cambiado_en: string;
+  /** Solo en los traspasos temporales. */
+  hasta: string | null;
+  regreso_estado: "pendiente" | "devuelto" | "cancelado" | "no_devuelto" | null;
 }
 export interface ResultadoDeTraspaso {
   movidas: number[];
   sinCambio: number[];
+  /** Unidades que no tenían líder: no hay a quién volver, así que el traspaso quedó definitivo. */
+  sinRegreso: number[];
 }
 
 export const repartoDeUnidades = () => leer<RepartoDeUnidades>("/lideres/unidades");
 export const historialDeTraspasos = (limite = 20) =>
   leer<TraspasoRegistrado[]>(`/lideres/traspasos?limite=${limite}`);
-export const traspasarUnidades = (unidades: number[], aLiderId: string | null, motivo: string) =>
+export const traspasarUnidades = (
+  unidades: number[],
+  aLiderId: string | null,
+  motivo: string,
+  hasta: string | null = null
+) =>
   escribir<ResultadoDeTraspaso>("POST", "/lideres/traspasos", {
     unidades,
     a_leader_id: aLiderId,
     motivo,
+    hasta,
   });
-export const traspasarEquipo = (deLiderId: string, aLiderId: string, motivo: string) =>
+export const traspasarEquipo = (
+  deLiderId: string,
+  aLiderId: string,
+  motivo: string,
+  hasta: string | null = null
+) =>
   escribir<ResultadoDeTraspaso>("POST", "/lideres/traspasos/equipo", {
     de_leader_id: deLiderId,
     a_leader_id: aLiderId,
     motivo,
+    hasta,
   });
+export const cancelarRegreso = (traspasoId: number) =>
+  escribir<{ ok: true }>("POST", `/lideres/traspasos/${traspasoId}/cancelar-regreso`, {});

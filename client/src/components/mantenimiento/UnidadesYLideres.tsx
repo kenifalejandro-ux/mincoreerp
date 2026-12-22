@@ -6,16 +6,20 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import {
+  cancelarRegreso,
   historialDeTraspasos,
   repartoDeUnidades,
   traspasarEquipo,
   traspasarUnidades,
   type RepartoDeUnidades,
+  type ResultadoDeTraspaso,
   type TraspasoRegistrado,
   type UnidadDelReparto,
 } from "./mantenimientoApi";
 import {
   areasDelReparto,
+  diaDeRegreso,
+  fechaCorta,
   filtrarUnidades,
   FILTROS_INICIALES,
   resumenDelTraspaso,
@@ -28,6 +32,13 @@ import TraspasoDeUnidades from "./TraspasoDeUnidades";
 
 type Pendiente =
   { tipo: "unidades"; unidades: number[]; aLiderId: string | null } | { tipo: "equipo" };
+
+const ETIQUETA_DE_REGRESO = {
+  pendiente: "vuelve sola",
+  devuelto: "ya volvió",
+  cancelado: "regreso cancelado",
+  no_devuelto: "no se pudo devolver",
+} as const;
 
 const campo =
   "h-9 rounded-lg border border-slate-300 bg-white px-2.5 text-sm text-slate-800 outline-none focus:border-[#84cc16]";
@@ -86,7 +97,7 @@ export default function UnidadesYLideres() {
   const marcarVisibles = (marcar: boolean) =>
     setMarcadas(marcar ? new Set(visibles.map((u) => u.id)) : new Set());
 
-  const terminar = async (r: { movidas: number[]; sinCambio: number[] }) => {
+  const terminar = async (r: ResultadoDeTraspaso) => {
     setPendiente(null);
     setMarcadas(new Set());
     setDeLider("");
@@ -96,13 +107,24 @@ export default function UnidadesYLideres() {
     if (historial !== null) await verHistorial();
   };
 
-  const confirmar = async (motivo: string) => {
+  const confirmar = async (motivo: string, hasta: string | null) => {
     if (!pendiente) return;
     const r =
       pendiente.tipo === "unidades"
-        ? await traspasarUnidades(pendiente.unidades, pendiente.aLiderId, motivo)
-        : await traspasarEquipo(deLider, aLider, motivo);
+        ? await traspasarUnidades(pendiente.unidades, pendiente.aLiderId, motivo, hasta)
+        : await traspasarEquipo(deLider, aLider, motivo, hasta);
     await terminar(r);
+  };
+
+  const quitarRegreso = async (traspasoId: number, placa: string) => {
+    try {
+      await cancelarRegreso(traspasoId);
+      setAviso(`${placa} se queda con el líder que tiene ahora; ya no vuelve sola.`);
+      await cargar();
+      if (historial !== null) await verHistorial();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo quitar el regreso.");
+    }
   };
 
   const conUnidades = datos?.lideres.filter((l) => l.unidades > 0) ?? [];
@@ -295,6 +317,26 @@ export default function UnidadesYLideres() {
                         </option>
                       ))}
                     </select>
+                    {u.regreso?.estado === "pendiente" && (
+                      <small className="text-[11px] text-slate-600">
+                        Vuelve a {u.regreso.a_nombre ?? "su líder"} el{" "}
+                        {diaDeRegreso(u.regreso.hasta)}{" "}
+                        <button
+                          type="button"
+                          onClick={() => void quitarRegreso(u.regreso!.traspaso_id, u.placa_codigo)}
+                          aria-label={`Quitar el regreso de ${u.placa_codigo}`}
+                          className="font-semibold text-slate-700 underline"
+                        >
+                          Quitar regreso
+                        </button>
+                      </small>
+                    )}
+                    {u.regreso?.estado === "no_devuelto" && (
+                      <small role="note" className="text-[11px] font-semibold text-amber-700">
+                        No se pudo devolver a {u.regreso.a_nombre ?? "su líder"} (ya no está
+                        disponible). Elige el líder a cargo.
+                      </small>
+                    )}
                     {u.por_area.length > 0 && (
                       <small className="text-[11px] text-slate-500">
                         También por área: {u.por_area.map((a) => a.nombre).join(", ")}
@@ -326,8 +368,15 @@ export default function UnidadesYLideres() {
                     → {h.a_nombre ?? "Sin líder"} · {h.motivo}
                     <span className="text-slate-400">
                       {" "}
-                      · {h.cambiado_por_nombre ?? "—"} · {fecha(h.cambiado_en)}
+                      · {h.cambiado_por_nombre ?? "Automático"} · {fecha(h.cambiado_en)}
                     </span>
+                    {h.hasta && (
+                      <span className="text-slate-500">
+                        {" "}
+                        · temporal hasta el {fechaCorta(h.hasta)}
+                        {h.regreso_estado ? ` (${ETIQUETA_DE_REGRESO[h.regreso_estado]})` : ""}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

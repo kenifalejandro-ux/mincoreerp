@@ -141,7 +141,7 @@ describe("Unidades y líderes: traspasos", () => {
     const antes = (await admin.get(`${MANT}/traspasos?limite=200`)).body.length;
     const r = await pasar(admin, [u1], id1, "Otra vez");
     expect(r.status).toBe(200);
-    expect(r.body).toEqual({ movidas: [], sinCambio: [u1] });
+    expect(r.body).toEqual({ movidas: [], sinCambio: [u1], sinRegreso: [] });
     expect((await admin.get(`${MANT}/traspasos?limite=200`)).body.length).toBe(antes);
   });
 

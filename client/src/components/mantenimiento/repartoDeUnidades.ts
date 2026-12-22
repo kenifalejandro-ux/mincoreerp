@@ -66,10 +66,51 @@ export function motivosSugeridos(usados: readonly string[]): string[] {
 }
 
 /** «Pasaron 3 unidades» / «No cambió nada: ya estaban con ese líder». */
-export function resumenDelTraspaso(r: { movidas: number[]; sinCambio: number[] }): string {
+export function resumenDelTraspaso(r: {
+  movidas: number[];
+  sinCambio: number[];
+  sinRegreso?: number[];
+}): string {
   if (r.movidas.length === 0) return "No cambió nada: ya estaban así.";
   const pasaron = r.movidas.length === 1 ? "Pasó 1 unidad" : `Pasaron ${r.movidas.length} unidades`;
-  return r.sinCambio.length > 0
-    ? `${pasaron}. ${r.sinCambio.length === 1 ? "1 ya estaba así" : `${r.sinCambio.length} ya estaban así`}.`
-    : `${pasaron}.`;
+  const partes = [pasaron];
+  if (r.sinCambio.length > 0) {
+    partes.push(
+      r.sinCambio.length === 1 ? "1 ya estaba así" : `${r.sinCambio.length} ya estaban así`
+    );
+  }
+  const sin = r.sinRegreso?.length ?? 0;
+  if (sin > 0) {
+    partes.push(
+      sin === 1
+        ? "1 no tenía líder, así que no vuelve sola"
+        : `${sin} no tenían líder, así que no vuelven solas`
+    );
+  }
+  return `${partes.join(". ")}.`;
+}
+
+/** Hoy en Lima (YYYY-MM-DD), con la zona y no restando horas. */
+export function hoyEnLima(ahora: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Lima",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(ahora);
+}
+
+/** El día en que la unidad vuelve a su líder: el siguiente al último día con el líder temporal. «31/12/2026». */
+export function diaDeRegreso(hasta: string): string {
+  const d = new Date(`${hasta}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + 1);
+  const dd = String(d.getUTCDate()).padStart(2, "0");
+  const mm = String(d.getUTCMonth() + 1).padStart(2, "0");
+  return `${dd}/${mm}/${d.getUTCFullYear()}`;
+}
+
+/** «30/12/2026» a partir de YYYY-MM-DD, sin pasar por la zona horaria del navegador. */
+export function fechaCorta(dia: string): string {
+  const [a, m, d] = dia.split("-");
+  return `${d}/${m}/${a}`;
 }
