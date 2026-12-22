@@ -2,6 +2,7 @@
 import { Check, ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
 import { useState, useEffect, useCallback } from "react";
 
+import { puedeAprobarIperc } from "./aprobacionIperc";
 import { useAuth } from "../../context/AuthContext";
 import { tieneUnidades } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
@@ -18,6 +19,7 @@ interface Iperc {
   area_frente: string;
   placa_codigo: string | null;
   tarea_especifica: string | null;
+  usuario_id?: string | null;
   usuario_nombre: string;
   estado: "borrador" | "aprobado" | "rechazado";
   creado_en: string;
@@ -178,7 +180,8 @@ function ItemsEditor({
 }
 
 export default function IpercView() {
-  const conUnidades = tieneUnidades(useAuth().usuario);
+  const { usuario } = useAuth();
+  const conUnidades = tieneUnidades(usuario);
   const puedeEscribir = usePuedeEscribir("iperc");
   const [subTab, setSubTab] = useState<"iperc" | "lineasBase">("iperc");
   const [ipercs, setIpercs] = useState<Iperc[]>([]);
@@ -353,7 +356,10 @@ export default function IpercView() {
       body: JSON.stringify({ estado }),
     });
     if (res.ok) cargarIpercs(cursorIpercs);
-    else alert("No tienes permiso para cambiar el estado (solo admin).");
+    else {
+      const cuerpo = await res.json().catch(() => ({}));
+      alert(cuerpo.message || "No tienes permiso para cambiar el estado de este IPERC.");
+    }
   };
 
   const handleEliminarIperc = async (id: number) => {
@@ -501,7 +507,7 @@ export default function IpercView() {
                         <EstadoBadge estado={i.estado} />
                       </td>
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-right space-x-1">
-                        {puedeEscribir && i.estado === "borrador" && (
+                        {puedeAprobarIperc(usuario, i, puedeEscribir) && (
                           <>
                             <button
                               onClick={() => handleCambiarEstadoIperc(i.id, "aprobado")}

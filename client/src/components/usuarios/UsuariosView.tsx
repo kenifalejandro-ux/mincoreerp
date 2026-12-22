@@ -104,21 +104,21 @@ const ROLES: { valor: RolUsuario; titulo: string; detalle: string; cancha?: bool
     valor: "leader_mina",
     titulo: "Líder de mina",
     detalle:
-      "Conductor que lidera a otros: firma sus formularios y libera las unidades. Entra a Checklists.",
+      "Conductor que lidera a otros: firma sus formularios, aprueba el IPERC de su gente y libera las unidades. Entra a Checklists.",
     cancha: true,
   },
   {
     valor: "leader_mina2",
     titulo: "Líder de mina 2",
     detalle:
-      "Igual que el Líder de mina, para repartir el equipo en dos: firma y libera las unidades de su alcance.",
+      "Igual que el Líder de mina, para repartir el equipo en dos: firma, aprueba el IPERC y libera las unidades de su alcance.",
     cancha: true,
   },
   {
     valor: "supervisor_ssoma",
     titulo: "Supervisor SSOMA",
     detalle:
-      "Ingeniero de SSOMA: solo mira, en consulta, los checklists, las órdenes que nacen de un checklist y el IPERC. El administrador le da más permisos.",
+      "Ingeniero de SSOMA: mira en consulta los checklists, las órdenes que nacen de un checklist y el IPERC, y aprueba el IPERC de los líderes. El administrador le da más permisos.",
   },
   {
     valor: "jefe_mantenimiento",

@@ -52,6 +52,8 @@ export function moduloPorDefectoDeRol(
       return { asignado: true, nivel: "operar" };
     if (modulo === "ordenes_trabajo") return { asignado: true, nivel: "consultas" };
     if (esLider(rol) && modulo === "mantenimiento") return { asignado: true, nivel: "consultas" };
+    // IPERC en consulta: ve el de su gente y lo aprueba (ver iperc.aprobacion.ts); no lo redacta ni lo borra.
+    if (esLider(rol) && modulo === "iperc") return { asignado: true, nivel: "consultas" };
     return { asignado: false, nivel: "operar" };
   }
   if (rol === "supervisor_ssoma") {
