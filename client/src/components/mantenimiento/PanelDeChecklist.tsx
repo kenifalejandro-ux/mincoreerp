@@ -9,6 +9,7 @@ import { cuandoFue } from "./actividadDelTurno";
 import { TONOS } from "./centroDeMantenimiento";
 import {
   consecuencia,
+  estadoDeVistoBueno,
   RESULTADO_EN_OFICINA,
   unidadDelRegistro,
   type DetalleDeChecklist,
@@ -22,6 +23,7 @@ import DecidirSalida from "../checklists/DecidirSalida";
 import { ListaDeFotosDeFallas } from "../checklists/FotosDelChecklist";
 import { puedeAutorizarSalida } from "../checklists/registro";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
+import FirmaDigital from "../firmas/FirmaDigital";
 import PanelDeDetalle from "../proveedores/PanelDeDetalle";
 
 const RESPUESTA: Record<PreguntaRespondida["estado"], { texto: string; clase: string }> = {
@@ -82,6 +84,13 @@ export default function PanelDeChecklist({
   const franja = c && consecuencia(c);
   const decide =
     !!c && c.salida === "por_autorizar" && puedeEscribir && puedeAutorizarSalida(usuario);
+  const vistoBueno = c ? estadoDeVistoBueno(c) : null;
+  // Solo SSOMA lo da, con su firma digital, y nunca sobre lo que llenó él mismo.
+  const daVistoBueno =
+    !!c &&
+    usuario?.rol === "supervisor_ssoma" &&
+    c.usuario_id !== usuario.id &&
+    tieneModulo(usuario, "firmas");
   const fallas = c?.items.filter((i) => i.estado === "malo").length ?? 0;
   const bien = c?.items.filter((i) => i.estado === "bien").length ?? 0;
 
@@ -137,6 +146,36 @@ export default function PanelDeChecklist({
               </button>
             )}
           </section>
+
+          {vistoBueno && (
+            <section aria-label="Visto bueno de SSOMA" className={`${caja} p-4`}>
+              <b
+                className={`block text-sm ${vistoBueno.dado ? "text-emerald-700" : "text-amber-700"}`}
+              >
+                {vistoBueno.texto}
+              </b>
+              {vistoBueno.dado && c.visto_bueno && (
+                <span className="block text-xs text-slate-500">
+                  {cuandoFue(c.visto_bueno.firmado_en)}
+                </span>
+              )}
+              {!vistoBueno.dado && daVistoBueno && (
+                <div className="mt-2 space-y-2">
+                  <span className="block text-xs text-slate-600">
+                    Es un visto bueno: no frena la salida de la unidad.
+                  </span>
+                  <FirmaDigital
+                    registroTipo="checklist_ssoma"
+                    registroId={String(c.id)}
+                    onFirmado={() => {
+                      cargar();
+                      onDecidida();
+                    }}
+                  />
+                </div>
+              )}
+            </section>
+          )}
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <section className={caja}>

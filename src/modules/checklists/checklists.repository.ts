@@ -4,6 +4,10 @@ import type { PoolClient } from "pg";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pagination";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
+import {
+  columnasDeVistoBueno,
+  condicionSinVistoBueno,
+} from "../../server/services/vistoBuenoSsoma.service";
 
 /** De dónde sale la placa/código de la unidad. Sin un módulo de unidades (`conUnidades` falso) no se toca la tabla
  *  `equipos`: la columna va vacía y el checklist se identifica por `activo_texto` (ver
@@ -35,6 +39,8 @@ export interface FiltrosDeChecklists {
   /** Busca en el número, la unidad o activo, quién lo llenó y los puntos que fallaron. */
   q?: string;
   resultado?: "bien" | "observado" | "no_apta";
+  /** Solo los checklists de líderes que esperan el visto bueno de SSOMA (#739). */
+  soloSinVistoBueno?: boolean;
 }
 
 /** Lo escrito se busca tal cual: «%» y «_» no son comodines. */
@@ -159,7 +165,7 @@ export const ChecklistsRepository = {
     tenantId: string,
     { pageSize, cursor }: CursorPaginacion,
     conUnidades = true,
-    { soloPorAutorizar = false, q, resultado }: FiltrosDeChecklists = {},
+    { soloPorAutorizar = false, q, resultado, soloSinVistoBueno = false }: FiltrosDeChecklists = {},
     visibilidad: Visibilidad | null = null
   ) {
     const unidad = unidadDelChecklist(conUnidades);
@@ -172,7 +178,7 @@ export const ChecklistsRepository = {
       SELECT c.id, c.equipo_id, ${unidad.columna}, c.activo_texto, c.plantilla_id, c.plantilla_version, c.usuario_id,
         u.nombre AS usuario_nombre, c.fecha, c.turno, c.resultado,
         c.observaciones_generales, c.lectura_valor::float8 AS lectura_valor, c.aviso_registro,
-        c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${FALLAS},
+        c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${FALLAS}, ${columnasDeVistoBueno()},
         (SELECT count(*)::int FROM checklist_fotos f
           WHERE f.tenant_id = c.tenant_id AND f.checklist_id = c.id) AS fotos
       FROM checklists c
@@ -187,6 +193,7 @@ export const ChecklistsRepository = {
                            AND i.estado = 'malo' AND lower(i.descripcion) LIKE $5))
         AND ($7::text IS NULL OR c.resultado = $7)
         AND ($8::uuid[] IS NULL OR c.usuario_id = ANY($8::uuid[]) OR c.equipo_id = ANY($9::int[]))
+        AND ($10::boolean IS FALSE OR (${condicionSinVistoBueno("c")}))
       ORDER BY c.id DESC
       LIMIT $3
     `,
@@ -200,6 +207,7 @@ export const ChecklistsRepository = {
         resultado ?? null,
         visibilidad?.usuarioIds ?? null,
         visibilidad?.equipoIds ?? [],
+        soloSinVistoBueno,
       ]
     );
     return result.rows.map(conOrden);
@@ -237,7 +245,7 @@ export const ChecklistsRepository = {
       `SELECT c.id, c.equipo_id, ${unidad.columna}, c.activo_texto, c.plantilla_id, c.plantilla_version, c.usuario_id,
          u.nombre AS usuario_nombre, c.fecha, c.turno, c.resultado,
          c.observaciones_generales, c.lectura_valor::float8 AS lectura_valor, c.aviso_registro,
-         c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}
+         c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${columnasDeVistoBueno()}
        FROM checklists c
        ${unidad.join}
        JOIN usuarios u ON u.id = c.usuario_id

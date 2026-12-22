@@ -898,7 +898,12 @@ describe("Checklists: registros en el ecosistema", () => {
     expect(consultaDeRegistros(SIN_FILTROS, null)).toBe("?pageSize=25");
     const con = new URLSearchParams(
       consultaDeRegistros(
-        { busqueda: "  faja & 100% ", resultado: "no_apta", porAutorizar: true },
+        {
+          busqueda: "  faja & 100% ",
+          resultado: "no_apta",
+          porAutorizar: true,
+          sinVistoBueno: false,
+        },
         40
       )
     );

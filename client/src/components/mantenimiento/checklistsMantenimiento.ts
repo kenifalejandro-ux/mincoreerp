@@ -29,6 +29,10 @@ export interface RegistroDeChecklist {
   aviso_registro: string | null;
   /** Vacía si la empresa no usa Órdenes de trabajo. */
   ordenes_trabajo: number[];
+  /** Lo llenó un líder de mina: pide el visto bueno de SSOMA (#739). */
+  de_lider: boolean;
+  /** Quién y cuándo dio el visto bueno; null mientras falte. */
+  visto_bueno: { firmado_en: string; por_nombre: string } | null;
 }
 
 export interface PreguntaRespondida {
@@ -45,14 +49,23 @@ export interface ChecklistsDeHoy {
   bien: number;
   observado: number;
   no_apta: number;
+  /** Solo para SSOMA: checklists de líderes que esperan su visto bueno. */
+  sin_visto_bueno?: number;
 }
 
 export interface FiltrosDeRegistros {
   busqueda: string;
   resultado: ResultadoDeChecklist | "";
   porAutorizar: boolean;
+  /** Solo los checklists de líderes que esperan el visto bueno de SSOMA. */
+  sinVistoBueno: boolean;
 }
-export const SIN_FILTROS: FiltrosDeRegistros = { busqueda: "", resultado: "", porAutorizar: false };
+export const SIN_FILTROS: FiltrosDeRegistros = {
+  busqueda: "",
+  resultado: "",
+  porAutorizar: false,
+  sinVistoBueno: false,
+};
 
 export const REGISTROS_POR_PAGINA = 25;
 
@@ -63,6 +76,7 @@ export function consultaDeRegistros(filtros: FiltrosDeRegistros, cursor: number 
   if (q) p.set("q", q);
   if (filtros.resultado) p.set("resultado", filtros.resultado);
   if (filtros.porAutorizar) p.set("salida", "por_autorizar");
+  if (filtros.sinVistoBueno) p.set("visto_bueno", "pendiente");
   if (cursor !== null) p.set("cursor", String(cursor));
   return `?${p}`;
 }
@@ -104,4 +118,14 @@ export function consecuencia(
     };
   }
   return { tono: "green", titulo: "Apta: sin fallas", detalle: "La unidad puede salir." };
+}
+
+/** El visto bueno de SSOMA de un checklist, para decirlo en pantalla. Null si no es de un líder (no lo pide). */
+export function estadoDeVistoBueno(
+  c: Pick<RegistroDeChecklist, "de_lider" | "visto_bueno">
+): { dado: boolean; texto: string } | null {
+  if (!c.de_lider) return null;
+  return c.visto_bueno
+    ? { dado: true, texto: `Visto bueno de SSOMA: ${c.visto_bueno.por_nombre}` }
+    : { dado: false, texto: "Pendiente de SSOMA" };
 }

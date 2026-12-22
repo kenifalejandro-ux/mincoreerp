@@ -254,6 +254,8 @@ export interface ChecklistsDelCentro {
   sin_checklist_hoy: Aviso<string> | null;
   no_aptos_hoy: Aviso<ChecklistDelCentro> | null;
   por_autorizar: Aviso<ChecklistDelCentro> | null;
+  /** Checklists de líderes de la última semana que esperan el visto bueno de SSOMA. */
+  sin_visto_bueno?: Aviso<ChecklistDelCentro> | null;
 }
 export const indicadoresMantenimiento = (filtros: FiltrosDeIndicadores) =>
   leer<Indicadores>(`/indicadores${consultaDe(filtros)}`);
@@ -319,6 +321,7 @@ export const CIFRAS_CENTRO_CONFIG = [
   { clave: "unidad_no_apta_motivo", nombre: "Motivo de unidad no apta" },
   { clave: "salidas_por_autorizar", nombre: "Salidas por autorizar" },
   { clave: "ordenes_de_checklist", nombre: "Órdenes originadas en checklist" },
+  { clave: "checklists_sin_visto_bueno", nombre: "Checklists de líderes sin visto bueno" },
 ] as const;
 export type ClaveCifraCentro = (typeof CIFRAS_CENTRO_CONFIG)[number]["clave"];
 export type AreaCifraCentro = "mecanica" | "ssoma";

@@ -84,6 +84,7 @@ const cifrasDeChecklists: CifraCentro[] = [
   "unidad_no_apta_estado",
   "unidad_no_apta_motivo",
   "salidas_por_autorizar",
+  "checklists_sin_visto_bueno",
 ];
 const areasPermitidasDe = (rol: string | undefined) =>
   perfilesConArea.has(rol ?? "") ? areasDePerfil(rol) : undefined;
@@ -240,6 +241,10 @@ function filtrarResumenCentro(
         por_autorizar:
           mostrar("salidas_por_autorizar") && !vistaLiderResumida
             ? resumen.checklists.por_autorizar
+            : null,
+        sin_visto_bueno:
+          mostrar("checklists_sin_visto_bueno") && !vistaLiderResumida
+            ? resumen.checklists.sin_visto_bueno
             : null,
       }
     : null;
