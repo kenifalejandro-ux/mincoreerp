@@ -9,7 +9,7 @@ import { withTenant } from "../../server/config/database";
 import { leerArchivoDocumento } from "../../server/services/documentStorage";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
-import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
+import { visibilidadDeOrdenes } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
@@ -66,7 +66,7 @@ router.get(
     const ordenId = ordenDe(req);
     res.json(
       await withTenant(tenantId, async (client) => {
-        const visible = await visibilidadDe(client, tenantId, req.usuario!);
+        const visible = await visibilidadDeOrdenes(client, tenantId, req.usuario!);
         await exigirOrdenVisible(client, tenantId, ordenId, visible);
         return listarFotos(client, tenantId, ordenId, req.usuario!);
       })
@@ -81,7 +81,7 @@ router.get(
     const ordenId = ordenDe(req);
     const fotoId = fotoDe(req);
     const foto = await withTenant(tenantId, async (client) => {
-      const visible = await visibilidadDe(client, tenantId, req.usuario!);
+      const visible = await visibilidadDeOrdenes(client, tenantId, req.usuario!);
       await exigirOrdenVisible(client, tenantId, ordenId, visible);
       return leerFoto(client, tenantId, ordenId, fotoId);
     });
@@ -100,7 +100,7 @@ router.get(
     const ordenId = ordenDe(req);
     const fotoId = fotoDe(req);
     const foto = await withTenant(tenantId, async (client) => {
-      const visible = await visibilidadDe(client, tenantId, req.usuario!);
+      const visible = await visibilidadDeOrdenes(client, tenantId, req.usuario!);
       await exigirOrdenVisible(client, tenantId, ordenId, visible);
       return leerFotoDeUnaFalla(client, tenantId, ordenId, fotoId);
     });

@@ -55,9 +55,10 @@ export function moduloPorDefectoDeRol(
     return { asignado: false, nivel: "operar" };
   }
   if (rol === "supervisor_ssoma") {
-    // Checklists en consulta: ve los de todos para seguir el flujo, no los llena.
+    // Todo en consulta: ve los checklists de todos para seguir el flujo, las órdenes que nacen de un checklist y el
+    // IPERC, pero no llena ni firma nada por defecto (el administrador le da más, persona por persona).
     return {
-      asignado: modulo === "mantenimiento" || modulo === "checklists",
+      asignado: ["mantenimiento", "checklists", "ordenes_trabajo", "iperc"].includes(modulo),
       nivel: "consultas",
     };
   }

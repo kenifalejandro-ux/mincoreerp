@@ -9,9 +9,12 @@ import { esLider } from "../../server/shared/utils/rolesDeLider";
 
 export const esMecanico = (usuario: { rol: string } | undefined) => usuario?.rol === "mecanico";
 
-/** Mecánico y personal de mina consultan el trabajo, pero nunca los importes del mantenimiento. */
+/** Mecánico, personal de mina y el supervisor SSOMA consultan el trabajo, pero nunca los importes del mantenimiento. */
 export const noVeCostosNiPrecios = (usuario: { rol: string } | undefined) =>
-  usuario?.rol === "mecanico" || usuario?.rol === "conductor_mina" || esLider(usuario?.rol);
+  usuario?.rol === "mecanico" ||
+  usuario?.rol === "conductor_mina" ||
+  usuario?.rol === "supervisor_ssoma" ||
+  esLider(usuario?.rol);
 
 /** Deja la orden bloqueada hasta el final de la transacción: nadie la reasigna mientras el mecánico la cambia.
  *  Una que no es suya es, para él, como si no existiera. */

@@ -21,7 +21,7 @@ const MODULOS_ESPERADOS: Record<string, string[]> = {
   conductor_mina: ["checklists", "combustible", "firmas", "ordenes_trabajo"],
   leader_mina: ["checklists", "firmas", "mantenimiento", "ordenes_trabajo"],
   leader_mina2: ["checklists", "firmas", "mantenimiento", "ordenes_trabajo"],
-  supervisor_ssoma: ["checklists", "firmas", "mantenimiento"],
+  supervisor_ssoma: ["checklists", "firmas", "iperc", "mantenimiento", "ordenes_trabajo"],
   jefe_mantenimiento: ["mantenimiento", "ordenes_trabajo", "repuestos"],
 };
 

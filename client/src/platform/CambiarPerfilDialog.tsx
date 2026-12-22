@@ -61,7 +61,8 @@ const PERFILES: { rol: RolUsuarioTenant; nombre: string; detalle: string }[] = [
   {
     rol: "supervisor_ssoma",
     nombre: "Supervisor SSOMA",
-    detalle: "Ingeniero de SSOMA: visto bueno y formatos. Al inicio no ve ningún módulo.",
+    detalle:
+      "Ingeniero de SSOMA: solo mira, en consulta, los checklists, las órdenes que nacen de un checklist y el IPERC.",
   },
   {
     rol: "jefe_mantenimiento",

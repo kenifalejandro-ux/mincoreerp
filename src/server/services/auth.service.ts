@@ -168,7 +168,9 @@ const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   conductor_mina: ["checklists", "ordenes_trabajo", "combustible"],
   leader_mina: ["checklists", "ordenes_trabajo", "mantenimiento"],
   leader_mina2: ["checklists", "ordenes_trabajo", "mantenimiento"],
-  supervisor_ssoma: ["mantenimiento", "checklists"],
+  // Supervisor SSOMA (#736): solo mira lo de seguridad dentro de Mantenimiento: checklists, órdenes que nacen de un
+  // checklist e IPERC (todo en «consultas», ver perfilesDefaults). Sin Equipos, Preventivo ni Almacén.
+  supervisor_ssoma: ["mantenimiento", "checklists", "ordenes_trabajo", "iperc"],
   // Jefe de mantenimiento (F3): opera las órdenes; Mantenimiento y Almacén nacen en «Consultas» (ver perfilesDefaults).
   jefe_mantenimiento: ["ordenes_trabajo", "mantenimiento", "repuestos"],
 };

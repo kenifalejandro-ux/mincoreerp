@@ -117,7 +117,8 @@ const ROLES: { valor: RolUsuario; titulo: string; detalle: string; cancha?: bool
   {
     valor: "supervisor_ssoma",
     titulo: "Supervisor SSOMA",
-    detalle: "Ingeniero de SSOMA: visto bueno y formatos. Al inicio no ve ningún módulo.",
+    detalle:
+      "Ingeniero de SSOMA: solo mira, en consulta, los checklists, las órdenes que nacen de un checklist y el IPERC. El administrador le da más permisos.",
   },
   {
     valor: "jefe_mantenimiento",

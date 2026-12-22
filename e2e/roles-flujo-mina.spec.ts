@@ -71,7 +71,7 @@ test("el formulario ofrece los perfiles de mina y el supervisor SSOMA entra sin 
     timeout: 20_000,
   });
   await expect(page.getByText(/algo salió mal|error inesperado/i)).toHaveCount(0);
-  for (const modulo of ["Combustible", "Almacén", "Equipos", "IPERC", "Órdenes de Trabajo"]) {
+  for (const modulo of ["Combustible", "Almacén", "Equipos"]) {
     await expect(page.getByRole("button", { name: modulo, exact: true })).toHaveCount(0);
   }
   // Checklists sí: el supervisor SSOMA los ve en consulta, pero no los llena.

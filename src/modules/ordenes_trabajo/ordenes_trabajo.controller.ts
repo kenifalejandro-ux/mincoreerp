@@ -8,7 +8,7 @@ import { parsePaginacion, armarRespuestaPaginada } from "../../server/shared/uti
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
-import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
+import { visibilidadDeOrdenes } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import type {
   CrearOrdenTrabajoInput,
@@ -57,7 +57,7 @@ export const OrdenesTrabajoController = {
           OrdenesTrabajoService.resumen(
             client,
             tenantId,
-            await visibilidadDe(client, tenantId, req.usuario!)
+            await visibilidadDeOrdenes(client, tenantId, req.usuario!)
           )
         )
       );
@@ -152,7 +152,7 @@ export const OrdenesTrabajoController = {
           tenantId,
           id,
           tieneUnidades(req.usuario),
-          await visibilidadDe(client, tenantId, req.usuario!)
+          await visibilidadDeOrdenes(client, tenantId, req.usuario!)
         );
         return orden
           ? OrdenesTrabajoService.liberarUnidad(client, tenantId, id, req.usuario!.id)
@@ -234,7 +234,7 @@ export const OrdenesTrabajoController = {
             conAreas: tieneModulo(req.usuario, "mantenimiento"),
             conIperc: tieneModulo(req.usuario, "iperc"),
           },
-          await visibilidadDe(client, tenantId, req.usuario!)
+          await visibilidadDeOrdenes(client, tenantId, req.usuario!)
         )
       );
       res.json(armarRespuestaPaginada(filas, paginacion));
@@ -255,7 +255,7 @@ export const OrdenesTrabajoController = {
           tenantId,
           id,
           tieneUnidades(req.usuario),
-          await visibilidadDe(client, tenantId, req.usuario!)
+          await visibilidadDeOrdenes(client, tenantId, req.usuario!)
         );
         return orden ? { pasos: await pasosDeLaOrden(client, tenantId, id) } : null;
       });
@@ -284,7 +284,7 @@ export const OrdenesTrabajoController = {
           tenantId,
           id,
           tieneUnidades(req.usuario),
-          await visibilidadDe(client, tenantId, req.usuario!)
+          await visibilidadDeOrdenes(client, tenantId, req.usuario!)
         );
         return orden ? pasarAlJefe(client, tenantId, id, req.usuario!.id) : null;
       });
@@ -321,7 +321,7 @@ export const OrdenesTrabajoController = {
           tenantId,
           Number(req.params.id),
           tieneUnidades(req.usuario),
-          await visibilidadDe(client, tenantId, req.usuario!)
+          await visibilidadDeOrdenes(client, tenantId, req.usuario!)
         )
       );
       if (!ordenTrabajo) {

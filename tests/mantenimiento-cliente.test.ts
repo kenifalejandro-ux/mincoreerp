@@ -61,6 +61,8 @@ import {
   gruposDelMenu,
   insigniaDe,
   modulosIntegrados,
+  puedeAbrirSeccion,
+  seccionesDelPerfil,
   textoDeInsignia,
 } from "../client/src/components/mantenimiento/menuMantenimiento";
 import {
@@ -656,15 +658,45 @@ describe("menú del ecosistema (como la maqueta)", () => {
     ).toEqual(["centro", "indicadores"]);
   });
 
-  it("el supervisor SSOMA solo ve el Centro y los Indicadores", () => {
-    expect(
-      gruposDelMenu({
-        rol: "supervisor_ssoma",
-        modulosPermitidos: ["mantenimiento", "checklists", "ordenes_trabajo"],
-      })
+  it("el supervisor SSOMA ve el proceso de seguridad: Centro, Indicadores, Checklists, Órdenes e IPERC", () => {
+    const ids = (modulos: string[]) =>
+      gruposDelMenu({ rol: "supervisor_ssoma", modulosPermitidos: modulos })
         .flatMap((g) => g.entradas)
-        .map((e) => e.id)
-    ).toEqual(["centro", "indicadores"]);
+        .map((e) => e.id);
+    expect(
+      ids(["mantenimiento", "checklists", "ordenes_trabajo", "iperc", "repuestos"]).sort()
+    ).toEqual(["centro", "checklists", "indicadores", "iperc", "ordenes"]);
+    // Sin Equipos, Preventivo ni Almacén, aunque la empresa los tenga.
+    for (const fuera of ["equipos", "preventivo", "almacen", "configuracion"]) {
+      expect(
+        ids(["mantenimiento", "checklists", "ordenes_trabajo", "iperc", "repuestos"])
+      ).not.toContain(fuera);
+    }
+    // Una entrada solo sale si tiene el módulo.
+    expect(ids(["mantenimiento", "checklists"]).sort()).toEqual([
+      "centro",
+      "checklists",
+      "indicadores",
+    ]);
+  });
+
+  it("qué secciones abre cada perfil de vista restringida", () => {
+    expect(seccionesDelPerfil("leader_mina")).toEqual(["centro", "indicadores"]);
+    expect(seccionesDelPerfil("leader_mina2")).toEqual(["centro", "indicadores"]);
+    expect(seccionesDelPerfil("supervisor_ssoma")).toEqual([
+      "centro",
+      "indicadores",
+      "checklists",
+      "ordenes",
+      "iperc",
+    ]);
+    expect(seccionesDelPerfil("admin")).toBeNull();
+    expect(puedeAbrirSeccion("admin", "equipos")).toBe(true);
+    expect(puedeAbrirSeccion("leader_mina", "checklists")).toBe(false);
+    expect(puedeAbrirSeccion("supervisor_ssoma", "ordenes")).toBe(true);
+    expect(puedeAbrirSeccion("supervisor_ssoma", "equipos")).toBe(false);
+    expect(puedeAbrirSeccion("supervisor_ssoma", "preventivo")).toBe(false);
+    expect(puedeAbrirSeccion(undefined, "equipos")).toBe(true);
   });
 
   it("lo construido es sección; la insignia de Equipos cuenta las unidades por completar", () => {
