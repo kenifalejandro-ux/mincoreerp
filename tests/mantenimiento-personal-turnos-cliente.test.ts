@@ -21,7 +21,7 @@ const gente = [
 
 describe("personal al que se le asigna turno", () => {
   it("por defecto solo los conductores y líderes de mina", () => {
-    expect(ROLES_CON_TURNO_POR_DEFECTO).toEqual(["conductor_mina", "leader_mina"]);
+    expect(ROLES_CON_TURNO_POR_DEFECTO).toEqual(["conductor_mina", "leader_mina", "leader_mina2"]);
     expect(personalAMostrar(gente, false).map((p) => p.id)).toEqual(["1", "2"]);
   });
 

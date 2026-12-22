@@ -11,6 +11,7 @@ import { marcarHorasYTareasVistas } from "./novedadHorasTareas";
 import NuevaOrden from "./NuevaOrden";
 import { useCatalogosDeOrden } from "./useCatalogosDeOrden";
 import { useAuth } from "../../context/AuthContext";
+import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
@@ -69,7 +70,7 @@ const ESTADO_COLOR: Record<Estado, string> = {
 export default function OrdenesTrabajoView() {
   const rol = useAuth().usuario?.rol;
   if (rol === "mecanico") return <MiTrabajo />;
-  if (rol === "conductor_mina" || rol === "leader_mina") return <OrdenesDeMiEquipo />;
+  if (rol === "conductor_mina" || esLider(rol)) return <OrdenesDeMiEquipo />;
   return <ListaDeOrdenes />;
 }
 

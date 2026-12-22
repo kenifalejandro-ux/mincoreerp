@@ -21,6 +21,7 @@ export interface UsuarioPayload {
     | "operario"
     | "conductor_mina"
     | "leader_mina"
+    | "leader_mina2"
     | "supervisor_ssoma"
     | "jefe_mantenimiento";
   modulosPermitidos: string[];

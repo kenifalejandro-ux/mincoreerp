@@ -272,7 +272,8 @@ export default function LideresYAlcance({ recargar = 0 }: { recargar?: number })
         {lideres === null && !error && <p className="text-sm text-slate-500">Cargando…</p>}
         {lideres !== null && lideres.length === 0 && (
           <p className="text-sm text-slate-500">
-            Todavía no hay líderes. Crea usuarios con el perfil «Líder de mina» en Usuarios.
+            Todavía no hay líderes. Crea usuarios con el perfil «Líder de mina» o «Líder de mina 2»
+            en Usuarios.
           </p>
         )}
         {lideres?.map((l) => (

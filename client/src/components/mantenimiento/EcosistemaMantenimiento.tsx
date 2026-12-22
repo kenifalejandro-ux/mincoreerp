@@ -63,6 +63,7 @@ import {
   type SeccionDeRuta,
 } from "./rutaMantenimiento";
 import { useAuth } from "../../context/AuthContext";
+import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { useBarraLima } from "../comunes/useBarraLima";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
@@ -102,7 +103,7 @@ const marcarOrdenesVisto = () => marcarNovedadVista(Date.now(), undefined, NOVED
 
 export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => void }) {
   const { usuario } = useAuth();
-  const esLiderMina = usuario?.rol === "leader_mina";
+  const esLiderMina = esLider(usuario?.rol);
   const esSupervisorSsoma = usuario?.rol === "supervisor_ssoma";
   const vistaRestringida = esLiderMina || esSupervisorSsoma;
   useBarraLima();

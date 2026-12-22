@@ -108,6 +108,13 @@ const ROLES: { valor: RolUsuario; titulo: string; detalle: string; cancha?: bool
     cancha: true,
   },
   {
+    valor: "leader_mina2",
+    titulo: "Líder de mina 2",
+    detalle:
+      "Igual que el Líder de mina, para repartir el equipo en dos: firma y libera las unidades de su alcance.",
+    cancha: true,
+  },
+  {
     valor: "supervisor_ssoma",
     titulo: "Supervisor SSOMA",
     detalle: "Ingeniero de SSOMA: visto bueno y formatos. Al inicio no ve ningún módulo.",

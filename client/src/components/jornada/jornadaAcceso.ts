@@ -5,10 +5,12 @@
 //
 // Sin React, para probarlo y para que el menú pueda preguntarlo sin cargar la pantalla.
 
+import { esLider } from "../../modules/rolesDeLider";
+
 /** Los perfiles que entran por «Mi jornada»: el conductor de mina y el líder de mina. El resto sigue con
  *  la pantalla de Checklists de siempre. */
 export function usaMiJornada(rol: string | undefined | null): boolean {
-  return rol === "conductor_mina" || rol === "leader_mina";
+  return rol === "conductor_mina" || esLider(rol);
 }
 
 /** El nombre de la entrada del menú: para ellos «Mi jornada»; para los demás, el del módulo. */
