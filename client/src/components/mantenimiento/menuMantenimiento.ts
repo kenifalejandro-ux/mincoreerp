@@ -88,6 +88,22 @@ const GRUPOS: GrupoDelMenu[] = [
   },
 ];
 
+/** Las secciones que un perfil de vista restringida puede abrir; null = sin restricción. El líder ve solo su Centro y sus
+ *  Indicadores. El supervisor SSOMA ve además todo el proceso de seguridad: Checklists, las órdenes que nacen de un
+ *  checklist e IPERC (todo en consulta; el servidor decide qué órdenes). Sin Equipos, Preventivo ni Almacén. */
+export function seccionesDelPerfil(rol: string | undefined | null): readonly string[] | null {
+  if (esLider(rol)) return ["centro", "indicadores"];
+  if (rol === "supervisor_ssoma")
+    return ["centro", "indicadores", "checklists", "ordenes", "iperc"];
+  return null;
+}
+
+/** ¿Este perfil puede abrir esta sección? */
+export function puedeAbrirSeccion(rol: string | undefined | null, seccion: string): boolean {
+  const permitidas = seccionesDelPerfil(rol);
+  return permitidas === null || permitidas.includes(seccion);
+}
+
 /** Los grupos que esta persona ve: sin las entradas de módulos que no tiene y sin grupos que quedan vacíos. */
 export function gruposDelMenu(
   usuario: { modulosPermitidos: string[]; rol?: string } | null | undefined
@@ -95,11 +111,7 @@ export function gruposDelMenu(
   return GRUPOS.map((g) => ({
     ...g,
     entradas: g.entradas.filter((e) => {
-      if (
-        (esLider(usuario?.rol) || usuario?.rol === "supervisor_ssoma") &&
-        !["centro", "indicadores"].includes(e.id)
-      )
-        return false;
+      if (!puedeAbrirSeccion(usuario?.rol, e.id)) return false;
       return !e.requiereModulo || tieneModulo(usuario, e.requiereModulo);
     }),
   })).filter((g) => g.entradas.length > 0);

@@ -18,7 +18,7 @@ import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { getTenantId } from "../../server/shared/utils/request";
-import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
+import { visibilidadDeOrdenes } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { buscarEnElCatalogo } from "../repuestos/repuestos.catalogo";
 import { anotarRepuesto, quitarRepuesto, repuestosDeLaOrden } from "./ordenes_trabajo.repuestos";
@@ -80,7 +80,7 @@ router.get(
         client,
         tenantId,
         ordenId,
-        await visibilidadDe(client, tenantId, req.usuario!)
+        await visibilidadDeOrdenes(client, tenantId, req.usuario!)
       );
       return repuestosDeLaOrden(client, tenantId, ordenId);
     });

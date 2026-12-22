@@ -111,12 +111,21 @@ async function fuentesSegunPerfil(
   return { conOrdenes, conChecklists };
 }
 
-// Los perfiles de consulta no obtienen lecturas generales del ecosistema.
+// Los perfiles de consulta no obtienen lecturas generales del ecosistema. El supervisor SSOMA lee además el estado
+// del IPERC de las órdenes (es de su área; esa lectura no trae costos ni precios).
+const LECTURAS_DE_SSOMA = [
+  "/resumen",
+  "/indicadores",
+  "/recursos/iperc",
+  "/recursos/iperc/resumen",
+];
 router.use((req: Request, _res: Response, next: NextFunction) => {
   const rol = req.usuario?.rol;
+  const lecturasPermitidas =
+    rol === "supervisor_ssoma" ? LECTURAS_DE_SSOMA : ["/resumen", "/indicadores"];
   if (
     (esLider(rol) || rol === "supervisor_ssoma") &&
-    (req.method !== "GET" || !["/resumen", "/indicadores"].includes(req.path))
+    (req.method !== "GET" || !lecturasPermitidas.includes(req.path))
   ) {
     return next(new AppError(403, "Solo puedes consultar el Centro y los Indicadores de tu área"));
   }

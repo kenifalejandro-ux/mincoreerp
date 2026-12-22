@@ -45,6 +45,7 @@ import {
   gruposDelMenu,
   insigniaDe,
   modulosIntegrados,
+  puedeAbrirSeccion,
   textoDeInsignia,
   type IconoDeMenu,
 } from "./menuMantenimiento";
@@ -110,7 +111,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
   // La dirección manda al abrir: `/mantenimiento/equipos` abre Equipos.
   const [rutaInicial] = useState(() => {
     const ruta = leerRuta(window.location.pathname);
-    return vistaRestringida && ruta && !["centro", "indicadores"].includes(ruta.seccion)
+    return ruta && !puedeAbrirSeccion(usuario?.rol, ruta.seccion)
       ? { seccion: "centro" as const }
       : ruta;
   });
@@ -142,7 +143,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
     (seccion === "ordenes" && !tieneModulo(usuario, "ordenes_trabajo")) ||
     (seccion === "almacen" && !tieneModulo(usuario, "repuestos")) ||
     (seccion === "iperc" && !tieneModulo(usuario, "iperc"));
-  const restringidaParaPerfil = vistaRestringida && !["centro", "indicadores"].includes(seccion);
+  const restringidaParaPerfil = !puedeAbrirSeccion(usuario?.rol, seccion);
   const visible: SeccionDeRuta = sinModulo || restringidaParaPerfil ? "centro" : seccion;
 
   // Solo vale la última lectura pedida: una respuesta lenta de antes no pisa a la nueva.
@@ -209,22 +210,21 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
   }, []);
 
   useEffect(() => {
-    if (vistaRestringida && !["centro", "indicadores"].includes(seccion)) {
+    if (!puedeAbrirSeccion(usuario?.rol, seccion)) {
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSeccion("centro");
       publicar({ seccion: "centro" }, true);
     }
-  }, [publicar, seccion, vistaRestringida]);
+  }, [publicar, seccion, usuario?.rol]);
 
   // «Atrás» y «adelante» dentro del ecosistema. Si la dirección ya no es del ecosistema, lo atiende App.
   useEffect(() => {
     const alVolver = () => {
       const estado = leerRuta(window.location.pathname);
       if (!estado) return;
-      const seccionPermitida =
-        esLiderMina && !["centro", "indicadores"].includes(estado.seccion)
-          ? "centro"
-          : estado.seccion;
+      const seccionPermitida = !puedeAbrirSeccion(usuario?.rol, estado.seccion)
+        ? "centro"
+        : estado.seccion;
       setSeccion(seccionPermitida);
       setMenuAbierto(false);
       if (seccionPermitida !== estado.seccion) {
@@ -235,7 +235,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
     };
     window.addEventListener("popstate", alVolver);
     return () => window.removeEventListener("popstate", alVolver);
-  }, [esLiderMina, publicar]);
+  }, [usuario?.rol, publicar]);
 
   const mostrar = (destino: SeccionDeRuta) => {
     setSeccion(destino);

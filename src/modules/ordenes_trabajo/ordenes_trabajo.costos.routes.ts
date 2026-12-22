@@ -14,7 +14,7 @@ import {
 } from "../../server/schemas/ordenes_trabajo.schema";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
-import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
+import { visibilidadDeOrdenes } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
@@ -64,7 +64,7 @@ router.get(
           client,
           tenantId,
           ordenId,
-          await visibilidadDe(client, tenantId, req.usuario!)
+          await visibilidadDeOrdenes(client, tenantId, req.usuario!)
         );
         return costosDeLaOrden(client, tenantId, ordenId);
       })

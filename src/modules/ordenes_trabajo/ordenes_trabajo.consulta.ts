@@ -55,6 +55,7 @@ export function condicionDeVisibilidad(
   visibilidad: Visibilidad,
   alias = "ot"
 ): string {
+  if (visibilidad.soloDeChecklist) return `${alias}.origen = 'checklist'`;
   params.push(visibilidad.usuarioIds);
   const personas = `$${params.length}::uuid[]`;
   if (visibilidad.soloAsignadas) return `${alias}.asignado_a = ANY(${personas})`;

@@ -14,6 +14,7 @@ import {
   listarOrdenes,
   type AreaMantenimiento,
 } from "./mantenimientoApi";
+import { seccionesDelPerfil } from "./menuMantenimiento";
 import {
   consultaDeOrdenes,
   ESTADO_DE_ORDEN,
@@ -152,10 +153,13 @@ export default function OrdenesMantenimiento({
         .then(setMecanicos)
         .catch(() => setMecanicos([]));
     }
-    listarAreas()
-      .then(setAreas)
-      .catch(() => setAreas([]));
-  }, [puedeEscribir]);
+    // Las áreas son del Centro de mantenimiento: un perfil de vista restringida (SSOMA) no las pide.
+    if (seccionesDelPerfil(usuario?.rol) === null) {
+      listarAreas()
+        .then(setAreas)
+        .catch(() => setAreas([]));
+    }
+  }, [puedeEscribir, usuario?.rol]);
 
   const cambiado = useCallback(() => {
     cargar();
