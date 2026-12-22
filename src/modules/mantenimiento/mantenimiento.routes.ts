@@ -20,6 +20,7 @@ import { withTenant } from "../../server/config/database";
 import { validate, validateQuery } from "../../server/middleware/validate";
 import {
   actualizarEquipoMantenimientoSchema,
+  actualizarAreaMantenimientoSchema,
   crearAreaMantenimientoSchema,
   completarEquiposMantenimientoSchema,
   crearEquipoMantenimientoSchema,
@@ -28,6 +29,7 @@ import {
   quitarEquipoMantenimientoSchema,
   type ActualizarEquipoMantenimientoInput,
   type CompletarEquiposMantenimientoInput,
+  type ActualizarAreaMantenimientoInput,
   type CrearAreaMantenimientoInput,
   type CrearEquipoMantenimientoInput,
   type GuardarConfigMantenimientoInput,
@@ -659,6 +661,34 @@ router.post(
       contexto: contextoAuditoriaModulo(req),
     });
     res.status(201).json(area);
+  })
+);
+
+router.patch(
+  "/areas/:id(\\d+)",
+  escribe,
+  validate(actualizarAreaMantenimientoSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const cambios = req.validatedBody as ActualizarAreaMantenimientoInput;
+    const { area, campos } = await sinChoques(
+      () =>
+        withTenant(tenantId, (client) =>
+          service.actualizarArea(client, tenantId, idDe(req), cambios)
+        ),
+      `Ya hay un área llamada «${cambios.nombre}»`
+    );
+    // Solo los NOMBRES de lo que cambió; guardar lo mismo no deja rastro.
+    if (campos.length > 0) {
+      await registrarAuditoria({
+        accion: "mantenimiento.area_actualizar",
+        tenantId,
+        usuarioId: req.usuario!.id,
+        detalle: { areaId: area.id, campos },
+        contexto: contextoAuditoriaModulo(req),
+      });
+    }
+    res.json(area);
   })
 );
 

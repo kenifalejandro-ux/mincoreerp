@@ -208,11 +208,13 @@ export default function FormularioEquipo({
               className={campo}
             >
               <option value="">Sin área</option>
-              {areas.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.nombre}
-                </option>
-              ))}
+              {areas
+                .filter((a) => a.activa || String(a.id) === form.area)
+                .map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nombre}
+                  </option>
+                ))}
             </select>
           </label>
           {error && (
