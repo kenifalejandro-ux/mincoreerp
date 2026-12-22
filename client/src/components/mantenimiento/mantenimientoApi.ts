@@ -559,3 +559,60 @@ export const actualizarPlan = (id: number, cuerpo: CuerpoDelPlan & { version: nu
   conSenal("guardar el plan", () => escribir<PlanPreventivo>("PUT", `/planes/${id}`, cuerpo));
 export const quitarPlan = (id: number) =>
   conSenal("quitar el plan", () => escribir<{ ok: true }>("DELETE", `/planes/${id}`));
+
+// ── Unidades y líderes (#740) ─────────────────────────────────────────────
+
+export interface UnidadDelReparto {
+  id: number;
+  placa_codigo: string;
+  tipo: string;
+  marca: string | null;
+  modelo: string | null;
+  conductor: string | null;
+  area: string | null;
+  /** El líder a cargo; null = sin líder. */
+  lider_id: string | null;
+  /** Otros líderes que también la alcanzan, por el área entera. */
+  por_area: { id: string; nombre: string }[];
+}
+export interface LiderDelReparto {
+  id: string;
+  nombre: string;
+  unidades: number;
+}
+export interface RepartoDeUnidades {
+  lideres: LiderDelReparto[];
+  unidades: UnidadDelReparto[];
+  /** Motivos usados antes, del más reciente al más viejo. */
+  motivos: string[];
+}
+export interface TraspasoRegistrado {
+  id: number;
+  equipo_id: number;
+  placa_codigo: string;
+  de_nombre: string | null;
+  a_nombre: string | null;
+  motivo: string;
+  cambiado_por_nombre: string | null;
+  cambiado_en: string;
+}
+export interface ResultadoDeTraspaso {
+  movidas: number[];
+  sinCambio: number[];
+}
+
+export const repartoDeUnidades = () => leer<RepartoDeUnidades>("/lideres/unidades");
+export const historialDeTraspasos = (limite = 20) =>
+  leer<TraspasoRegistrado[]>(`/lideres/traspasos?limite=${limite}`);
+export const traspasarUnidades = (unidades: number[], aLiderId: string | null, motivo: string) =>
+  escribir<ResultadoDeTraspaso>("POST", "/lideres/traspasos", {
+    unidades,
+    a_leader_id: aLiderId,
+    motivo,
+  });
+export const traspasarEquipo = (deLiderId: string, aLiderId: string, motivo: string) =>
+  escribir<ResultadoDeTraspaso>("POST", "/lideres/traspasos/equipo", {
+    de_leader_id: deLiderId,
+    a_leader_id: aLiderId,
+    motivo,
+  });

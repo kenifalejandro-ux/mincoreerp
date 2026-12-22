@@ -46,6 +46,22 @@ export const crearAreaMantenimientoSchema = z.object({
 });
 export type CrearAreaMantenimientoInput = z.infer<typeof crearAreaMantenimientoSchema>;
 
+/** Pasar unidades a un líder (#740); `a_leader_id` nulo las deja sin líder. El motivo es libre. */
+export const traspasarUnidadesSchema = z.object({
+  unidades: z.array(z.number().int().positive()).min(1).max(500),
+  a_leader_id: z.string().uuid().nullable(),
+  motivo: texto(120).min(1, "Indica el motivo del cambio"),
+});
+export type TraspasarUnidadesInput = z.infer<typeof traspasarUnidadesSchema>;
+
+/** Pasar todo el equipo de un líder a otro (#740). */
+export const traspasarTodoSchema = z.object({
+  de_leader_id: z.string().uuid(),
+  a_leader_id: z.string().uuid(),
+  motivo: texto(120).min(1, "Indica el motivo del cambio"),
+});
+export type TraspasarTodoInput = z.infer<typeof traspasarTodoSchema>;
+
 /** Editar un área (#741): su nombre, o si está activa; al menos uno de los dos. */
 export const actualizarAreaMantenimientoSchema = z
   .object({

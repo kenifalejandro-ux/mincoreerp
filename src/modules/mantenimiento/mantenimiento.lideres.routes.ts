@@ -15,9 +15,13 @@ import {
   asignarTurnoSchema,
   crearTurnoMantenimientoSchema,
   guardarAlcanceLiderSchema,
+  traspasarTodoSchema,
+  traspasarUnidadesSchema,
   type AsignarTurnoInput,
   type CrearTurnoMantenimientoInput,
   type GuardarAlcanceLiderInput,
+  type TraspasarTodoInput,
+  type TraspasarUnidadesInput,
 } from "../../server/schemas/mantenimiento.schema";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
@@ -36,9 +40,32 @@ import {
   listarTurnos,
   quitarTurno,
 } from "./mantenimiento.lideres";
+import {
+  historialDeTraspasos,
+  repartoDeUnidades,
+  traspasarTodoElEquipo,
+  traspasarUnidades,
+} from "./mantenimiento.traspasos";
 
 const router = Router();
 const soloAdmin = requireRole("admin");
+
+/** Solo los ids: quién lo hizo y a qué líder pasó, sin el motivo (que queda en el historial de la empresa). */
+async function auditarTraspaso(
+  req: Request,
+  tenantId: string,
+  unidades: number[],
+  aLiderId: string | null
+) {
+  if (unidades.length === 0) return;
+  await registrarAuditoria({
+    accion: "mantenimiento.traspaso_unidades",
+    tenantId,
+    usuarioId: req.usuario!.id,
+    detalle: { unidades, aLiderId },
+    contexto: contextoAuditoriaModulo(req),
+  });
+}
 
 const uuidSchema = z.string().uuid();
 function uuidDe(req: Request): string {
@@ -140,6 +167,73 @@ router.get(
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
     res.json(await withTenant(tenantId, (client) => listarLideres(client, tenantId)));
+  })
+);
+
+// «Unidades y líderes» (#740): el reparto de las unidades, pasarlas de un líder a otro y el historial. Va ANTES de
+// «/lideres/:id/...» a propósito. Solo el administrador.
+router.get(
+  "/lideres/unidades",
+  soloAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    res.json(await withTenant(tenantId, (client) => repartoDeUnidades(client, tenantId)));
+  })
+);
+
+router.get(
+  "/lideres/traspasos",
+  soloAdmin,
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const equipoId = Number(req.query.equipo_id);
+    const limite = Math.min(Math.max(Number(req.query.limite) || 50, 1), 200);
+    res.json(
+      await withTenant(tenantId, (client) =>
+        historialDeTraspasos(client, tenantId, {
+          equipoId: Number.isInteger(equipoId) && equipoId > 0 ? equipoId : undefined,
+          limite,
+        })
+      )
+    );
+  })
+);
+
+router.post(
+  "/lideres/traspasos",
+  soloAdmin,
+  validate(traspasarUnidadesSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const cuerpo = req.validatedBody as TraspasarUnidadesInput;
+    const resultado = await withTenant(tenantId, (client) =>
+      traspasarUnidades(client, tenantId, req.usuario!.id, {
+        unidades: cuerpo.unidades,
+        aLiderId: cuerpo.a_leader_id,
+        motivo: cuerpo.motivo,
+      })
+    );
+    await auditarTraspaso(req, tenantId, resultado.movidas, cuerpo.a_leader_id);
+    res.json(resultado);
+  })
+);
+
+router.post(
+  "/lideres/traspasos/equipo",
+  soloAdmin,
+  validate(traspasarTodoSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const cuerpo = req.validatedBody as TraspasarTodoInput;
+    const resultado = await withTenant(tenantId, (client) =>
+      traspasarTodoElEquipo(client, tenantId, req.usuario!.id, {
+        deLiderId: cuerpo.de_leader_id,
+        aLiderId: cuerpo.a_leader_id,
+        motivo: cuerpo.motivo,
+      })
+    );
+    await auditarTraspaso(req, tenantId, resultado.movidas, cuerpo.a_leader_id);
+    res.json(resultado);
   })
 );
 

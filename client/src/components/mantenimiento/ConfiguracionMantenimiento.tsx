@@ -31,6 +31,7 @@ import {
 } from "./mantenimientoApi";
 import PersonalYTurnos from "./PersonalYTurnos";
 import TurnosDeMantenimiento from "./TurnosDeMantenimiento";
+import UnidadesYLideres from "./UnidadesYLideres";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
@@ -445,6 +446,7 @@ export default function ConfiguracionMantenimiento() {
         />
       )}
       {puedeConfigurar && <LideresYAlcance recargar={cambioDeTurnos + cambioDePersonal} />}
+      {puedeConfigurar && <UnidadesYLideres />}
     </div>
   );
 }
