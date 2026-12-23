@@ -23,6 +23,10 @@ import type {
   DecidirSalidaInput,
   FiltrosDeListaInput,
 } from "../../server/schemas/checklists.schema";
+import {
+  aniosDeRetencion,
+  estadoDeRetencion,
+} from "../../server/services/retencionRegistros.service";
 import { contarSinVistoBueno, ROL_SSOMA } from "../../server/services/vistoBuenoSsoma.service";
 import { quitarFotosDelChecklist } from "./checklists.fotos";
 import { ChecklistsService } from "./checklists.service";
@@ -319,6 +323,17 @@ export const ChecklistsController = {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
       let fotos: Awaited<ReturnType<typeof quitarFotosDelChecklist>> = [];
+      // Nadie elimina un checklist antes de cumplir el plazo de conservación de la empresa (#730).
+      const retencion = await withTenant(tenantId, async (client) => ({
+        estado: await estadoDeRetencion(client, tenantId, "checklists", id),
+        anios: await aniosDeRetencion(client, tenantId),
+      }));
+      if (retencion.estado === "vigente") {
+        res.status(409).json({
+          message: `Este checklist se conserva ${retencion.anios} años desde su fecha: todavía no se puede eliminar.`,
+        });
+        return;
+      }
       const eliminado = await withTenant(tenantId, async (client) => {
         const borrado = await ChecklistsService.eliminar(client, tenantId, id);
         if (borrado) fotos = await quitarFotosDelChecklist(client, tenantId, id);

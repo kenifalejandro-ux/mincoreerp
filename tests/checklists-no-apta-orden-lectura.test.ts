@@ -108,7 +108,15 @@ describe("Checklists: no apta, orden automática y lectura (E5-2)", () => {
       activo_texto: "Horno 4",
     });
 
-    // Borrar el checklist deja la orden, sin el enlace.
+    // Borrar el checklist deja la orden, sin el enlace. Solo se puede borrar uno que ya cumplió su plazo de
+    // conservación (#730): aquí el plazo de la empresa es 0 para que cuente como vencido.
+    await withTenant(empresaActual(), (c) =>
+      c.query(
+        `INSERT INTO mantenimiento_config (tenant_id, retencion_anios) VALUES ($1, 0)
+         ON CONFLICT (tenant_id) DO UPDATE SET retencion_anios = 0`,
+        [empresaActual()]
+      )
+    );
     expect((await ag.delete(`${BASE}/${primero.body.id}`)).status).toBe(200);
     expect((await ordenes(ag))[0]).toMatchObject({ origen: "checklist", checklist_id: null });
   });

@@ -33,6 +33,8 @@ export interface RegistroDeChecklist {
   de_lider: boolean;
   /** Quién y cuándo dio el visto bueno; null mientras falte. */
   visto_bueno: { firmado_en: string; por_nombre: string } | null;
+  /** Ya cumplió el plazo de conservación de la empresa: solo entonces se puede eliminar. */
+  vencido: boolean;
 }
 
 export interface PreguntaRespondida {

@@ -20,6 +20,7 @@ import type {
 import { veredictoDeAprobacion } from "./iperc.aprobacion";
 import { IpercService } from "./iperc.service";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
+import { aniosDeRetencion } from "../../server/services/retencionRegistros.service";
 
 export const IpercController = {
   async getAll(req: Request, res: Response) {
@@ -163,13 +164,14 @@ export const IpercController = {
           res.status(404).json({ message: "IPERC no encontrado" });
           return;
         }
-        // Un IPERC aprobado es el registro de que alguien evaluó y autorizó
-        // el riesgo de una tarea: es lo que se presenta en una fiscalización
-        // o después de un accidente. No se borra.
+        // Un IPERC aprobado es el registro de que alguien evaluó y autorizó el riesgo de una tarea: es lo que se
+        // presenta en una fiscalización o después de un accidente. Nadie lo elimina antes de cumplir el plazo de
+        // conservación de la empresa (20 años por defecto); después, solo el administrador.
+        const anios = await withTenant(tenantId, (client) => aniosDeRetencion(client, tenantId));
         res.status(409).json({
           message:
-            `Este IPERC está ${resultado.estadoActual} y no se puede eliminar. ` +
-            `Solo se eliminan los que siguen en borrador.`,
+            `Este IPERC está ${resultado.estadoActual} y se conserva ${anios} años desde su fecha: ` +
+            `todavía no se puede eliminar. Solo se eliminan los que siguen en borrador.`,
         });
         return;
       }

@@ -3,6 +3,7 @@
 import type { PoolClient } from "pg";
 import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pagination";
 import type { CrearIpercInput, CrearLineaBaseInput } from "../../server/schemas/iperc.schema";
+import { columnaVencido, condicionVencido } from "../../server/services/retencionRegistros.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 
 interface FilaEstadoCambiado {
@@ -63,7 +64,8 @@ export const IpercRepository = {
       SELECT i.id, i.tipo, i.fecha, i.turno, i.area_frente, i.equipo_id, e.placa_codigo,
         i.linea_base_id, i.tarea_especifica,
         i.usuario_id, u.nombre AS usuario_nombre, i.estado,
-        i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en
+        i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en,
+        ${columnaVencido("i")}
       FROM ipercs i
       JOIN usuarios u ON u.id = i.usuario_id
       LEFT JOIN equipos e ON e.id = i.equipo_id
@@ -89,7 +91,8 @@ export const IpercRepository = {
       `SELECT i.id, i.tipo, i.fecha, i.turno, i.area_frente, i.equipo_id, e.placa_codigo,
          i.linea_base_id, i.tarea_especifica,
          i.usuario_id, u.nombre AS usuario_nombre, i.estado,
-         i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en
+         i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en,
+         ${columnaVencido("i")}
        FROM ipercs i
        JOIN usuarios u ON u.id = i.usuario_id
        LEFT JOIN equipos e ON e.id = i.equipo_id
@@ -227,7 +230,8 @@ export const IpercRepository = {
     | { ok: false; motivo: "no_encontrado" | "aprobado"; estadoActual?: string }
   > {
     const result = await client.query<Record<string, unknown>>(
-      `DELETE FROM ipercs WHERE id = $1 AND tenant_id = $2 AND estado = 'borrador'
+      `DELETE FROM ipercs i WHERE i.id = $1 AND i.tenant_id = $2
+          AND (i.estado = 'borrador' OR ${condicionVencido("i")})
        RETURNING id, tipo, area_frente, turno, equipo_id, linea_base_id, tarea_especifica,
                  usuario_id, estado, creado_en`,
       [id, tenantId]

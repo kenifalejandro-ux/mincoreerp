@@ -114,7 +114,7 @@ async function entrarComo(page: Page, rol: string, autoriza: boolean) {
   });
 }
 
-test("M15: en oficina no se llena (se registra desde el celular), se elimina desde el ecosistema y la entrada suelta del menú ya no está", async ({
+test("M15: en oficina no se llena (se registra desde el celular), el checklist se conserva (no se elimina antes de su plazo) y la entrada suelta del menú ya no está", async ({
   page,
   request,
 }) => {
@@ -132,10 +132,15 @@ test("M15: en oficina no se llena (se registra desde el celular), se elimina des
   await expect(filas(page)).toContainText([activo]);
   await expect(page.getByRole("button", { name: /^Llenar checklist/ })).toHaveCount(0);
 
+  // Un checklist se conserva varios años (#730): ni el administrador lo elimina antes de su plazo.
   await abrirChecklist(page);
-  await panel(page).getByRole("button", { name: "Eliminar checklist" }).click();
+  await expect(panel(page)).toContainText("todavía no se puede eliminar");
+  await expect(panel(page).getByRole("button", { name: "Eliminar checklist" })).toHaveCount(0);
+  await panel(page)
+    .getByRole("button", { name: /^Cerrar/ })
+    .click();
   await expect(panel(page)).toHaveCount(0);
-  await expect(filas(page)).toContainText(["Sin resultados"]);
+  await expect(filas(page)).toContainText([activo]);
 
   // En el ERP, el administrador ya no tiene la entrada repetida.
   await menu(page).getByRole("button", { name: "Volver al ERP" }).click();

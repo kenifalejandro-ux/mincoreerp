@@ -275,6 +275,36 @@ export default function ConfiguracionMantenimiento() {
                   <option value="jefe">Directo al jefe de mantenimiento</option>
                 </select>
               </label>
+              <label className="flex flex-col gap-2 border-t border-slate-100 px-5 py-4">
+                <b className="text-sm text-slate-900">
+                  Conservación de checklists e IPERC
+                  <span className="ml-2 rounded-full bg-[#BADC1E] px-2 py-0.5 text-[10px] font-extrabold text-[#0A1014]">
+                    Nuevo
+                  </span>
+                </b>
+                <span className="text-xs leading-relaxed text-slate-500">
+                  Años que se guardan, contados desde su fecha. Antes de cumplirlos nadie los
+                  elimina, tampoco el administrador. Al cumplirlos pasan a «vencidos» y el
+                  administrador puede eliminarlos; nada se borra solo.
+                </span>
+                <select
+                  aria-label="Conservación de checklists e IPERC"
+                  value={config.retencion_anios}
+                  disabled={!puedeConfigurar || guardando.has("retencion_anios")}
+                  onChange={(e) => void guardar("retencion_anios", Number(e.target.value))}
+                  className="min-h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 disabled:bg-slate-50 disabled:text-slate-500"
+                >
+                  {[5, 10, 15, 20, 25, 30]
+                    .concat(config.retencion_anios)
+                    .filter((a, i, todos) => todos.indexOf(a) === i)
+                    .sort((a, b) => a - b)
+                    .map((a) => (
+                      <option key={a} value={a}>
+                        {a} años{a === 20 ? " (acordado)" : ""}
+                      </option>
+                    ))}
+                </select>
+              </label>
             </section>
 
             <section
