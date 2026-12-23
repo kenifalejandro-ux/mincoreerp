@@ -26,6 +26,7 @@ import type { UnidadParaChecklist } from "../checklists/NuevoChecklist";
 import { opcionesDeUnidad } from "../comunes/opcionesDeUnidad";
 import { SelectorBuscable } from "../comunes/SelectorBuscable";
 import FirmaDigital from "../firmas/FirmaDigital";
+import { descargarFatigaPdf } from "../mantenimiento/mantenimientoApi";
 
 type Paso = "datos" | "preguntas" | "revisar" | "enviado";
 const ORDEN: Paso[] = ["datos", "preguntas", "revisar", "enviado"];
@@ -73,6 +74,7 @@ export default function FatigaPorPasos({
   );
   const [problema, setProblema] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const [bajando, setBajando] = useState(false);
   const [enviado, setEnviado] = useState<{
     id: number | null;
     enCola: boolean;
@@ -110,6 +112,18 @@ export default function FatigaPorPasos({
     );
   const detallar = (i: number, detalle: string) =>
     setRespuestas((r) => r.map((x, k) => (k === i && x ? { ...x, detalle } : x)));
+
+  const bajarPdf = async (id: number) => {
+    setBajando(true);
+    setProblema(null);
+    try {
+      await descargarFatigaPdf(id);
+    } catch {
+      setProblema("No se pudo descargar el PDF. Inténtalo otra vez.");
+    } finally {
+      setBajando(false);
+    }
+  };
 
   const adelanto = resultadoDeFatiga(respuestas);
 
@@ -370,6 +384,18 @@ export default function FatigaPorPasos({
                 Sin señal: el test se envía solo cuando vuelva la red.
                 {puedeFirmar && " La firma se hace después, desde «Mi jornada»."}
               </p>
+            )}
+            {!enviado.enCola && enviado.id !== null && (
+              <div className="space-y-1">
+                <button
+                  type="button"
+                  disabled={bajando}
+                  onClick={() => void bajarPdf(enviado.id as number)}
+                  className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white text-base font-bold text-slate-800 disabled:opacity-60"
+                >
+                  {bajando ? "Preparando…" : "Descargar resumen en PDF"}
+                </button>
+              </div>
             )}
             {!enviado.enCola && enviado.id !== null && puedeFirmar && (
               <div className="space-y-2">
