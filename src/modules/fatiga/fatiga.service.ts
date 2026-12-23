@@ -1,0 +1,128 @@
+/** src/modules/fatiga/fatiga.service.ts
+ *
+ * Fatiga y somnolencia (#731, entrega A): el conductor (o el líder) llena el test antes de conducir; el servidor
+ * calcula si está apto, si no conduce o si pasa por evaluación médica. «Solo lo suyo» sigue las mismas reglas que los
+ * checklists (soloLoSuyo.service): el conductor ve lo suyo, el líder lo de su gente, SSOMA y el administrador todo.
+ */
+import type { PoolClient } from "pg";
+
+import type { CrearFatigaInput } from "../../server/schemas/fatiga.schema";
+import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
+import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
+import type { CursorPaginacion } from "../../server/shared/utils/pagination";
+import { resultadoDeFatiga, type ResultadoDeFatiga } from "./fatiga.formato";
+import { columnasDeFirmas, condicionSinRevision } from "./fatiga.revision";
+
+const unidadDe = (conUnidades: boolean) =>
+  conUnidades
+    ? { columna: "e.placa_codigo", join: "LEFT JOIN equipos e ON e.id = r.equipo_id" }
+    : { columna: "NULL::text AS placa_codigo", join: "" };
+
+const COLUMNAS = (conUnidades: boolean) => `
+  r.id, r.usuario_id, u.nombre AS usuario_nombre, r.equipo_id, ${unidadDe(conUnidades).columna},
+  r.activo_texto, r.formato, r.licencia, r.respuestas, r.resultado, r.creado_en,
+  ${columnasDeFirmas("r", "u")}`;
+
+export interface FiltrosDeFatiga {
+  resultado?: ResultadoDeFatiga;
+  soloSinRevision?: boolean;
+}
+
+export const FatigaService = {
+  /** Idempotente por `cliente_uuid`: el reintento de un envío cuya respuesta se perdió no duplica. */
+  crear(
+    client: PoolClient,
+    tenantId: string,
+    usuarioId: string,
+    data: CrearFatigaInput,
+    conUnidades = true
+  ) {
+    return idempotentInsert({
+      client,
+      tenantId,
+      modulo: "fatiga",
+      clienteUuid: data.cliente_uuid,
+      insertar: async () => {
+        const respuestas = data.respuestas.map((r) => ({
+          respuesta: r.respuesta,
+          detalle: r.detalle?.trim() || null,
+        }));
+        const r = await client.query<{ id: number }>(
+          `INSERT INTO fatiga_registros
+             (tenant_id, usuario_id, equipo_id, activo_texto, licencia, respuestas, resultado)
+           VALUES ($1, $2, $3, $4, $5, $6, $7)
+           RETURNING id`,
+          [
+            tenantId,
+            usuarioId,
+            data.equipo_id ?? null,
+            data.activo_texto?.trim() || null,
+            data.licencia,
+            JSON.stringify(respuestas),
+            resultadoDeFatiga(respuestas),
+          ]
+        );
+        const fila = await FatigaService.porId(client, tenantId, r.rows[0].id, conUnidades);
+        return { id: r.rows[0].id, fila: fila! };
+      },
+      recuperar: (filaId) => FatigaService.porId(client, tenantId, filaId, conUnidades),
+    });
+  },
+
+  async lista(
+    client: PoolClient,
+    tenantId: string,
+    { pageSize, cursor }: CursorPaginacion,
+    conUnidades: boolean,
+    filtros: FiltrosDeFatiga,
+    visibilidad: Visibilidad | null
+  ) {
+    const params: (string | number | string[] | number[] | null)[] = [tenantId, cursor];
+    let donde = "";
+    if (filtros.resultado) {
+      params.push(filtros.resultado);
+      donde += ` AND r.resultado = $${params.length}`;
+    }
+    if (filtros.soloSinRevision) donde += ` AND ${condicionSinRevision("r", "u")}`;
+    if (visibilidad) {
+      params.push(visibilidad.usuarioIds, visibilidad.equipoIds);
+      donde += ` AND (r.usuario_id = ANY($${params.length - 1}::uuid[]) OR r.equipo_id = ANY($${params.length}::int[]))`;
+    }
+    params.push(pageSize + 1);
+    const r = await client.query(
+      `SELECT ${COLUMNAS(conUnidades)}
+         FROM fatiga_registros r
+         JOIN usuarios u ON u.id = r.usuario_id
+         ${unidadDe(conUnidades).join}
+        WHERE r.tenant_id = $1 AND ($2::int IS NULL OR r.id < $2)${donde}
+        ORDER BY r.id DESC
+        LIMIT $${params.length}`,
+      params
+    );
+    return r.rows;
+  },
+
+  async porId(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    conUnidades: boolean,
+    visibilidad: Visibilidad | null = null
+  ) {
+    const params: (string | number | string[] | number[])[] = [tenantId, id];
+    let suyo = "";
+    if (visibilidad) {
+      params.push(visibilidad.usuarioIds, visibilidad.equipoIds);
+      suyo = ` AND (r.usuario_id = ANY($3::uuid[]) OR r.equipo_id = ANY($4::int[]))`;
+    }
+    const r = await client.query(
+      `SELECT ${COLUMNAS(conUnidades)}
+         FROM fatiga_registros r
+         JOIN usuarios u ON u.id = r.usuario_id
+         ${unidadDe(conUnidades).join}
+        WHERE r.tenant_id = $1 AND r.id = $2${suyo}`,
+      params
+    );
+    return r.rows[0] ?? null;
+  },
+};

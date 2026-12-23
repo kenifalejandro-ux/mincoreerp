@@ -47,6 +47,7 @@ const MODULO_DE_CARPETA: Record<string, string> = {
   documentos: "documentos",
   dashboard: "dashboard",
   firmas: "firmas",
+  fatiga: "fatiga",
   proveedores: "proveedores",
   mantenimiento: "mantenimiento",
 };
