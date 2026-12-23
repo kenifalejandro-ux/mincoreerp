@@ -5,7 +5,16 @@
 // estado por área. La actividad se lee aparte (ActividadDelTurno.tsx). Lo que viene de Checklists u Órdenes de trabajo solo se dibuja si la persona tiene el módulo
 // (el servidor lo manda en null si no); lo que aún no se construye ocupa su sitio con «Pronto» y no inventa
 // cifras. Las piezas están en PanelesDelCentro.tsx.
-import { CalendarClock, ClipboardCheck, Clock, Plus, Tractor, Truck, Wrench } from "lucide-react";
+import {
+  CalendarClock,
+  ClipboardCheck,
+  Clock,
+  Moon,
+  Plus,
+  Tractor,
+  Truck,
+  Wrench,
+} from "lucide-react";
 
 import ActividadDelTurno from "./ActividadDelTurno";
 import {
@@ -68,7 +77,10 @@ export default function CentroDeMantenimiento({
       ordenes?.por_conformar != null ||
       checklists?.no_aptos_hoy != null ||
       checklists?.por_autorizar != null ||
-      checklists?.sin_checklist_hoy != null);
+      checklists?.sin_checklist_hoy != null ||
+      checklists?.sin_visto_bueno != null ||
+      resumen.fatiga?.no_conducen_hoy != null ||
+      resumen.fatiga?.sin_revision != null);
   const aEquipos = () => onIr({ seccion: "equipos" });
   const aOrdenes = () => onIr({ seccion: "ordenes" });
 
@@ -232,6 +244,36 @@ export default function CentroDeMantenimiento({
               nota="Checklists pendientes"
               Icono={Clock}
               tono="amber"
+            />
+          )}
+          {checklists?.sin_visto_bueno && (
+            <Tarjeta
+              etiqueta="Checklists de líderes"
+              valor={checklists.sin_visto_bueno.total}
+              nota="Sin visto bueno de SSOMA"
+              Icono={ClipboardCheck}
+              tono="amber"
+              onClick={() => onIr({ seccion: "checklists", filtros: { sinVistoBueno: true } })}
+            />
+          )}
+          {resumen.fatiga?.no_conducen_hoy && (
+            <Tarjeta
+              etiqueta="Sin conducir hoy"
+              valor={resumen.fatiga.no_conducen_hoy.total}
+              nota="Por fatiga o evaluación médica"
+              Icono={Moon}
+              tono="red"
+              onClick={() => onIr({ seccion: "fatiga", filtros: { resultado: "alerta" } })}
+            />
+          )}
+          {resumen.fatiga?.sin_revision && (
+            <Tarjeta
+              etiqueta="Fatigas sin revisar"
+              valor={resumen.fatiga.sin_revision.total}
+              nota="Esperan una firma"
+              Icono={Moon}
+              tono="amber"
+              onClick={() => onIr({ seccion: "fatiga", filtros: { sinRevision: true } })}
             />
           )}
           {(!checklists ||

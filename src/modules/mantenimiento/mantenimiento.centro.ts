@@ -9,6 +9,7 @@
  * «Hoy» y «este mes» son los de Perú, y cuentan desde que el registro llegó al servidor: un checklist llenado
  * sin señal cuenta el día en que se envió. */
 import type { PoolClient } from "pg";
+import { condicionSinRevision } from "../../server/services/revisionFatiga.service";
 import { condicionSinVistoBueno } from "../../server/services/vistoBuenoSsoma.service";
 
 import { estadosDeUnidades, type EstadoDeUnidad, type Fuentes } from "./mantenimiento.estado";
@@ -79,6 +80,19 @@ export interface ChecklistsDelCentro {
   por_autorizar: Aviso<ChecklistDelCentro>;
   /** Checklists de líderes de la última semana que esperan el visto bueno de SSOMA (#739). */
   sin_visto_bueno: Aviso<ChecklistDelCentro>;
+}
+
+export interface CasoDeFatiga {
+  id: number;
+  persona: string;
+  resultado: "apto" | "no_conduce" | "evaluacion_medica";
+}
+
+export interface FatigaDelCentro {
+  /** Quien, según su última fatiga de hoy, no conduce o necesita evaluación médica. */
+  no_conducen_hoy: Aviso<CasoDeFatiga>;
+  /** Fatigas de la última semana que todavía no tienen la firma de revisión de arriba. */
+  sin_revision: Aviso<CasoDeFatiga>;
 }
 
 export interface AlcanceDelCentro {
@@ -303,6 +317,39 @@ async function checklistsDelCentro(
   };
 }
 
+async function fatigaDelCentro(client: PoolClient, tenantId: string): Promise<FatigaDelCentro> {
+  const filas = async (desde: string, donde: string) => {
+    const r = await client.query<CasoDeFatiga & { total: number }>(
+      `SELECT x.id::int AS id, x.persona, x.resultado, x.total
+         FROM (SELECT r.id, u.nombre AS persona, r.resultado, count(*) OVER ()::int AS total
+                 FROM ${desde}
+                WHERE r.tenant_id = $1 AND ${donde}
+                ORDER BY r.id DESC
+                LIMIT ${CASOS_POR_AVISO}) x
+        ORDER BY x.id DESC`,
+      [tenantId]
+    );
+    return {
+      total: r.rows[0]?.total ?? 0,
+      casos: r.rows.map(({ id, persona, resultado }) => ({ id, persona, resultado })),
+    };
+  };
+  return {
+    // La última de cada persona hoy: quien repite el test y sale apto ya no cuenta.
+    no_conducen_hoy: await filas(
+      `(SELECT DISTINCT ON (usuario_id) * FROM fatiga_registros
+         WHERE tenant_id = $1 AND creado_en >= ${HOY_DESDE}
+         ORDER BY usuario_id, id DESC) r
+        JOIN usuarios u ON u.id = r.usuario_id`,
+      `r.resultado <> 'apto'`
+    ),
+    sin_revision: await filas(
+      `fatiga_registros r JOIN usuarios u ON u.id = r.usuario_id`,
+      condicionSinRevision("r", "u")
+    ),
+  };
+}
+
 export async function centroDeControl(
   client: PoolClient,
   tenantId: string,
@@ -321,5 +368,6 @@ export async function centroDeControl(
     estado_por_area,
     ordenes: fuentes.conOrdenes ? await ordenesDelCentro(client, tenantId, alcance) : null,
     checklists: fuentes.conChecklists ? await checklistsDelCentro(client, tenantId, alcance) : null,
+    fatiga: fuentes.conFatiga ? await fatigaDelCentro(client, tenantId) : null,
   };
 }

@@ -13,6 +13,7 @@ import {
   Clock,
   FolderClock,
   LayoutGrid,
+  Moon,
   Package,
   Settings,
   ShieldCheck,
@@ -32,6 +33,8 @@ import type { FiltrosDeRegistros } from "./checklistsMantenimiento";
 import ChecklistsMantenimiento from "./ChecklistsMantenimiento";
 import ConfiguracionMantenimiento from "./ConfiguracionMantenimiento";
 import EquiposMantenimiento from "./EquiposMantenimiento";
+import type { FiltrosDeFatiga } from "./fatigaMantenimiento";
+import FatigaMantenimiento from "./FatigaMantenimiento";
 import { indicadoresEsNuevo, marcarIndicadoresVisto } from "./indicadoresMantenimiento";
 import IndicadoresMantenimiento from "./IndicadoresMantenimiento";
 import IpercMantenimiento from "./IpercMantenimiento";
@@ -73,6 +76,7 @@ const ICONOS: Record<IconoDeMenu, LucideIcon> = {
   centro: LayoutGrid,
   equipos: Tractor,
   checklists: ClipboardCheck,
+  fatiga: Moon,
   ordenes: Wrench,
   preventivo: Clock,
   indicadores: Sparkles,
@@ -96,6 +100,11 @@ const marcarCentroVisto = () => marcarNovedadVista(Date.now(), undefined, NOVEDA
 const NOVEDAD_CHECKLISTS = "mantenimiento-checklists-2026-11";
 const checklistsEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_CHECKLISTS);
 const marcarChecklistsVisto = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD_CHECKLISTS);
+
+/** La etiqueta «Nuevo» de Fatiga, 24 horas desde el primer clic. */
+const NOVEDAD_FATIGA = "mantenimiento-fatiga-2026-12";
+const fatigaEsNueva = () => novedadVigente(Date.now(), undefined, NOVEDAD_FATIGA);
+const marcarFatigaVista = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD_FATIGA);
 
 /** La etiqueta «Nuevo» de Órdenes de trabajo, 24 horas desde el primer clic. */
 const NOVEDAD_ORDENES = "mantenimiento-ordenes-2026-11";
@@ -131,6 +140,10 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
     filtros?: Partial<FiltrosDeRegistros>;
     veces: number;
   }>({ veces: 0 });
+  // Con qué abre Fatiga: filtros desde un aviso del Centro.
+  const [deFatiga, setDeFatiga] = useState<{ filtros?: Partial<FiltrosDeFatiga>; veces: number }>({
+    veces: 0,
+  });
   // Con qué abre Órdenes: filtros desde el Centro o la orden que se tocó en un checklist.
   const [deOrdenes, setDeOrdenes] = useState<{
     filtros?: Partial<FiltrosDeOrdenes>;
@@ -140,6 +153,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
   // Escribir la dirección de un módulo que no se tiene no abre su pantalla: se ve el Centro.
   const sinModulo =
     (seccion === "checklists" && !tieneModulo(usuario, "checklists")) ||
+    (seccion === "fatiga" && !tieneModulo(usuario, "fatiga")) ||
     (seccion === "ordenes" && !tieneModulo(usuario, "ordenes_trabajo")) ||
     (seccion === "almacen" && !tieneModulo(usuario, "repuestos")) ||
     (seccion === "iperc" && !tieneModulo(usuario, "iperc"));
@@ -269,6 +283,9 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
     } else if (destino.seccion === "checklists") {
       setDeRegistros((d) => ({ filtros: destino.filtros, veces: d.veces + 1 }));
       mostrar("checklists");
+    } else if (destino.seccion === "fatiga") {
+      setDeFatiga((d) => ({ filtros: destino.filtros, veces: d.veces + 1 }));
+      mostrar("fatiga");
     } else irA(destino.seccion);
   };
 
@@ -347,6 +364,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                       if (e.pronto) return;
                       if (e.id === "centro") marcarCentroVisto();
                       if (e.id === "checklists") marcarChecklistsVisto();
+                      if (e.id === "fatiga") marcarFatigaVista();
                       if (e.id === "ordenes") marcarOrdenesVisto();
                       if (e.id === "preventivo") marcarPreventivoVisto();
                       if (e.id === "indicadores") marcarIndicadoresVisto();
@@ -383,6 +401,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                     )}
                     {((e.id === "centro" && centroEsNuevo()) ||
                       (e.id === "checklists" && checklistsEsNuevo()) ||
+                      (e.id === "fatiga" && fatigaEsNueva()) ||
                       (e.id === "ordenes" && ordenesEsNuevo()) ||
                       (e.id === "preventivo" && preventivoEsNuevo()) ||
                       (e.id === "indicadores" && indicadoresEsNuevo()) ||
@@ -480,6 +499,13 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
               resumen={resumen}
               onCambio={cargarResumen}
               onVerOrden={(orden) => abrirOrdenes({ orden })}
+            />
+          )}
+          {visible === "fatiga" && (
+            <FatigaMantenimiento
+              key={deFatiga.veces}
+              filtrosIniciales={deFatiga.filtros}
+              onCambio={cargarResumen}
             />
           )}
           {visible === "ordenes" && (

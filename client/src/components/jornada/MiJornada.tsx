@@ -13,10 +13,12 @@ import { useCallback, useEffect, useState } from "react";
 import AbrirChecklist from "./AbrirChecklist";
 import {
   estadoDeLaFatiga,
+  fatigasDelEquipo,
   puedeEmpezarElChecklist,
   TEXTO_DEL_RESULTADO,
   type FatigaDeLaJornada,
 } from "./fatigaDeLaJornada";
+import FatigaDelEquipo from "./FatigaDelEquipo";
 import FatigaPorPasos, { type FatigaEnviada } from "./FatigaPorPasos";
 import {
   deHoy,
@@ -74,7 +76,7 @@ async function leerJornada(): Promise<ChecklistDeLaJornada[] | null> {
 /** Las fatigas del servidor (solo las suyas). null = no se pudo leer. */
 async function leerFatigas(): Promise<FatigaDeLaJornada[] | null> {
   try {
-    const res = await apiFetch("/api/erp/fatiga?pageSize=30");
+    const res = await apiFetch("/api/erp/fatiga?pageSize=50");
     if (!res.ok) return null;
     const cuerpo = await res.json();
     return Array.isArray(cuerpo.data) ? cuerpo.data : [];
@@ -142,7 +144,11 @@ export default function MiJornada() {
   const estado = estadoDeLaJornada(lista ?? []);
   const ultima = ultimaUnidad(lista ?? []);
   // Con la lista del servidor (o, sin ella, solo la que quedó en el teléfono) se sabe cómo está la fatiga de hoy.
-  const conocidas = fatigas ?? (fatigaEnCola ? [] : null);
+  // Al líder le llega también la fatiga de su equipo: para su jornada cuenta solo la suya.
+  const propias = fatigas?.filter((f) => !f.usuario_id || f.usuario_id === usuario?.id) ?? null;
+  const delEquipo =
+    fatigas && esRolDeLider(usuario?.rol) ? fatigasDelEquipo(fatigas, usuario?.id) : null;
+  const conocidas = propias ?? (fatigaEnCola ? [] : null);
   const fatigasDeHoy = conocidas ? [...conocidas, ...(fatigaEnCola ? [fatigaEnCola] : [])] : null;
   const estadoFatiga = estadoDeLaFatiga(fatigasDeHoy ?? []);
   const puedeEmpezar = puedeEmpezarElChecklist(conFatiga, fatigasDeHoy);
@@ -297,6 +303,14 @@ export default function MiJornada() {
           <b className="block">{TEXTO_DEL_RESULTADO[estadoFatiga.resultado].titulo}</b>
           <span className="text-sm">{TEXTO_DEL_RESULTADO[estadoFatiga.resultado].detalle}</span>
         </div>
+      )}
+      {conFatiga && esLider && delEquipo && (
+        <FatigaDelEquipo
+          alertasDeHoy={delEquipo.alertasDeHoy}
+          porFirmar={delEquipo.porFirmar}
+          puedeFirmar={puedeFirmar}
+          onFirmada={() => void recargar()}
+        />
       )}
       {fatigaPendiente ? (
         <button

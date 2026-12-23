@@ -33,7 +33,8 @@ export type CrearFatigaInput = z.infer<typeof crearFatigaSchema>;
 
 /** Filtros de la lista. `revision=pendiente`: lo de la última semana que todavía no tiene la revisión de arriba. */
 export const filtrosDeFatigaSchema = z.object({
-  resultado: z.enum(["apto", "no_conduce", "evaluacion_medica"]).optional(),
+  /** `alerta` = todo lo que no es «apto»: quien no conduce o necesita evaluación médica. */
+  resultado: z.enum(["apto", "no_conduce", "evaluacion_medica", "alerta"]).optional(),
   revision: z.literal("pendiente").optional(),
 });
 export type FiltrosDeFatigaInput = z.infer<typeof filtrosDeFatigaSchema>;

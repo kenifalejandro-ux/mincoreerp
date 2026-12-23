@@ -292,4 +292,65 @@ describe("Fatiga y somnolencia", () => {
     expect(await ids(adminB)).not.toContain(id);
     expect((await adminB.get(`${F}/${id}`)).status).toBe(404);
   });
+
+  it("el filtro «alerta» trae a quien no está apto", async () => {
+    const apto = (await llenar(conductor)).body.id as number;
+    const parado = (await llenar(conductor, con({ 2: { respuesta: "si" } }))).body.id as number;
+    const medica = (
+      await llenar(conductor, con({ 6: { respuesta: "si", detalle: "Dolor de muela" } }))
+    ).body.id as number;
+    const alertas = await ids(admin, "&resultado=alerta");
+    expect(alertas).toEqual(expect.arrayContaining([parado, medica]));
+    expect(alertas).not.toContain(apto);
+    expect((await admin.get(`${F}?resultado=otra`)).status).toBe(400);
+  });
+
+  describe("en el Centro de mantenimiento", () => {
+    const resumen = async (quien: Agente) =>
+      (await quien.get("/api/erp/mantenimiento/resumen")).body as {
+        fatiga: {
+          no_conducen_hoy: {
+            total: number;
+            casos: { persona: string; resultado: string }[];
+          } | null;
+          sin_revision: { total: number; casos: { persona: string }[] } | null;
+        } | null;
+      };
+
+    it("SSOMA y el administrador ven quién no conduce hoy y las fatigas sin revisar", async () => {
+      const nuevo = await persona("conductor_mina", "Conductor Centro");
+      const id = (await llenar(nuevo.ag, con({ 2: { respuesta: "si" } }))).body.id as number;
+      for (const quien of [ssoma, admin]) {
+        const f = (await resumen(quien)).fatiga!;
+        const caso = f.no_conducen_hoy!.casos.find((c) => c.persona === "Conductor Centro");
+        expect(caso?.resultado).toBe("no_conduce");
+        expect(f.sin_revision!.casos.map((c) => c.persona)).toContain("Conductor Centro");
+      }
+      expect(id).toBeGreaterThan(0);
+    });
+
+    it("quien repite el test y sale apto deja de contar como alerta; revisada deja de estar pendiente", async () => {
+      const nuevo = await persona("conductor_mina", "Conductor Repite");
+      await llenar(nuevo.ag, con({ 2: { respuesta: "si" } }));
+      const apto = (await llenar(nuevo.ag)).body.id as number;
+      const antes = (await resumen(ssoma)).fatiga!;
+      expect(antes.no_conducen_hoy!.casos.map((c) => c.persona)).not.toContain("Conductor Repite");
+      expect(antes.sin_revision!.casos.map((c) => c.persona)).toContain("Conductor Repite");
+
+      // Un líder con ese conductor en su alcance la revisa.
+      const l = await persona("leader_mina", "Líder Centro");
+      const alcance = await admin
+        .put(`/api/erp/mantenimiento/lideres/${l.id}/alcance`)
+        .send({ reglas: [{ tipo: "persona", id: nuevo.id }] });
+      expect(alcance.status).toBe(200);
+      expect((await firmar(l.ag, "fatiga_revision", apto)).status).toBe(201);
+      const despues = (await resumen(ssoma)).fatiga!;
+      expect(despues.sin_revision!.total).toBeLessThan(antes.sin_revision!.total);
+    });
+
+    it("el líder y quien no tiene Fatiga no ven este bloque", async () => {
+      expect((await resumen(lider)).fatiga ?? null).toBeNull();
+      expect((await resumen(jefe)).fatiga ?? null).toBeNull();
+    });
+  });
 });

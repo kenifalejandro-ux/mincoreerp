@@ -6,8 +6,22 @@
  */
 import { describe, it, expect } from "vitest";
 
+import { avisosDelCentro } from "../client/src/components/mantenimiento/centroDeMantenimiento";
+import {
+  consultaDeFatiga,
+  estadoDeRevision,
+  SIN_FILTROS_DE_FATIGA,
+} from "../client/src/components/mantenimiento/fatigaMantenimiento";
+import type { ResumenMantenimiento } from "../client/src/components/mantenimiento/mantenimientoApi";
+import {
+  esSeccion,
+  gruposDelMenu,
+  puedeAbrirSeccion,
+} from "../client/src/components/mantenimiento/menuMantenimiento";
+import { leerRuta, rutaDe } from "../client/src/components/mantenimiento/rutaMantenimiento";
 import {
   estadoDeLaFatiga,
+  fatigasDelEquipo,
   faltaEnLaPregunta,
   LICENCIAS,
   PREGUNTAS_DE_FATIGA,
@@ -98,5 +112,114 @@ describe("sin señal", () => {
     expect(moduloParaEncolar("/api/erp/fatiga?x=1", "POST")).toBe("fatiga");
     // Las lecturas no se encolan.
     expect(moduloParaEncolar("/api/erp/fatiga", "GET")).toBeNull();
+  });
+});
+
+describe("lo que ve el líder de su equipo", () => {
+  const ahora = new Date("2026-12-23T15:00:00Z");
+  const hoy = "2026-12-23T13:00:00Z";
+  const f = (extra: object) => ({
+    id: 1,
+    resultado: "apto" as const,
+    creado_en: hoy,
+    usuario_id: "u1",
+    usuario_nombre: "Ana",
+    revisa: "lider" as const,
+    revision: null,
+    ...extra,
+  });
+
+  it("las alertas son lo último de cada persona hoy, sin contar lo del propio líder", () => {
+    const lista = [
+      f({ id: 1, resultado: "no_conduce", creado_en: "2026-12-23T12:00:00Z" }),
+      f({ id: 2, usuario_id: "u2", usuario_nombre: "Beto", resultado: "evaluacion_medica" }),
+      f({ id: 3, usuario_id: "yo", usuario_nombre: "Yo", resultado: "no_conduce" }),
+      // Ana repitió el test y salió apta: ya no es alerta.
+      f({ id: 4, resultado: "apto", creado_en: "2026-12-23T14:00:00Z" }),
+    ];
+    const { alertasDeHoy } = fatigasDelEquipo(lista, "yo", ahora);
+    expect(alertasDeHoy.map((a) => a.usuario_nombre)).toEqual(["Beto"]);
+  });
+
+  it("por firmar: lo de su gente que revisa un líder y todavía no tiene revisión", () => {
+    const lista = [
+      f({ id: 1 }),
+      f({ id: 2, revision: { firmado_en: hoy, por_nombre: "Otro líder" } }),
+      f({ id: 3, usuario_id: "yo", usuario_nombre: "Yo", revisa: "ssoma" }),
+      f({ id: 4, usuario_id: "u9", revisa: "ssoma" }),
+    ];
+    expect(fatigasDelEquipo(lista, "yo", ahora).porFirmar.map((x) => x.id)).toEqual([1]);
+  });
+});
+
+describe("Fatiga en el escritorio", () => {
+  it("pide solo lo que se filtró", () => {
+    expect(consultaDeFatiga(SIN_FILTROS_DE_FATIGA, null)).toBe("?pageSize=25");
+    expect(
+      Object.fromEntries(
+        new URLSearchParams(consultaDeFatiga({ resultado: "alerta", sinRevision: true }, 40))
+      )
+    ).toEqual({ pageSize: "25", resultado: "alerta", revision: "pendiente", cursor: "40" });
+  });
+
+  it("dice quién falta por revisar según de quién es la fatiga", () => {
+    expect(estadoDeRevision({ revisa: "lider", revision: null })).toEqual({
+      dada: false,
+      texto: "Pendiente del líder",
+    });
+    expect(estadoDeRevision({ revisa: "ssoma", revision: null }).texto).toBe("Pendiente de SSOMA");
+    expect(
+      estadoDeRevision({
+        revisa: "ssoma",
+        revision: { firmado_en: "2026-12-23T10:00:00Z", por_nombre: "Ing. Rojas" },
+      })
+    ).toEqual({ dada: true, texto: "Revisó Ing. Rojas" });
+  });
+
+  it("la sección existe en la dirección y en el menú del supervisor SSOMA, no en el del líder", () => {
+    expect(rutaDe({ seccion: "fatiga" })).toBe("/mantenimiento/fatiga");
+    expect(leerRuta("/mantenimiento/fatiga")).toEqual({ seccion: "fatiga" });
+    expect(esSeccion("fatiga")).toBe(true);
+    expect(puedeAbrirSeccion("supervisor_ssoma", "fatiga")).toBe(true);
+    expect(puedeAbrirSeccion("leader_mina", "fatiga")).toBe(false);
+    const conModulo = { modulosPermitidos: ["fatiga", "mantenimiento"], rol: "supervisor_ssoma" };
+    const entradas = gruposDelMenu(conModulo).flatMap((g) => g.entradas.map((e) => e.id));
+    expect(entradas).toContain("fatiga");
+    const sinModulo = { modulosPermitidos: ["mantenimiento"], rol: "supervisor_ssoma" };
+    expect(gruposDelMenu(sinModulo).flatMap((g) => g.entradas.map((e) => e.id))).not.toContain(
+      "fatiga"
+    );
+  });
+
+  it("el Centro avisa de quién no conduce y de lo que falta revisar, y lleva a la lista filtrada", () => {
+    const nada = { total: 0, casos: [] };
+    const resumen = {
+      sin_area: 0,
+      por_importar: 0,
+      ordenes: null,
+      checklists: null,
+      fatiga: {
+        no_conducen_hoy: {
+          total: 2,
+          casos: [
+            { id: 1, persona: "Ana", resultado: "no_conduce" },
+            { id: 2, persona: "Beto", resultado: "evaluacion_medica" },
+          ],
+        },
+        sin_revision: { total: 1, casos: [{ id: 1, persona: "Ana", resultado: "no_conduce" }] },
+      },
+    } as unknown as ResumenMantenimiento;
+    const avisos = avisosDelCentro(resumen);
+    expect(avisos.map((a) => a.id)).toEqual(["fatiga-no-conducen", "fatiga-sin-revision"]);
+    expect(avisos[0]).toMatchObject({
+      tono: "red",
+      titulo: "2 personas sin conducir hoy por fatiga",
+      detalle: "Ana (no conduce); Beto (evaluación médica)",
+      destino: { seccion: "fatiga", filtros: { resultado: "alerta" } },
+    });
+    expect(avisos[1].destino).toEqual({ seccion: "fatiga", filtros: { sinRevision: true } });
+    expect(
+      avisosDelCentro({ ...resumen, fatiga: { no_conducen_hoy: nada, sin_revision: nada } })
+    ).toEqual([]);
   });
 });

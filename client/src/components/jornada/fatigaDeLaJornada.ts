@@ -136,6 +136,34 @@ export interface FatigaDeLaJornada {
   id?: number;
   resultado: ResultadoDeFatiga;
   creado_en: string;
+  /** Quién la llenó. Las del propio test vienen sin esto (solo se leen las suyas); al líder le llegan también las de
+   *  su equipo. */
+  usuario_id?: string;
+  usuario_nombre?: string;
+  /** Quién la revisa y si ya lo hizo (solo en lo que llega del servidor). */
+  revisa?: "lider" | "ssoma";
+  revision?: { firmado_en: string; por_nombre: string } | null;
+}
+
+/** Las fatigas que el líder tiene por delante: las de su gente de hoy que no están aptas (la última de cada
+ *  persona) y las de la última semana que esperan su firma. Lo suyo no cuenta: su fatiga la revisa SSOMA. */
+export function fatigasDelEquipo(
+  lista: readonly FatigaDeLaJornada[],
+  miId: string | undefined,
+  ahora: Date = new Date()
+): { alertasDeHoy: FatigaDeLaJornada[]; porFirmar: FatigaDeLaJornada[] } {
+  const ajenas = lista.filter((f) => f.usuario_id && f.usuario_id !== miId);
+  const hoy = diaEnLima(ahora);
+  const ultimaDeCadaUno = new Map<string, FatigaDeLaJornada>();
+  for (const f of [...ajenas].sort(
+    (a, b) => new Date(a.creado_en).getTime() - new Date(b.creado_en).getTime()
+  )) {
+    if (diaEnLima(f.creado_en) === hoy) ultimaDeCadaUno.set(f.usuario_id as string, f);
+  }
+  return {
+    alertasDeHoy: [...ultimaDeCadaUno.values()].filter((f) => f.resultado !== "apto"),
+    porFirmar: ajenas.filter((f) => f.revisa === "lider" && !f.revision),
+  };
 }
 
 export interface EstadoDeLaFatiga {

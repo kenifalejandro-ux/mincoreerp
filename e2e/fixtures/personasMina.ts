@@ -7,6 +7,8 @@ import { randomBytes } from "node:crypto";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 
 export interface PersonaDeMina {
+  /** El id de la cuenta, por si hace falta darle un alcance o buscarla. */
+  id: string;
   dni: string;
   password: string;
   nombre: string;
@@ -28,7 +30,8 @@ export async function crearPersonaDeMina(
     data: { nombre, dni, password, rol },
   });
   expect(alta.status(), await alta.text()).toBe(201);
-  return { dni, password, nombre };
+  const { id } = (await alta.json()) as { id: string };
+  return { id, dni, password, nombre };
 }
 
 /** Abre una ventana aparte, entra con la clave temporal (cambio obligatorio) y espera a su menú. */
