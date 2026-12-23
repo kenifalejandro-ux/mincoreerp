@@ -11,6 +11,7 @@ import {
   crearLineaBaseSchema,
 } from "../../server/schemas/iperc.schema";
 import { IpercController } from "./iperc.controller";
+import pdfRouter from "./iperc.pdf.routes";
 import { listarUnidadesParaElegir } from "../equipos/unidadesParaElegir";
 
 const router = Router();
@@ -39,6 +40,9 @@ router.delete(
 // Las unidades para elegir en el formulario: vienen del maestro (Flota o Mantenimiento), no de
 // `/api/erp/equipos`. ANTES de "/:id" para que "unidades" no se tome por un id.
 router.get("/unidades", asyncHandler(listarUnidadesParaElegir));
+
+// Resúmenes en PDF (#756). ANTES de "/:id".
+router.use(pdfRouter);
 
 // Continuo / Específico (ver campo `tipo`)
 router.get("/", asyncHandler(IpercController.getAll));

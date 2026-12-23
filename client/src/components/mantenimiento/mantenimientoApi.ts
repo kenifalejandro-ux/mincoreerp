@@ -710,3 +710,12 @@ export const descargarResumenDeChecklistsPdf = (desde: string, hasta: string) =>
     `/api/erp/checklists/resumen/pdf?desde=${desde}&hasta=${hasta}`,
     `checklists-${desde}-${hasta}.pdf`
   );
+
+// ── IPERC: resúmenes en PDF (#756) ─────────────────────────────────────
+export const descargarIpercPdf = (id: number) =>
+  bajarPdf(`/api/erp/iperc/${id}/pdf`, `iperc-${id}.pdf`);
+export const descargarResumenDeIpercsPdf = (desde: string, hasta: string) =>
+  bajarPdf(
+    `/api/erp/iperc/resumen/pdf?desde=${desde}&hasta=${hasta}`,
+    `iperc-${desde}-${hasta}.pdf`
+  );

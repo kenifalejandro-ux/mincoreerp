@@ -79,6 +79,35 @@ export const IpercRepository = {
     return result.rows;
   },
 
+  /** Los IPERC de un rango de días (día de Lima, ambos extremos), para el resumen en PDF. */
+  async rango(
+    client: PoolClient,
+    tenantId: string,
+    desde: string,
+    hasta: string,
+    visibilidad: Visibilidad | null = null
+  ) {
+    const params: (string | number | string[] | number[] | null)[] = [tenantId, desde, hasta];
+    const suyo = visibilidad ? ` AND ${condicionDeVisibilidad(params, visibilidad)}` : "";
+    const r = await client.query(
+      `SELECT i.id, i.tipo, i.fecha, i.turno, i.area_frente, e.placa_codigo, i.tarea_especifica,
+              u.nombre AS usuario_nombre, i.estado, ap.nombre AS aprobado_por_nombre, i.aprobado_en,
+              i.creado_en,
+              (SELECT count(*)::int FROM iperc_items x
+                WHERE x.iperc_id = i.id AND x.tenant_id = i.tenant_id) AS peligros
+         FROM ipercs i
+         JOIN usuarios u ON u.id = i.usuario_id
+         LEFT JOIN equipos e ON e.id = i.equipo_id
+         LEFT JOIN usuarios ap ON ap.id = i.aprobado_por
+        WHERE i.tenant_id = $1
+          AND (i.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN $2::date AND $3::date${suyo}
+        ORDER BY i.creado_en
+        LIMIT 1000`,
+      params
+    );
+    return r.rows;
+  },
+
   async findById(
     client: PoolClient,
     tenantId: string,

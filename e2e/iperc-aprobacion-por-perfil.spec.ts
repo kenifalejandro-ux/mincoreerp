@@ -72,6 +72,12 @@ test("el líder aprueba el IPERC de su unidad y el supervisor SSOMA aprueba cual
     await expect(
       fila(a.pagina, `Frente suyo ${m}`).getByRole("button", { name: "Aprobar" })
     ).toHaveCount(0);
+    // Cada IPERC se baja en PDF desde su fila (#756).
+    const delIperc = a.pagina.waitForEvent("download");
+    await fila(a.pagina, `Frente suyo ${m}`)
+      .getByRole("button", { name: /Descargar el PDF/ })
+      .click();
+    expect((await delIperc).suggestedFilename()).toMatch(/^iperc-\d+\.pdf$/);
   } finally {
     await a.contexto.close();
   }
@@ -87,7 +93,38 @@ test("el líder aprueba el IPERC de su unidad y el supervisor SSOMA aprueba cual
     await expect(fila(b.pagina, `Frente ajeno ${m}`).getByText("aprobado")).toBeVisible({
       timeout: 20_000,
     });
+    // SSOMA baja el resumen del día (#756).
+    const delDia = b.pagina.waitForEvent("download");
+    await b.pagina.getByRole("button", { name: "Resumen en PDF" }).click();
+    expect((await delDia).suggestedFilename()).toMatch(/^iperc-\d{4}-\d{2}-\d{2}-/);
   } finally {
     await b.contexto.close();
   }
+});
+
+test("al terminar el llenado del IPERC aparece su resumen con el PDF para descargar", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await crearEmpresaSola(request, ["iperc", "mantenimiento"], "iperc-resumen");
+  await entrarPorPrimeraVez(page, empresa, page.getByRole("button", { name: "IPERC" }).first());
+  const m = marca();
+  await page.getByRole("button", { name: "IPERC" }).first().click();
+  await page.getByRole("button", { name: "Nuevo IPERC" }).click();
+  await page.locator("#iperc-area-frente").fill(`Frente resumen ${m}`);
+  await page.getByPlaceholder("Etapa/actividad").fill("Traslado");
+  await page.getByPlaceholder("Peligro").fill("Vuelco");
+  await page.getByPlaceholder("Riesgo").fill("Lesión");
+  await page.getByPlaceholder("Medidas de control").fill("Cinturón");
+  await page.getByRole("button", { name: "Registrar IPERC" }).click();
+
+  const resumen = page.getByRole("dialog", { name: "IPERC registrado" });
+  await expect(resumen).toContainText(`Frente resumen ${m}`, { timeout: 20_000 });
+  const descarga = page.waitForEvent("download");
+  await resumen.getByRole("button", { name: "Descargar resumen en PDF" }).click();
+  expect((await descarga).suggestedFilename()).toMatch(/^iperc-\d+\.pdf$/);
+  await resumen.getByRole("button", { name: "Cerrar" }).click();
+  await expect(resumen).toHaveCount(0);
+  await expect(fila(page, `Frente resumen ${m}`)).toBeVisible();
 });
