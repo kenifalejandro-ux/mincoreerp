@@ -6,6 +6,7 @@ import { ArrowRight } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import { cuandoFue } from "./actividadDelTurno";
+import BotonPdf from "./BotonPdf";
 import { TONOS } from "./centroDeMantenimiento";
 import {
   consecuencia,
@@ -15,7 +16,7 @@ import {
   type DetalleDeChecklist,
   type PreguntaRespondida,
 } from "./checklistsMantenimiento";
-import { leerRegistro } from "./mantenimientoApi";
+import { descargarChecklistPdf, leerRegistro } from "./mantenimientoApi";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
@@ -121,6 +122,7 @@ export default function PanelDeChecklist({
             <p className="mt-1 break-words text-sm text-slate-600">
               {unidadDelRegistro(c)} · {c.usuario_nombre} · {cuandoFue(c.creado_en)}
             </p>
+            <BotonPdf etiqueta="Descargar PDF" onClick={() => descargarChecklistPdf(c.id)} />
           </header>
 
           <section

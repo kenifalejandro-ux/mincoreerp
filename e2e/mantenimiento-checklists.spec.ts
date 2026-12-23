@@ -136,10 +136,17 @@ test("M15: en oficina no se llena (se registra desde el celular), el checklist s
   await abrirChecklist(page);
   await expect(panel(page)).toContainText("todavía no se puede eliminar");
   await expect(panel(page).getByRole("button", { name: "Eliminar checklist" })).toHaveCount(0);
+  // El resumen se baja en PDF: el de este checklist y el del día (#755).
+  const delChecklist = page.waitForEvent("download");
+  await panel(page).getByRole("button", { name: "Descargar PDF" }).click();
+  expect((await delChecklist).suggestedFilename()).toMatch(/^checklist-\d+\.pdf$/);
   await panel(page)
     .getByRole("button", { name: /^Cerrar/ })
     .click();
   await expect(panel(page)).toHaveCount(0);
+  const delDia = page.waitForEvent("download");
+  await page.getByRole("button", { name: "Resumen en PDF" }).click();
+  expect((await delDia).suggestedFilename()).toMatch(/^checklists-\d{4}-\d{2}-\d{2}-/);
   await expect(filas(page)).toContainText([activo]);
 
   // En el ERP, el administrador ya no tiene la entrada repetida.

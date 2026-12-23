@@ -36,6 +36,7 @@ import { comprimirImagen } from "../combustible/comprimirImagen";
 import { opcionesDeUnidad } from "../comunes/opcionesDeUnidad";
 import { SelectorBuscable } from "../comunes/SelectorBuscable";
 import FirmaDigital from "../firmas/FirmaDigital";
+import { descargarChecklistPdf } from "../mantenimiento/mantenimientoApi";
 
 type Paso = "datos" | "preguntas" | "revisar" | "enviado";
 const ORDEN: Paso[] = ["datos", "preguntas", "revisar", "enviado"];
@@ -88,6 +89,7 @@ export default function ChecklistPorPasos({
   const [problema, setProblema] = useState<string | null>(null);
   const [cargando, setCargando] = useState(false);
   const [guardando, setGuardando] = useState(false);
+  const [bajando, setBajando] = useState(false);
   const [enviado, setEnviado] = useState<{
     /** El id del checklist, si quedó registrado con señal: solo entonces se puede firmar aquí. */
     id: number | null;
@@ -148,6 +150,18 @@ export default function ChecklistPorPasos({
 
   const faltanRespuestas = criticasSinResponder(preguntas, respuestas);
   const faltanFotos = criticasSinFoto(preguntas, respuestas, fotos);
+
+  const bajarPdf = async (id: number) => {
+    setBajando(true);
+    setProblema(null);
+    try {
+      await descargarChecklistPdf(id);
+    } catch {
+      setProblema("No se pudo descargar el PDF. Inténtalo otra vez.");
+    } finally {
+      setBajando(false);
+    }
+  };
 
   const enviar = async () => {
     if (guardando || !plantilla) return;
@@ -490,6 +504,16 @@ export default function ChecklistPorPasos({
             <p role="status" className="text-base text-slate-700">
               {enviado.texto}
             </p>
+            {enviado.id !== null && (
+              <button
+                type="button"
+                disabled={bajando}
+                onClick={() => void bajarPdf(enviado.id as number)}
+                className="min-h-[48px] w-full rounded-xl border border-slate-300 bg-white text-base font-bold text-slate-800 disabled:opacity-60"
+              >
+                {bajando ? "Preparando…" : "Descargar resumen en PDF"}
+              </button>
+            )}
             {enviado.id !== null && puedeFirmar && (
               <FirmaDigital registroTipo="checklist" registroId={String(enviado.id)} />
             )}

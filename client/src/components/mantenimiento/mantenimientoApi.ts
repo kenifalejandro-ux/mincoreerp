@@ -684,7 +684,7 @@ export const leerFatiga = async (id: number) => {
 };
 
 /** Baja un PDF de la fatiga (el de un test o el resumen de un rango) como archivo. */
-async function bajarPdf(ruta: string, nombre: string) {
+export async function bajarPdf(ruta: string, nombre: string) {
   const res = await apiFetch(ruta);
   if (!res.ok) throw new Error(await mensajeDeError(res));
   const url = URL.createObjectURL(await res.blob());
@@ -700,4 +700,13 @@ export const descargarResumenDeFatigaPdf = (desde: string, hasta: string) =>
   bajarPdf(
     `/api/erp/fatiga/resumen/pdf?desde=${desde}&hasta=${hasta}`,
     `fatiga-${desde}-${hasta}.pdf`
+  );
+
+// ── Checklists: resúmenes en PDF (#755) ────────────────────────────────
+export const descargarChecklistPdf = (id: number) =>
+  bajarPdf(`/api/erp/checklists/${id}/pdf`, `checklist-${id}.pdf`);
+export const descargarResumenDeChecklistsPdf = (desde: string, hasta: string) =>
+  bajarPdf(
+    `/api/erp/checklists/resumen/pdf?desde=${desde}&hasta=${hasta}`,
+    `checklists-${desde}-${hasta}.pdf`
   );
