@@ -8,6 +8,7 @@ import type {
   RegistroDeChecklist,
 } from "./checklistsMantenimiento";
 import type { CostosDeLaOrden } from "./costosDeOrden";
+import type { RegistroDeFatiga } from "./fatigaMantenimiento";
 import type { FilaDeFormato } from "./formatosMantenimiento";
 import {
   consultaDe,
@@ -210,6 +211,8 @@ export interface ResumenMantenimiento {
   ordenes: OrdenesDelCentro | null;
   /** null si la persona no tiene Checklists. */
   checklists: ChecklistsDelCentro | null;
+  /** null si la persona no tiene Fatiga. */
+  fatiga?: FatigaDelCentro | null;
   vista_lider_resumida: boolean;
 }
 
@@ -248,6 +251,17 @@ export interface ChecklistDelCentro {
   id: number;
   unidad: string | null;
   fallas: string | null;
+}
+export interface CasoDeFatiga {
+  id: number;
+  persona: string;
+  resultado: "apto" | "no_conduce" | "evaluacion_medica";
+}
+export interface FatigaDelCentro {
+  /** Quien, según su última fatiga de hoy, no conduce o necesita evaluación médica. */
+  no_conducen_hoy: Aviso<CasoDeFatiga> | null;
+  /** Fatigas de la última semana que todavía no tienen la firma de revisión. */
+  sin_revision: Aviso<CasoDeFatiga> | null;
 }
 export interface ChecklistsDelCentro {
   hechos_hoy: number | null;
@@ -324,6 +338,8 @@ export const CIFRAS_CENTRO_CONFIG = [
   { clave: "salidas_por_autorizar", nombre: "Salidas por autorizar" },
   { clave: "ordenes_de_checklist", nombre: "Órdenes originadas en checklist" },
   { clave: "checklists_sin_visto_bueno", nombre: "Checklists de líderes sin visto bueno" },
+  { clave: "fatiga_no_conducen", nombre: "Quién no conduce hoy por fatiga" },
+  { clave: "fatiga_sin_revision", nombre: "Fatigas sin revisar" },
 ] as const;
 export type ClaveCifraCentro = (typeof CIFRAS_CENTRO_CONFIG)[number]["clave"];
 export type AreaCifraCentro = "mecanica" | "ssoma";
@@ -650,3 +666,19 @@ export const traspasarEquipo = (
   });
 export const cancelarRegreso = (traspasoId: number) =>
   escribir<{ ok: true }>("POST", `/lideres/traspasos/${traspasoId}/cancelar-regreso`, {});
+
+// ── Fatiga (datos del módulo Fatiga) ────────────────────────────────────
+export const listarFatigas = async (consulta: string) => {
+  const res = await apiFetch(`/api/erp/fatiga${consulta}`);
+  if (!res.ok) throw new Error(await mensajeDeError(res));
+  const r = (await res.json()) as {
+    data: RegistroDeFatiga[];
+    pagination: { nextCursor: number | null; hasMore: boolean };
+  };
+  return { filas: r.data, siguiente: r.pagination.hasMore ? r.pagination.nextCursor : null };
+};
+export const leerFatiga = async (id: number) => {
+  const res = await apiFetch(`/api/erp/fatiga/${id}`);
+  if (!res.ok) throw new Error(await mensajeDeError(res));
+  return (await res.json()) as RegistroDeFatiga;
+};

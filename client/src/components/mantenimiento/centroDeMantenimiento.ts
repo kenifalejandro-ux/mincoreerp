@@ -4,6 +4,7 @@
 // órdenes del mes. Un bloque en `null` es un módulo que la persona no tiene: no aparece, no vale cero.
 import type { FiltrosDeRegistros } from "./checklistsMantenimiento";
 import { ESTADOS, SIN_AREA } from "./equiposMantenimiento";
+import type { FiltrosDeFatiga } from "./fatigaMantenimiento";
 import type { AreaDelCentro, Aviso, ResumenMantenimiento } from "./mantenimientoApi";
 import { SIN_ASIGNAR, type FiltrosDeOrdenes } from "./ordenesMantenimiento";
 
@@ -48,6 +49,7 @@ export const notaDeSinChecklist = (faltan: number) =>
 export type DestinoDelCentro =
   | { seccion: "equipos" }
   | { seccion: "checklists"; filtros?: Partial<FiltrosDeRegistros> }
+  | { seccion: "fatiga"; filtros?: Partial<FiltrosDeFatiga> }
   | { seccion: "ordenes"; filtros?: Partial<FiltrosDeOrdenes> };
 
 export interface AvisoDelCentro {
@@ -75,7 +77,10 @@ const unidadYFallas = (c: { unidad: string | null; fallas: string | null }) =>
 /** Lo que pide atención, de lo más urgente a lo administrativo. `puedeAsignar`: la persona puede cambiar
  *  órdenes; quien solo mira recibe «Ver órdenes». */
 export function avisosDelCentro(
-  resumen: Pick<ResumenMantenimiento, "sin_area" | "por_importar" | "ordenes" | "checklists">,
+  resumen: Pick<
+    ResumenMantenimiento,
+    "sin_area" | "por_importar" | "ordenes" | "checklists" | "fatiga"
+  >,
   puedeAsignar = false
 ): AvisoDelCentro[] {
   const avisos: AvisoDelCentro[] = [];
@@ -127,6 +132,34 @@ export function avisosDelCentro(
       detalle: nombrar(ck.no_aptos_hoy, unidadYFallas, "; "),
       accion: "Ver checklists",
       destino: { seccion: "checklists", filtros: { resultado: "no_apta" } },
+    });
+  }
+  const fat = resumen.fatiga;
+  if (fat?.no_conducen_hoy && fat.no_conducen_hoy.total > 0) {
+    avisos.push({
+      id: "fatiga-no-conducen",
+      icono: "reloj",
+      tono: fat.no_conducen_hoy.casos.some((c) => c.resultado === "no_conduce") ? "red" : "amber",
+      titulo: `${plural(fat.no_conducen_hoy.total, "persona", "personas")} sin conducir hoy por fatiga`,
+      detalle: nombrar(
+        fat.no_conducen_hoy,
+        (c) =>
+          `${c.persona} (${c.resultado === "no_conduce" ? "no conduce" : "evaluación médica"})`,
+        "; "
+      ),
+      accion: "Ver fatiga",
+      destino: { seccion: "fatiga", filtros: { resultado: "alerta" } },
+    });
+  }
+  if (fat?.sin_revision && fat.sin_revision.total > 0) {
+    avisos.push({
+      id: "fatiga-sin-revision",
+      icono: "checklist",
+      tono: "amber",
+      titulo: `${plural(fat.sin_revision.total, "fatiga", "fatigas")} sin revisar`,
+      detalle: nombrar(fat.sin_revision, (c) => c.persona, ", "),
+      accion: "Ver fatiga",
+      destino: { seccion: "fatiga", filtros: { sinRevision: true } },
     });
   }
   if (ck?.por_autorizar && ck.por_autorizar.total > 0) {

@@ -86,6 +86,7 @@ const cifrasDeChecklists: CifraCentro[] = [
   "salidas_por_autorizar",
   "checklists_sin_visto_bueno",
 ];
+const cifrasDeFatiga: CifraCentro[] = ["fatiga_no_conducen", "fatiga_sin_revision"];
 const areasPermitidasDe = (rol: string | undefined) =>
   perfilesConArea.has(rol ?? "") ? areasDePerfil(rol) : undefined;
 const visiblePara = (
@@ -108,11 +109,14 @@ async function fuentesSegunPerfil(
     areas === null ||
     cifrasDeChecklists.some((c) => visiblePara(c, areas, areasPorCifra)) ||
     visiblePara("estado_unidades", areas, areasPorCifra);
-  const [conOrdenes, conChecklists] = await Promise.all([
+  const necesitaFatiga =
+    areas === null || cifrasDeFatiga.some((c) => visiblePara(c, areas, areasPorCifra));
+  const [conOrdenes, conChecklists, conFatiga] = await Promise.all([
     necesitaOrdenes ? empresaTieneModulo(client, tenantId, "ordenes_trabajo") : false,
     necesitaChecklists ? empresaTieneModulo(client, tenantId, "checklists") : false,
+    necesitaFatiga ? empresaTieneModulo(client, tenantId, "fatiga") : false,
   ]);
-  return { conOrdenes, conChecklists };
+  return { conOrdenes, conChecklists, conFatiga };
 }
 
 // Los perfiles de consulta no obtienen lecturas generales del ecosistema. El supervisor SSOMA lee además el estado
@@ -184,6 +188,8 @@ const idDe = (req: Request) => Number(req.params.id);
 const fuentesDe = (req: Request) => ({
   conOrdenes: tieneModulo(req.usuario, "ordenes_trabajo"),
   conChecklists: !esLider(req.usuario?.rol) && tieneModulo(req.usuario, "checklists"),
+  // La fatiga del equipo del líder la ve él en «Mi jornada»; el Centro es de quien la supervisa.
+  conFatiga: !esLider(req.usuario?.rol) && tieneModulo(req.usuario, "fatiga"),
 });
 
 type ResumenCentroServidor = Awaited<ReturnType<MantenimientoService["resumen"]>>;
@@ -248,8 +254,21 @@ function filtrarResumenCentro(
             : null,
       }
     : null;
+  const fatiga = resumen.fatiga
+    ? {
+        no_conducen_hoy:
+          mostrar("fatiga_no_conducen") && !vistaLiderResumida
+            ? resumen.fatiga.no_conducen_hoy
+            : null,
+        sin_revision:
+          mostrar("fatiga_sin_revision") && !vistaLiderResumida
+            ? resumen.fatiga.sin_revision
+            : null,
+      }
+    : null;
   return {
     ...resumen,
+    fatiga,
     meta_disponibilidad: mostrar("disponibilidad") ? resumen.meta_disponibilidad : null,
     total: unidadVisible ? resumen.total : null,
     propios: unidadVisible ? resumen.propios : null,

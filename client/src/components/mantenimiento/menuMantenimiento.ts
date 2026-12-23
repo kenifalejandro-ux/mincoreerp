@@ -19,7 +19,8 @@ export type IconoDeMenu =
   | "indicadores"
   | "historial"
   | "almacen"
-  | "iperc";
+  | "iperc"
+  | "fatiga";
 
 export interface EntradaDelMenu {
   /** Una sección que ya existe (se abre) o un id propio de una que llega después. */
@@ -49,6 +50,13 @@ const GRUPOS: GrupoDelMenu[] = [
         icono: "checklists",
         pronto: false,
         requiereModulo: "checklists",
+      },
+      {
+        id: "fatiga",
+        label: "Fatiga",
+        icono: "fatiga",
+        pronto: false,
+        requiereModulo: "fatiga",
       },
       {
         id: "ordenes",
@@ -94,7 +102,7 @@ const GRUPOS: GrupoDelMenu[] = [
 export function seccionesDelPerfil(rol: string | undefined | null): readonly string[] | null {
   if (esLider(rol)) return ["centro", "indicadores"];
   if (rol === "supervisor_ssoma")
-    return ["centro", "indicadores", "checklists", "ordenes", "iperc"];
+    return ["centro", "indicadores", "checklists", "fatiga", "ordenes", "iperc"];
   return null;
 }
 
@@ -123,6 +131,7 @@ export function esSeccion(id: string): id is SeccionDeRuta {
     "centro",
     "equipos",
     "checklists",
+    "fatiga",
     "ordenes",
     "preventivo",
     "indicadores",

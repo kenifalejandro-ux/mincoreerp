@@ -687,6 +687,7 @@ describe("menú del ecosistema (como la maqueta)", () => {
       "centro",
       "indicadores",
       "checklists",
+      "fatiga",
       "ordenes",
       "iperc",
     ]);

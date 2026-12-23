@@ -29,6 +29,8 @@ export interface Estado {
 export interface Fuentes {
   conOrdenes: boolean;
   conChecklists: boolean;
+  /** La persona (o la empresa) tiene Fatiga: el Centro suma quién no conduce hoy y las fatigas sin revisar (#749). */
+  conFatiga?: boolean;
 }
 
 const OPERATIVA: Estado = { estado: "operativa", motivo: null };

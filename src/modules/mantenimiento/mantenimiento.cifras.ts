@@ -24,6 +24,8 @@ export const CLAVES_CIFRA_CENTRO = [
   "salidas_por_autorizar",
   "ordenes_de_checklist",
   "checklists_sin_visto_bueno",
+  "fatiga_no_conducen",
+  "fatiga_sin_revision",
 ] as const;
 export type CifraCentro = (typeof CLAVES_CIFRA_CENTRO)[number];
 
@@ -48,6 +50,8 @@ export const CIFRAS_CENTRO = {
   salidas_por_autorizar: { nombre: "Salidas por autorizar", area: "ssoma" },
   ordenes_de_checklist: { nombre: "Órdenes originadas en checklist", area: "mecanica" },
   checklists_sin_visto_bueno: { nombre: "Checklists de líderes sin visto bueno", area: "ssoma" },
+  fatiga_no_conducen: { nombre: "Quién no conduce hoy por fatiga", area: "ssoma" },
+  fatiga_sin_revision: { nombre: "Fatigas sin revisar", area: "ssoma" },
 } as const satisfies Record<CifraCentro, { nombre: string; area: AreaCentro }>;
 
 export type AreasPorCifraCentro = Record<CifraCentro, AreaCentro>;

@@ -1112,7 +1112,8 @@ export const MODULOS: ModuloDefinicion[] = [
     icono: "🛠️",
     version: "v1",
     router: mantenimientoRoutes,
-    opcionales: ["checklists", "ordenes_trabajo", "repuestos", "iperc", "flota"],
+    // De Fatiga lee quién no conduce hoy y qué fatigas esperan revisión (Centro), solo si la empresa lo tiene (#749).
+    opcionales: ["checklists", "ordenes_trabajo", "repuestos", "iperc", "flota", "fatiga"],
     tablas: [
       { nombre: "mantenimiento_areas", pk: "serial", fks: { creado_por: "usuarios" } },
       // Lo propio de Mantenimiento sobre cada equipo (área y propiedad). El equipo en sí es del maestro

@@ -1,4 +1,4 @@
-/** src/modules/fatiga/fatiga.revision.ts
+/** src/server/services/revisionFatiga.service.ts
  *
  * Las firmas de la fatiga. Quien llena el test lo firma él mismo con la firma digital de siempre (tipo `fatiga`).
  * Después alguien de arriba lo revisa con su firma (tipo `fatiga_revision`):
@@ -9,8 +9,11 @@
  * Las firmas no saben quién puede firmar qué, así que la regla se aplica al LEER (una firma `fatiga_revision` solo
  * cuenta si la dio quien corresponde), igual que el visto bueno de SSOMA al checklist del líder y la firma del líder
  * en la orden de falla.
+ *
+ * Es un servicio compartido porque lo leen Fatiga (la lista y el detalle) y Mantenimiento (el Centro), y los módulos
+ * no se importan entre sí.
  */
-import { ROLES_DE_LIDER_SQL } from "../../server/shared/utils/rolesDeLider";
+import { ROLES_DE_LIDER_SQL } from "../shared/utils/rolesDeLider";
 
 export const FIRMA_DE_FATIGA = "fatiga";
 export const FIRMA_DE_REVISION = "fatiga_revision";

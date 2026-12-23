@@ -7,11 +7,14 @@
 import type { PoolClient } from "pg";
 
 import type { CrearFatigaInput } from "../../server/schemas/fatiga.schema";
+import {
+  columnasDeFirmas,
+  condicionSinRevision,
+} from "../../server/services/revisionFatiga.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import type { CursorPaginacion } from "../../server/shared/utils/pagination";
 import { resultadoDeFatiga, type ResultadoDeFatiga } from "./fatiga.formato";
-import { columnasDeFirmas, condicionSinRevision } from "./fatiga.revision";
 
 const unidadDe = (conUnidades: boolean) =>
   conUnidades
@@ -24,7 +27,7 @@ const COLUMNAS = (conUnidades: boolean) => `
   ${columnasDeFirmas("r", "u")}`;
 
 export interface FiltrosDeFatiga {
-  resultado?: ResultadoDeFatiga;
+  resultado?: ResultadoDeFatiga | "alerta";
   soloSinRevision?: boolean;
 }
 
@@ -79,7 +82,9 @@ export const FatigaService = {
   ) {
     const params: (string | number | string[] | number[] | null)[] = [tenantId, cursor];
     let donde = "";
-    if (filtros.resultado) {
+    if (filtros.resultado === "alerta") {
+      donde += ` AND r.resultado <> 'apto'`;
+    } else if (filtros.resultado) {
       params.push(filtros.resultado);
       donde += ` AND r.resultado = $${params.length}`;
     }
