@@ -48,6 +48,8 @@ export function moduloPorDefectoDeRol(
   // Los perfiles del flujo de mina consultan sus Órdenes de trabajo; Checklists sigue operando.
   if (rol === "conductor_mina" || esLider(rol)) {
     if (modulo === "checklists") return { asignado: true, nivel: "operar" };
+    // Fatiga (#731): el conductor y el líder llenan la suya; ven lo suyo (y el líder lo de su gente).
+    if (modulo === "fatiga") return { asignado: true, nivel: "operar" };
     if (rol === "conductor_mina" && modulo === "combustible")
       return { asignado: true, nivel: "operar" };
     if (modulo === "ordenes_trabajo") return { asignado: true, nivel: "consultas" };
@@ -60,7 +62,9 @@ export function moduloPorDefectoDeRol(
     // Todo en consulta: ve los checklists de todos para seguir el flujo, las órdenes que nacen de un checklist y el
     // IPERC, pero no llena ni firma nada por defecto (el administrador le da más, persona por persona).
     return {
-      asignado: ["mantenimiento", "checklists", "ordenes_trabajo", "iperc"].includes(modulo),
+      asignado: ["mantenimiento", "checklists", "ordenes_trabajo", "iperc", "fatiga"].includes(
+        modulo
+      ),
       nivel: "consultas",
     };
   }

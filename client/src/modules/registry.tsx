@@ -125,4 +125,7 @@ export const MODULOS_CLIENTE: ModuloCliente[] = [
 /** Módulos que existen en el servidor pero todavía no tienen pantalla propia
  *  en el menú: solo les falta el nombre para mostrarlos en Configuración y en
  *  los avisos. Sin esto aparecerían con su id ("viajes"). */
-export const ETIQUETAS_SIN_PANTALLA: Record<string, string> = { viajes: "Viajes" };
+export const ETIQUETAS_SIN_PANTALLA: Record<string, string> = {
+  viajes: "Viajes",
+  fatiga: "Fatiga y somnolencia",
+};

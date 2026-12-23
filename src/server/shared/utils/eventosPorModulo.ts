@@ -29,6 +29,7 @@ export const MODULO_POR_PREFIJO: Record<string, string> = {
   documentos: "documentos",
   ordenes_trabajo: "ordenes_trabajo",
   checklists: "checklists",
+  fatiga: "fatiga",
 };
 
 /** Los tipos cuyo dueño NO es el de su prefijo. */

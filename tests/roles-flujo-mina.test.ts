@@ -18,10 +18,10 @@ const ROLES_DE_MINA = [
 ];
 // Cada entrega que les abre una pantalla suma su módulo aquí. Órdenes de trabajo queda en consultas.
 const MODULOS_ESPERADOS: Record<string, string[]> = {
-  conductor_mina: ["checklists", "combustible", "firmas", "ordenes_trabajo"],
-  leader_mina: ["checklists", "firmas", "iperc", "mantenimiento", "ordenes_trabajo"],
-  leader_mina2: ["checklists", "firmas", "iperc", "mantenimiento", "ordenes_trabajo"],
-  supervisor_ssoma: ["checklists", "firmas", "iperc", "mantenimiento", "ordenes_trabajo"],
+  conductor_mina: ["checklists", "combustible", "fatiga", "firmas", "ordenes_trabajo"],
+  leader_mina: ["checklists", "fatiga", "firmas", "iperc", "mantenimiento", "ordenes_trabajo"],
+  leader_mina2: ["checklists", "fatiga", "firmas", "iperc", "mantenimiento", "ordenes_trabajo"],
+  supervisor_ssoma: ["checklists", "fatiga", "firmas", "iperc", "mantenimiento", "ordenes_trabajo"],
   jefe_mantenimiento: ["mantenimiento", "ordenes_trabajo", "repuestos"],
 };
 

@@ -45,6 +45,7 @@ import checklistsRoutes from "./checklists/checklists.routes";
 import ipercRoutes from "./iperc/iperc.routes";
 import ordenesTrabajoRoutes from "./ordenes_trabajo/ordenes_trabajo.routes";
 import mantenimientoRoutes from "./mantenimiento/mantenimiento.routes";
+import fatigaRoutes from "./fatiga/fatiga.routes";
 import firmasRoutes from "./firmas/firmas.routes";
 import proveedoresRoutes from "./proveedores/proveedores.routes";
 import type { ModuloDefinicion } from "./types";
@@ -1232,6 +1233,27 @@ export const MODULOS: ModuloDefinicion[] = [
         porDefecto: 2_000,
       },
     ],
+  },
+  {
+    // Test de fatiga y somnolencia del conductor (FORM-SIG-SIC-22), #731. Las firmas viven en el módulo Firmas
+    // (tipos `fatiga` y `fatiga_revision`); sin él el test se llena igual y solo falta firmarlo.
+    // La unidad es opcional (`equipo_id` admite NULL): la ofrece Flota o Mantenimiento.
+    id: "fatiga",
+    label: "Fatiga y somnolencia",
+    icono: "😴",
+    version: "v1",
+    router: fatigaRoutes,
+    opcionales: ["flota", "mantenimiento", "firmas"],
+    tablas: [
+      {
+        nombre: "fatiga_registros",
+        pk: "serial",
+        fks: { usuario_id: "usuarios", equipo_id: "equipos" },
+      },
+    ],
+    raices: ["fatiga_registros"],
+    // El envío sin señal (`offline`) se declara cuando el celular tenga su cola de fatiga (entrega siguiente): el
+    // servidor ya acepta `cliente_uuid` y no duplica los reintentos.
   },
   {
     // Credenciales personales y constancias de firma. No consume datos de
