@@ -1,13 +1,16 @@
 /** src/modules/fatiga/fatiga.routes.ts */
 import { Router, type Request, type Response } from "express";
+import type { PoolClient } from "pg";
 
 import { withTenant } from "../../server/config/database";
 import { validate, validateQuery } from "../../server/middleware/validate";
 import {
   crearFatigaSchema,
   filtrosDeFatigaSchema,
+  rangoDeFatigaSchema,
   type CrearFatigaInput,
   type FiltrosDeFatigaInput,
+  type RangoDeFatigaInput,
 } from "../../server/schemas/fatiga.schema";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
@@ -21,9 +24,17 @@ import { armarRespuestaCursor, parseCursorPaginacion } from "../../server/shared
 import { getTenantId } from "../../server/shared/utils/request";
 import { ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import { FORMATO_DE_FATIGA, LICENCIAS, PREGUNTAS_DE_FATIGA } from "./fatiga.formato";
+import { pdfDeFatiga, pdfDeResumen, type FilaParaPdf } from "./fatiga.pdf";
 import { FatigaService } from "./fatiga.service";
 
 const router = Router();
+
+async function nombreDeEmpresa(client: PoolClient, tenantId: string): Promise<string> {
+  const r = await client.query<{ nombre: string }>(`SELECT nombre FROM tenants WHERE id = $1`, [
+    tenantId,
+  ]);
+  return r.rows[0]?.nombre ?? "";
+}
 
 /** Las preguntas del test, para que el celular las muestre sin repetirlas en el cliente. */
 router.get("/formato", (_req: Request, res: Response) => {
@@ -57,6 +68,55 @@ router.get(
       )
     );
     res.json(armarRespuestaCursor(filas, paginacion.pageSize));
+  })
+);
+
+/** El resumen de un rango en PDF: SSOMA y el administrador, todo; el líder, el de su equipo. */
+router.get(
+  "/resumen/pdf",
+  requireRole("admin", "supervisor_ssoma", ...ROLES_DE_LIDER),
+  validateQuery(rangoDeFatigaSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const { desde, hasta } = req.validatedQuery as RangoDeFatigaInput;
+    const { filas, empresa } = await withTenant(tenantId, async (client) => ({
+      filas: await FatigaService.rango(
+        client,
+        tenantId,
+        desde,
+        hasta,
+        tieneUnidades(req.usuario),
+        await visibilidadDe(client, tenantId, req.usuario!)
+      ),
+      empresa: await nombreDeEmpresa(client, tenantId),
+    }));
+    const pdf = await pdfDeResumen(filas as FilaParaPdf[], { desde, hasta }, empresa);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="fatiga-${desde}-${hasta}.pdf"`);
+    res.send(pdf);
+  })
+);
+
+/** El resumen de un test en PDF: lo descarga quien puede verlo. */
+router.get(
+  "/:id(\\d+)/pdf",
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const { fila, empresa } = await withTenant(tenantId, async (client) => ({
+      fila: await FatigaService.porId(
+        client,
+        tenantId,
+        Number(req.params.id),
+        tieneUnidades(req.usuario),
+        await visibilidadDe(client, tenantId, req.usuario!)
+      ),
+      empresa: await nombreDeEmpresa(client, tenantId),
+    }));
+    if (!fila) throw new AppError(404, "Fatiga no encontrada");
+    const pdf = await pdfDeFatiga(fila as FilaParaPdf, empresa);
+    res.setHeader("Content-Type", "application/pdf");
+    res.setHeader("Content-Disposition", `attachment; filename="fatiga-${req.params.id}.pdf"`);
+    res.send(pdf);
   })
 );
 

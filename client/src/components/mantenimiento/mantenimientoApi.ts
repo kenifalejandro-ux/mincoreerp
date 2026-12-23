@@ -682,3 +682,22 @@ export const leerFatiga = async (id: number) => {
   if (!res.ok) throw new Error(await mensajeDeError(res));
   return (await res.json()) as RegistroDeFatiga;
 };
+
+/** Baja un PDF de la fatiga (el de un test o el resumen de un rango) como archivo. */
+async function bajarPdf(ruta: string, nombre: string) {
+  const res = await apiFetch(ruta);
+  if (!res.ok) throw new Error(await mensajeDeError(res));
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = nombre;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+export const descargarFatigaPdf = (id: number) =>
+  bajarPdf(`/api/erp/fatiga/${id}/pdf`, `fatiga-${id}.pdf`);
+export const descargarResumenDeFatigaPdf = (desde: string, hasta: string) =>
+  bajarPdf(
+    `/api/erp/fatiga/resumen/pdf?desde=${desde}&hasta=${hasta}`,
+    `fatiga-${desde}-${hasta}.pdf`
+  );

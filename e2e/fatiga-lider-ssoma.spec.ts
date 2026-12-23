@@ -130,6 +130,17 @@ test("el líder revisa la fatiga de su conductor y SSOMA la del líder", async (
     await dibujarFirma(s);
     await firmas.getByRole("button", { name: "Guardar firma dibujada" }).click();
     await expect(firmas).toContainText(`Revisó ${ssoma.nombre}`, { timeout: 20_000 });
+
+    // SSOMA baja el PDF del test y el resumen del día (#750).
+    const delTest = s.waitForEvent("download");
+    await s.getByRole("button", { name: "Descargar PDF" }).click();
+    expect((await delTest).suggestedFilename()).toMatch(/^fatiga-\d+\.pdf$/);
+    await s.keyboard.press("Escape");
+    const delDia = s.waitForEvent("download");
+    await s.getByRole("button", { name: "Resumen en PDF" }).click();
+    expect((await delDia).suggestedFilename()).toMatch(
+      /^fatiga-\d{4}-\d{2}-\d{2}-\d{4}-\d{2}-\d{2}\.pdf$/
+    );
   } finally {
     await deSsoma.contexto.close();
   }

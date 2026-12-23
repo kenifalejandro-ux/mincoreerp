@@ -16,7 +16,12 @@ import {
   type FiltrosDeFatiga,
   type RegistroDeFatiga,
 } from "./fatigaMantenimiento";
-import { leerFatiga, listarFatigas } from "./mantenimientoApi";
+import {
+  descargarFatigaPdf,
+  descargarResumenDeFatigaPdf,
+  leerFatiga,
+  listarFatigas,
+} from "./mantenimientoApi";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import FirmaDigital from "../firmas/FirmaDigital";
@@ -26,6 +31,38 @@ import PanelDeDetalle from "../proveedores/PanelDeDetalle";
 const control =
   "min-h-[44px] sm:min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800";
 const chip = "rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap";
+
+/** Un botón que baja un PDF y avisa si no pudo. */
+function BotonPdf({ etiqueta, onClick }: { etiqueta: string; onClick: () => Promise<void> }) {
+  const [bajando, setBajando] = useState(false);
+  const [problema, setProblema] = useState<string | null>(null);
+  return (
+    <span className="mt-3 inline-flex flex-col gap-1">
+      <button
+        type="button"
+        disabled={bajando}
+        onClick={() => {
+          setBajando(true);
+          setProblema(null);
+          onClick()
+            .catch((e: unknown) => setProblema(e instanceof Error ? e.message : "Error"))
+            .finally(() => setBajando(false));
+        }}
+        className="min-h-[44px] sm:min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+      >
+        {bajando ? "Preparando…" : etiqueta}
+      </button>
+      {problema && (
+        <span role="alert" className="text-xs text-red-700">
+          No se pudo descargar. {problema}
+        </span>
+      )}
+    </span>
+  );
+}
+
+const hoyLima = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
 
 function PanelDeFatiga({
   id,
@@ -85,6 +122,7 @@ function PanelDeFatiga({
               {f.usuario_nombre} · {unidadDeFatiga(f)} · licencia {f.licencia} ·{" "}
               {cuandoFue(f.creado_en)}
             </p>
+            <BotonPdf etiqueta="Descargar PDF" onClick={() => descargarFatigaPdf(f.id)} />
           </header>
 
           <section
@@ -176,6 +214,8 @@ export default function FatigaMantenimiento({
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [abierta, setAbierta] = useState<number | null>(null);
+  const [desde, setDesde] = useState(hoyLima);
+  const [hasta, setHasta] = useState(hoyLima);
   const cursor = cursores[cursores.length - 1];
   const esSsoma = usuario?.rol === "supervisor_ssoma";
 
@@ -242,6 +282,28 @@ export default function FatigaMantenimiento({
           >
             {esSsoma ? "Pendientes de mi revisión" : "Sin revisar"}
           </button>
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            <input
+              type="date"
+              aria-label="Resumen desde"
+              className={control}
+              value={desde}
+              max={hasta}
+              onChange={(e) => e.target.value && setDesde(e.target.value)}
+            />
+            <input
+              type="date"
+              aria-label="Resumen hasta"
+              className={control}
+              value={hasta}
+              min={desde}
+              onChange={(e) => e.target.value && setHasta(e.target.value)}
+            />
+            <BotonPdf
+              etiqueta="Resumen en PDF"
+              onClick={() => descargarResumenDeFatigaPdf(desde, hasta)}
+            />
+          </div>
         </div>
 
         {error ? (

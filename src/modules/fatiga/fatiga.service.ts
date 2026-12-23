@@ -130,4 +130,33 @@ export const FatigaService = {
     );
     return r.rows[0] ?? null;
   },
+
+  /** Los tests de un rango de fechas (día de Lima, ambos extremos), para el resumen en PDF. */
+  async rango(
+    client: PoolClient,
+    tenantId: string,
+    desde: string,
+    hasta: string,
+    conUnidades: boolean,
+    visibilidad: Visibilidad | null
+  ) {
+    const params: (string | string[] | number[])[] = [tenantId, desde, hasta];
+    let suyo = "";
+    if (visibilidad) {
+      params.push(visibilidad.usuarioIds, visibilidad.equipoIds);
+      suyo = ` AND (r.usuario_id = ANY($4::uuid[]) OR r.equipo_id = ANY($5::int[]))`;
+    }
+    const r = await client.query(
+      `SELECT ${COLUMNAS(conUnidades)}
+         FROM fatiga_registros r
+         JOIN usuarios u ON u.id = r.usuario_id
+         ${unidadDe(conUnidades).join}
+        WHERE r.tenant_id = $1
+          AND (r.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN $2::date AND $3::date${suyo}
+        ORDER BY r.creado_en
+        LIMIT 1000`,
+      params
+    );
+    return r.rows;
+  },
 };

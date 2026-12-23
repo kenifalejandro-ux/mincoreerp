@@ -305,6 +305,59 @@ describe("Fatiga y somnolencia", () => {
     expect((await admin.get(`${F}?resultado=otra`)).status).toBe(400);
   });
 
+  describe("el resumen en PDF (#750)", () => {
+    const binario = (
+      res: NodeJS.ReadableStream,
+      cb: (e: Error | null, b: Buffer) => void
+    ): void => {
+      const partes: Buffer[] = [];
+      res.on("data", (c: Buffer) => partes.push(c));
+      res.on("end", () => cb(null, Buffer.concat(partes)));
+    };
+    const pdf = (quien: Agente, ruta: string) =>
+      quien
+        .get(`${F}${ruta}`)
+        .buffer(true)
+        .parse(binario as never);
+    const hoy = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
+    const rango = `?desde=${hoy}&hasta=${hoy}`;
+    const esPdf = (r: { status: number; headers: Record<string, string>; body: unknown }) => {
+      expect(r.status).toBe(200);
+      expect(r.headers["content-type"]).toContain("application/pdf");
+      expect((r.body as Buffer).subarray(0, 5).toString()).toBe("%PDF-");
+    };
+
+    it("quien llenó el test baja el suyo; el de otro no", async () => {
+      const mio = (await llenar(conductor)).body.id as number;
+      const ajeno = (await llenar(otroConductor)).body.id as number;
+      esPdf(await pdf(conductor, `/${mio}/pdf`));
+      expect((await pdf(conductor, `/${ajeno}/pdf`)).status).toBe(404);
+    });
+
+    it("el líder baja el de su equipo y SSOMA el de todos; otra empresa, no", async () => {
+      const id = (await llenar(conductor)).body.id as number;
+      esPdf(await pdf(lider, `/${id}/pdf`));
+      esPdf(await pdf(ssoma, `/${id}/pdf`));
+      esPdf(await pdf(admin, `/${id}/pdf`));
+      expect((await pdf(liderSinAlcance, `/${id}/pdf`)).status).toBe(404);
+      expect((await pdf(adminB, `/${id}/pdf`)).status).toBe(404);
+    });
+
+    it("el resumen de un rango lo bajan el administrador, SSOMA y los líderes; el conductor no", async () => {
+      await llenar(conductor);
+      for (const quien of [admin, ssoma, lider, liderSinAlcance]) {
+        esPdf(await pdf(quien, `/resumen/pdf${rango}`));
+      }
+      expect((await pdf(conductor, `/resumen/pdf${rango}`)).status).toBe(403);
+    });
+
+    it("el resumen valida el rango", async () => {
+      expect((await pdf(admin, `/resumen/pdf?desde=${hoy}`)).status).toBe(400);
+      expect((await pdf(admin, `/resumen/pdf?desde=2026-12-10&hasta=2026-12-01`)).status).toBe(400);
+      expect((await pdf(admin, `/resumen/pdf?desde=2026-01-01&hasta=2026-12-01`)).status).toBe(400);
+    });
+  });
+
   describe("en el Centro de mantenimiento", () => {
     const resumen = async (quien: Agente) =>
       (await quien.get("/api/erp/mantenimiento/resumen")).body as {

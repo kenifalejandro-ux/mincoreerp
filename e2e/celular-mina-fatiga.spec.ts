@@ -84,6 +84,11 @@ test("la jornada empieza por la fatiga: apto, firma y se habilita el checklist @
     await t.getByRole("button", { name: "Enviar test" }).click();
     await expect(t.getByRole("heading", { name: "Test enviado" })).toBeVisible({ timeout: 20_000 });
 
+    // El resumen se baja en PDF al terminar (#750).
+    const descarga = pagina.waitForEvent("download");
+    await t.getByRole("button", { name: "Descargar resumen en PDF" }).click();
+    expect((await descarga).suggestedFilename()).toMatch(/^fatiga-\d+\.pdf$/);
+
     await dibujarFirma(pagina);
     await t.getByRole("button", { name: "Guardar firma dibujada" }).click();
     await expect(t.getByText("La firma quedó guardada.")).toBeVisible({ timeout: 20_000 });
