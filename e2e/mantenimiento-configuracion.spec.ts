@@ -188,3 +188,21 @@ test("un operador ve las reglas apagadas y sí maneja las áreas", async ({ page
   await areas.getByRole("button", { name: "Agregar" }).click();
   await expect(areas.getByRole("listitem")).toContainText("Taller");
 });
+
+test("la conservación de checklists e IPERC trae 20 años y se cambia", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await crearEmpresaSola(request, "mantenimiento", "retencion");
+  await entrarPorPrimeraVez(page, empresa, menuDe(page));
+  await abrirSeccion(page, "Configuración");
+
+  const anios = page.getByRole("combobox", { name: "Conservación de checklists e IPERC" });
+  await expect(anios).toHaveValue("20");
+  await anios.selectOption("10");
+  await expect(anios).toHaveValue("10");
+
+  await page.reload();
+  await expect(anios).toHaveValue("10", { timeout: 20_000 });
+});

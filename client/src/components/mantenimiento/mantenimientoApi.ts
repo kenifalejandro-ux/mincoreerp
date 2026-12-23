@@ -299,6 +299,8 @@ export interface ConfigMantenimiento {
   lider_centro_resumido: boolean;
   /** Quién recibe la orden de falla (F4). */
   recepcion_ot_falla: "sin_pasos" | "lider" | "jefe";
+  /** Años que se conservan checklists e IPERC antes de poder eliminarse. */
+  retencion_anios: number;
 }
 
 export const CIFRAS_CENTRO_CONFIG = [

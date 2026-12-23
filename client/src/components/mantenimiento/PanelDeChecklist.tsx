@@ -66,7 +66,7 @@ export default function PanelDeChecklist({
   }, [cargar]);
 
   // El servidor solo deja eliminar al administrador.
-  const elimina = usuario?.rol === "admin" && puedeEscribir;
+  const elimina = usuario?.rol === "admin" && puedeEscribir && !!c?.vencido;
   const [eliminando, setEliminando] = useState(false);
   const eliminar = async () => {
     if (!window.confirm("¿Eliminar este checklist?")) return;
@@ -268,6 +268,12 @@ export default function PanelDeChecklist({
             </aside>
           </div>
         </div>
+      )}
+
+      {c && usuario?.rol === "admin" && !c.vencido && (
+        <p className="mt-4 text-xs text-slate-500">
+          Los checklists se conservan varios años: este todavía no se puede eliminar.
+        </p>
       )}
 
       {c && elimina && (

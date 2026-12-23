@@ -87,6 +87,8 @@ export interface ConfigMantenimiento {
   centro_areas_por_cifra: AreasPorCifraCentro;
   lider_centro_resumido: boolean;
   recepcion_ot_falla: "sin_pasos" | "lider" | "jefe";
+  /** Años que se conservan checklists e IPERC antes de poder eliminarse (#730). */
+  retencion_anios: number;
 }
 
 /** Lo que usa una empresa que nunca guardó su configuración. Son los mismos DEFAULT de la migración 0205. */
@@ -105,6 +107,7 @@ export const CONFIG_POR_DEFECTO: ConfigMantenimiento = {
   centro_areas_por_cifra: AREAS_POR_CIFRA_POR_DEFECTO,
   lider_centro_resumido: false,
   recepcion_ot_falla: "sin_pasos",
+  retencion_anios: 20,
 };
 
 /** Las columnas que se pueden guardar. La lista fija es la que arma el UPDATE: nunca un nombre que venga de fuera. */

@@ -161,6 +161,15 @@ describe("Foto de una falla del checklist", () => {
   it("borrar el checklist se lleva la foto y su archivo", async () => {
     const antes = await archivos();
     expect(antes.every((p) => existsSync(p))).toBe(true);
+    // Un checklist vigente no se elimina (#730); con plazo 0 este cuenta como vencido.
+    expect((await admin.delete(`${C}/${checklistId}`)).status).toBe(409);
+    await withTenant(tenantId, (cl) =>
+      cl.query(
+        `INSERT INTO mantenimiento_config (tenant_id, retencion_anios) VALUES ($1, 0)
+         ON CONFLICT (tenant_id) DO UPDATE SET retencion_anios = 0`,
+        [tenantId]
+      )
+    );
     const r = await admin.delete(`${C}/${checklistId}`);
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     expect(antes.some((p) => existsSync(p))).toBe(false);

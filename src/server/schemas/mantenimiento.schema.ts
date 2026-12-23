@@ -189,6 +189,7 @@ export const guardarConfigMantenimientoSchema = z
     centro_areas_por_cifra: areasPorCifraCentroSchema,
     lider_centro_resumido: z.boolean(),
     recepcion_ot_falla: z.enum(["sin_pasos", "lider", "jefe"]),
+    retencion_anios: z.number().int().min(5).max(50),
   })
   .partial()
   .refine((c) => Object.keys(c).length > 0, "No hay ningún cambio que guardar");
