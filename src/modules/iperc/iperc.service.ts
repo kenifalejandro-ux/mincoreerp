@@ -27,6 +27,16 @@ export const IpercService = {
     return IpercRepository.findById(client, tenantId, id, visibilidad);
   },
 
+  rango(
+    client: PoolClient,
+    tenantId: string,
+    desde: string,
+    hasta: string,
+    visibilidad: Visibilidad | null = null
+  ) {
+    return IpercRepository.rango(client, tenantId, desde, hasta, visibilidad);
+  },
+
   /** Devuelve `creado: false` cuando este IPERC ya se había creado con el
    *  mismo `cliente_uuid` -- el reintento de un envío cuya respuesta se
    *  perdió. El controller usa ese flag para no auditar ni publicar el

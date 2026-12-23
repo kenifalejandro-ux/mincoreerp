@@ -4,12 +4,16 @@ import { useState, useEffect, useCallback } from "react";
 
 import { puedeAprobarIperc } from "./aprobacionIperc";
 import { useAuth } from "../../context/AuthContext";
+import { esLider } from "../../modules/rolesDeLider";
 import { tieneUnidades } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
 import { opcionesDeUnidad } from "../comunes/opcionesDeUnidad";
 import { SelectorBuscable } from "../comunes/SelectorBuscable";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
+import BotonPdf from "../mantenimiento/BotonPdf";
+import { hoyLima } from "../mantenimiento/hoyLima";
+import { descargarIpercPdf, descargarResumenDeIpercsPdf } from "../mantenimiento/mantenimientoApi";
 
 interface Iperc {
   id: number;
@@ -200,6 +204,18 @@ export default function IpercView() {
   const [hayMasIpercs, setHayMasIpercs] = useState(false);
 
   const [modalIpercAbierto, setModalIpercAbierto] = useState(false);
+  // El resumen que se muestra al terminar el llenado (#756), con su botón de descargar en PDF.
+  const [registrado, setRegistrado] = useState<{
+    id: number;
+    tipo: string;
+    area_frente: string;
+    peligros: number;
+  } | null>(null);
+  const [desde, setDesde] = useState(hoyLima);
+  const [hasta, setHasta] = useState(hoyLima);
+  // El resumen de un rango lo bajan el administrador, SSOMA y los líderes (igual que en el servidor).
+  const puedeBajarResumen =
+    usuario?.rol === "admin" || usuario?.rol === "supervisor_ssoma" || esLider(usuario?.rol);
   const [modalLineaBaseAbierto, setModalLineaBaseAbierto] = useState(false);
   const [guardando, setGuardando] = useState(false);
 
@@ -340,6 +356,15 @@ export default function IpercView() {
           return;
         }
 
+        const creado = await res.json().catch(() => null);
+        if (creado && typeof creado.id === "number") {
+          setRegistrado({
+            id: creado.id,
+            tipo: formIperc.tipo,
+            area_frente: formIperc.area_frente,
+            peligros: itemsIperc.length,
+          });
+        }
         setHistorialCursorIpercs([]);
         cargarIpercs();
       } else {
@@ -454,7 +479,31 @@ export default function IpercView() {
 
       {subTab === "iperc" && (
         <>
-          <div className="flex justify-end mb-6">
+          <div className="flex flex-wrap items-start justify-end gap-3 mb-6">
+            {puedeBajarResumen && (
+              <div className="mr-auto flex flex-wrap items-start gap-2">
+                <input
+                  type="date"
+                  aria-label="Resumen desde"
+                  className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  value={desde}
+                  max={hasta}
+                  onChange={(e) => e.target.value && setDesde(e.target.value)}
+                />
+                <input
+                  type="date"
+                  aria-label="Resumen hasta"
+                  className="min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm"
+                  value={hasta}
+                  min={desde}
+                  onChange={(e) => e.target.value && setHasta(e.target.value)}
+                />
+                <BotonPdf
+                  etiqueta="Resumen en PDF"
+                  onClick={() => descargarResumenDeIpercsPdf(desde, hasta)}
+                />
+              </div>
+            )}
             {puedeEscribir && (
               <button
                 onClick={abrirModalIperc}
@@ -514,6 +563,18 @@ export default function IpercView() {
                         )}
                       </td>
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-right space-x-1">
+                        <button
+                          onClick={() =>
+                            descargarIpercPdf(i.id).catch(() =>
+                              alert("No se pudo descargar el PDF.")
+                            )
+                          }
+                          aria-label={`Descargar el PDF del IPERC ${i.id}`}
+                          className="px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 rounded-lg"
+                          title="Descargar PDF"
+                        >
+                          PDF
+                        </button>
                         {puedeAprobarIperc(usuario, i, puedeEscribir) && (
                           <>
                             <button
@@ -652,6 +713,37 @@ export default function IpercView() {
             </div>
           </div>
         </>
+      )}
+
+      {/* Resumen al terminar el llenado (#756) */}
+      {registrado && (
+        <div
+          role="dialog"
+          aria-label="IPERC registrado"
+          className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex justify-center items-center z-50 p-4"
+        >
+          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-4">
+            <h3 className="text-xl font-bold">IPERC registrado</h3>
+            <p className="text-sm text-slate-700">
+              #{registrado.id} · {registrado.tipo === "especifico" ? "Específico" : "Continuo"} ·{" "}
+              {registrado.area_frente} · {registrado.peligros} peligro(s). Queda en borrador hasta
+              que lo apruebe quien corresponde.
+            </p>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <BotonPdf
+                etiqueta="Descargar resumen en PDF"
+                onClick={() => descargarIpercPdf(registrado.id)}
+              />
+              <button
+                type="button"
+                onClick={() => setRegistrado(null)}
+                className="mt-3 min-h-10 rounded-xl bg-slate-900 px-5 text-sm font-medium text-white"
+              >
+                Cerrar
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Modal: nuevo IPERC */}
