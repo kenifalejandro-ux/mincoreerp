@@ -1,17 +1,19 @@
 /** src/modules/fatiga/fatiga.routes.ts */
 import { Router, type Request, type Response } from "express";
-import type { PoolClient } from "pg";
 
 import { withTenant } from "../../server/config/database";
 import { validate, validateQuery } from "../../server/middleware/validate";
 import {
   crearFatigaSchema,
   filtrosDeFatigaSchema,
-  rangoDeFatigaSchema,
   type CrearFatigaInput,
   type FiltrosDeFatigaInput,
-  type RangoDeFatigaInput,
 } from "../../server/schemas/fatiga.schema";
+import {
+  rangoDeFechasSchema,
+  type RangoDeFechasInput,
+} from "../../server/schemas/rangoDeFechas.schema";
+import { nombreDeEmpresa } from "../../server/services/pdfBase.service";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
@@ -28,13 +30,6 @@ import { pdfDeFatiga, pdfDeResumen, type FilaParaPdf } from "./fatiga.pdf";
 import { FatigaService } from "./fatiga.service";
 
 const router = Router();
-
-async function nombreDeEmpresa(client: PoolClient, tenantId: string): Promise<string> {
-  const r = await client.query<{ nombre: string }>(`SELECT nombre FROM tenants WHERE id = $1`, [
-    tenantId,
-  ]);
-  return r.rows[0]?.nombre ?? "";
-}
 
 /** Las preguntas del test, para que el celular las muestre sin repetirlas en el cliente. */
 router.get("/formato", (_req: Request, res: Response) => {
@@ -75,10 +70,10 @@ router.get(
 router.get(
   "/resumen/pdf",
   requireRole("admin", "supervisor_ssoma", ...ROLES_DE_LIDER),
-  validateQuery(rangoDeFatigaSchema),
+  validateQuery(rangoDeFechasSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
-    const { desde, hasta } = req.validatedQuery as RangoDeFatigaInput;
+    const { desde, hasta } = req.validatedQuery as RangoDeFechasInput;
     const { filas, empresa } = await withTenant(tenantId, async (client) => ({
       filas: await FatigaService.rango(
         client,

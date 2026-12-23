@@ -234,6 +234,32 @@ export const ChecklistsRepository = {
     return r.rows[0];
   },
 
+  /** Los checklists de un rango de días (día de Lima, ambos extremos), para el resumen en PDF. */
+  async rango(
+    client: PoolClient,
+    tenantId: string,
+    desde: string,
+    hasta: string,
+    conUnidades = true,
+    visibilidad: Visibilidad | null = null
+  ) {
+    const unidad = unidadDelChecklist(conUnidades);
+    const r = await client.query(
+      `SELECT c.id, ${unidad.columna}, c.activo_texto, u.nombre AS usuario_nombre, c.fecha, c.turno,
+              c.resultado, c.creado_en, c.salida, ${FALLAS}, ${columnasDeVistoBueno()}
+         FROM checklists c
+         ${unidad.join}
+         JOIN usuarios u ON u.id = c.usuario_id
+        WHERE c.tenant_id = $1
+          AND (c.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN $2::date AND $3::date
+          AND ($4::uuid[] IS NULL OR c.usuario_id = ANY($4::uuid[]) OR c.equipo_id = ANY($5::int[]))
+        ORDER BY c.creado_en
+        LIMIT 1000`,
+      [tenantId, desde, hasta, visibilidad?.usuarioIds ?? null, visibilidad?.equipoIds ?? []]
+    );
+    return r.rows;
+  },
+
   async findById(
     client: PoolClient,
     tenantId: string,

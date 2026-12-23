@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cuandoFue } from "./actividadDelTurno";
+import BotonPdf from "./BotonPdf";
 import {
   consultaDeRegistros,
   estadoDeVistoBueno,
@@ -19,9 +20,16 @@ import {
   type ResultadoDeChecklist,
 } from "./checklistsMantenimiento";
 import FormatosMantenimiento from "./FormatosMantenimiento";
-import { listarRegistros, registrosDeHoy, type ResumenMantenimiento } from "./mantenimientoApi";
+import { hoyLima } from "./hoyLima";
+import {
+  descargarResumenDeChecklistsPdf,
+  listarRegistros,
+  registrosDeHoy,
+  type ResumenMantenimiento,
+} from "./mantenimientoApi";
 import PanelDeChecklist from "./PanelDeChecklist";
 import { useAuth } from "../../context/AuthContext";
+import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { SALIDAS } from "../checklists/registro";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
@@ -72,6 +80,11 @@ export default function ChecklistsMantenimiento({
   onVerOrden: (orden: number) => void;
 }) {
   const { usuario } = useAuth();
+  const [desde, setDesde] = useState(hoyLima);
+  const [hasta, setHasta] = useState(hoyLima);
+  // El resumen en PDF lo bajan el administrador, SSOMA y los líderes (igual que en el servidor).
+  const puedeBajarResumen =
+    usuario?.rol === "admin" || usuario?.rol === "supervisor_ssoma" || esLider(usuario?.rol);
   const conOrdenes = tieneModulo(usuario, "ordenes_trabajo");
   const [filtros, setFiltros] = useState<FiltrosDeRegistros>({
     ...SIN_FILTROS,
@@ -272,6 +285,30 @@ export default function ChecklistsMantenimiento({
                   Pendientes de mi firma
                   {hoy?.sin_visto_bueno !== undefined && ` (${hoy.sin_visto_bueno})`}
                 </button>
+              )}
+              {puedeBajarResumen && (
+                <div className="ml-auto flex flex-wrap items-center gap-2">
+                  <input
+                    type="date"
+                    aria-label="Resumen desde"
+                    className={control}
+                    value={desde}
+                    max={hasta}
+                    onChange={(e) => e.target.value && setDesde(e.target.value)}
+                  />
+                  <input
+                    type="date"
+                    aria-label="Resumen hasta"
+                    className={control}
+                    value={hasta}
+                    min={desde}
+                    onChange={(e) => e.target.value && setHasta(e.target.value)}
+                  />
+                  <BotonPdf
+                    etiqueta="Resumen en PDF"
+                    onClick={() => descargarResumenDeChecklistsPdf(desde, hasta)}
+                  />
+                </div>
               )}
             </div>
 

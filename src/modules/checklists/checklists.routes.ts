@@ -17,6 +17,7 @@ import {
 import { ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import { ChecklistsController } from "./checklists.controller";
 import fotosRouter from "./checklists.fotos.routes";
+import pdfRouter from "./checklists.pdf.routes";
 import { FormatosController } from "./checklists.formatos.controller";
 import { listarUnidadesParaElegir } from "../equipos/unidadesParaElegir";
 
@@ -63,6 +64,9 @@ router.get("/unidades", asyncHandler(listarUnidadesParaElegir));
 
 // Fotos de las fallas (0223).
 router.use(fotosRouter);
+
+// Resúmenes en PDF (#755).
+router.use(pdfRouter);
 
 // Checklists llenados
 router.get("/", validateQuery(filtrosDeListaSchema), asyncHandler(ChecklistsController.getAll));

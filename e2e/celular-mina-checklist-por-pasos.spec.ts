@@ -92,6 +92,10 @@ test("la crítica sin responder o con falla y sin foto no deja revisar; con la f
       timeout: 20_000,
     });
     await expect(f.getByText(/NO APTA/)).toBeVisible();
+    // El resumen se baja en PDF al terminar (#755).
+    const descarga = pagina.waitForEvent("download");
+    await f.getByRole("button", { name: "Descargar resumen en PDF" }).click();
+    expect((await descarga).suggestedFilename()).toMatch(/^checklist-\d+\.pdf$/);
     // Sin el módulo Firmas no se ofrece firmar.
     await expect(pagina.locator("canvas#firma-dibujada")).toHaveCount(0);
     await f.getByRole("button", { name: "Terminar" }).click();

@@ -3,8 +3,10 @@
  * Los PDF de la fatiga (#750): el resumen de UN test (quien lo llenó, sus 8 respuestas, el resultado y las firmas) y
  * el resumen de un rango de fechas (una fila por test). Solo dibuja: qué filas ve cada persona lo decide la ruta.
  */
-import PDFDocument from "pdfkit";
-
+import {
+  armarPdf as armar,
+  fechaHoraLima as fechaHora,
+} from "../../server/services/pdfBase.service";
 import { FORMATO_DE_FATIGA, PREGUNTAS_DE_FATIGA, type ResultadoDeFatiga } from "./fatiga.formato";
 
 export interface FilaParaPdf {
@@ -27,22 +29,7 @@ export const TEXTO_DE_RESULTADO: Record<ResultadoDeFatiga, string> = {
   evaluacion_medica: "Pasa por evaluación médica",
 };
 
-const fechaHora = (v: Date | string) =>
-  new Date(v).toLocaleString("es-PE", { timeZone: "America/Lima", hour12: false });
-
 const unidadDe = (f: FilaParaPdf) => f.placa_codigo || f.activo_texto || "—";
-
-function armar(dibujar: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
-  return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 50 });
-    const partes: Buffer[] = [];
-    doc.on("data", (p: Buffer) => partes.push(p));
-    doc.on("end", () => resolve(Buffer.concat(partes)));
-    doc.on("error", reject);
-    dibujar(doc);
-    doc.end();
-  });
-}
 
 /** El resumen de un test: lo que ve quien lo llenó al terminar y lo que revisa SSOMA o el líder. */
 export function pdfDeFatiga(f: FilaParaPdf, empresa: string): Promise<Buffer> {

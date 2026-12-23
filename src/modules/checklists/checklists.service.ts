@@ -172,6 +172,17 @@ export const ChecklistsService = {
     return ChecklistsRepository.findById(client, tenantId, id, conUnidades, visibilidad);
   },
 
+  rango(
+    client: PoolClient,
+    tenantId: string,
+    desde: string,
+    hasta: string,
+    conUnidades = true,
+    visibilidad: Visibilidad | null = null
+  ) {
+    return ChecklistsRepository.rango(client, tenantId, desde, hasta, conUnidades, visibilidad);
+  },
+
   /** Devuelve `creado: false` cuando el checklist ya se había creado con
    *  este mismo `cliente_uuid` — o sea, cuando esto es el reintento de un
    *  envío cuya respuesta se perdió. El controller usa ese flag para no

@@ -38,13 +38,3 @@ export const filtrosDeFatigaSchema = z.object({
   revision: z.literal("pendiente").optional(),
 });
 export type FiltrosDeFatigaInput = z.infer<typeof filtrosDeFatigaSchema>;
-
-const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha con formato AAAA-MM-DD");
-/** El resumen en PDF de un rango de días (hasta 92). */
-export const rangoDeFatigaSchema = z
-  .object({ desde: dia, hasta: dia })
-  .refine((r) => r.desde <= r.hasta, { message: "«desde» no puede ser posterior a «hasta»" })
-  .refine((r) => (Date.parse(r.hasta) - Date.parse(r.desde)) / 86_400_000 <= 92, {
-    message: "El rango no puede pasar de 92 días",
-  });
-export type RangoDeFatigaInput = z.infer<typeof rangoDeFatigaSchema>;

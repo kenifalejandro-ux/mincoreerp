@@ -7,6 +7,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cuandoFue } from "./actividadDelTurno";
+import BotonPdf from "./BotonPdf";
 import {
   consultaDeFatiga,
   estadoDeRevision,
@@ -16,6 +17,7 @@ import {
   type FiltrosDeFatiga,
   type RegistroDeFatiga,
 } from "./fatigaMantenimiento";
+import { hoyLima } from "./hoyLima";
 import {
   descargarFatigaPdf,
   descargarResumenDeFatigaPdf,
@@ -31,38 +33,6 @@ import PanelDeDetalle from "../proveedores/PanelDeDetalle";
 const control =
   "min-h-[44px] sm:min-h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800";
 const chip = "rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap";
-
-/** Un botón que baja un PDF y avisa si no pudo. */
-function BotonPdf({ etiqueta, onClick }: { etiqueta: string; onClick: () => Promise<void> }) {
-  const [bajando, setBajando] = useState(false);
-  const [problema, setProblema] = useState<string | null>(null);
-  return (
-    <span className="mt-3 inline-flex flex-col gap-1">
-      <button
-        type="button"
-        disabled={bajando}
-        onClick={() => {
-          setBajando(true);
-          setProblema(null);
-          onClick()
-            .catch((e: unknown) => setProblema(e instanceof Error ? e.message : "Error"))
-            .finally(() => setBajando(false));
-        }}
-        className="min-h-[44px] sm:min-h-10 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60"
-      >
-        {bajando ? "Preparando…" : etiqueta}
-      </button>
-      {problema && (
-        <span role="alert" className="text-xs text-red-700">
-          No se pudo descargar. {problema}
-        </span>
-      )}
-    </span>
-  );
-}
-
-const hoyLima = () =>
-  new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
 
 function PanelDeFatiga({
   id,
