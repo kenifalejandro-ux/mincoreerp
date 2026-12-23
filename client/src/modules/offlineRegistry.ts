@@ -54,6 +54,10 @@ export const ESCRITURAS_OFFLINE: Record<string, EscrituraOffline[]> = {
   // igual.
   iperc: [{ metodo: "POST", ruta: "/" }],
 
+  // El test de fatiga que el conductor llena antes de conducir (#731): en la mina, muchas veces sin señal. El
+  // servicio es idempotente por cliente_uuid, así que el reintento de la cola no duplica.
+  fatiga: [{ metodo: "POST", ruta: "/" }],
+
   // Registrar una lectura de tanque, o un despacho (Fase B -- el vale
   // digital). Los dos son rutas literales, sin `:id` -- combustible_id/
   // equipo_id viajan en el body. Alta/edición/baja de tanques y GET

@@ -12,6 +12,13 @@ import { useCallback, useEffect, useState } from "react";
 
 import AbrirChecklist from "./AbrirChecklist";
 import {
+  estadoDeLaFatiga,
+  puedeEmpezarElChecklist,
+  TEXTO_DEL_RESULTADO,
+  type FatigaDeLaJornada,
+} from "./fatigaDeLaJornada";
+import FatigaPorPasos, { type FatigaEnviada } from "./FatigaPorPasos";
+import {
   deHoy,
   estadoDeLaJornada,
   ultimaUnidad,
@@ -64,9 +71,26 @@ async function leerJornada(): Promise<ChecklistDeLaJornada[] | null> {
   }
 }
 
+/** Las fatigas del servidor (solo las suyas). null = no se pudo leer. */
+async function leerFatigas(): Promise<FatigaDeLaJornada[] | null> {
+  try {
+    const res = await apiFetch("/api/erp/fatiga?pageSize=30");
+    if (!res.ok) return null;
+    const cuerpo = await res.json();
+    return Array.isArray(cuerpo.data) ? cuerpo.data : [];
+  } catch {
+    return null;
+  }
+}
+
 export default function MiJornada() {
   const { usuario } = useAuth();
+  const conFatiga = tieneModulo(usuario, "fatiga");
   const [lista, setLista] = useState<ChecklistDeLaJornada[] | null>(null);
+  const [fatigas, setFatigas] = useState<FatigaDeLaJornada[] | null>(null);
+  // La que se llenó sin señal: todavía no está en el servidor, pero ya cuenta para seguir con el checklist.
+  const [fatigaEnCola, setFatigaEnCola] = useState<FatigaDeLaJornada | null>(null);
+  const [fatigaAbierta, setFatigaAbierta] = useState(false);
   const [error, setError] = useState(false);
   const [abierto, setAbierto] = useState(false);
   // El checklist de hoy cuya firma está abierta (los enviados sin señal se firman desde aquí).
@@ -79,7 +103,14 @@ export default function MiJornada() {
     const leida = await leerJornada();
     if (leida) setLista(leida);
     setError(leida === null);
-  }, []);
+    if (conFatiga) {
+      const f = await leerFatigas();
+      if (f) {
+        setFatigas(f);
+        setFatigaEnCola(null);
+      }
+    }
+  }, [conFatiga]);
 
   useEffect(() => {
     let vigente = true;
@@ -88,10 +119,15 @@ export default function MiJornada() {
       if (leida) setLista(leida);
       setError(leida === null);
     });
+    if (conFatiga) {
+      void leerFatigas().then((f) => {
+        if (vigente && f) setFatigas(f);
+      });
+    }
     return () => {
       vigente = false;
     };
-  }, []);
+  }, [conFatiga]);
 
   // Al sincronizar lo que se llenó sin señal, el estado de hoy cambia solo.
   useEffect(
@@ -105,6 +141,15 @@ export default function MiJornada() {
   const hoy = deHoy(lista ?? []);
   const estado = estadoDeLaJornada(lista ?? []);
   const ultima = ultimaUnidad(lista ?? []);
+  // Con la lista del servidor (o, sin ella, solo la que quedó en el teléfono) se sabe cómo está la fatiga de hoy.
+  const conocidas = fatigas ?? (fatigaEnCola ? [] : null);
+  const fatigasDeHoy = conocidas ? [...conocidas, ...(fatigaEnCola ? [fatigaEnCola] : [])] : null;
+  const estadoFatiga = estadoDeLaFatiga(fatigasDeHoy ?? []);
+  const puedeEmpezar = puedeEmpezarElChecklist(conFatiga, fatigasDeHoy);
+  const fatigaPendiente = conFatiga && fatigasDeHoy !== null && estadoFatiga.resultado === null;
+  const detenidoPorFatiga =
+    conFatiga && estadoFatiga.resultado !== null && estadoFatiga.resultado !== "apto";
+  const numeroDelChecklist = conFatiga ? 2 : 1;
   const hecho = hoy.length > 0;
   const fecha = new Date().toLocaleDateString("es-PE", {
     timeZone: "America/Lima",
@@ -164,17 +209,55 @@ export default function MiJornada() {
           Tu jornada, en este orden
         </h2>
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+          {conFatiga && (
+            <button
+              type="button"
+              onClick={() => setFatigaAbierta(true)}
+              disabled={estadoFatiga.resultado !== null}
+              aria-label="Fatiga y somnolencia"
+              className="grid min-h-[68px] w-full grid-cols-[32px_1fr_auto_18px] items-center gap-3 px-4 py-3 text-left disabled:cursor-default"
+            >
+              <span
+                className={`grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${
+                  estadoFatiga.resultado === "apto"
+                    ? "bg-emerald-500 text-white"
+                    : estadoFatiga.resultado
+                      ? "bg-red-500 text-white"
+                      : "bg-[#BADC1E] text-[#0A1014]"
+                }`}
+              >
+                {estadoFatiga.resultado === "apto" ? <Check size={16} aria-hidden /> : 1}
+              </span>
+              <span className="min-w-0">
+                <b className="block text-[15px] text-slate-900">Fatiga y somnolencia</b>
+                <span className="block text-xs text-slate-500">
+                  {estadoFatiga.resultado === null
+                    ? "Test de 8 preguntas, antes de conducir"
+                    : TEXTO_DEL_RESULTADO[estadoFatiga.resultado].titulo}
+                </span>
+              </span>
+              <Chip texto={estadoFatiga.texto} color={estadoFatiga.color} />
+              {estadoFatiga.resultado === null ? (
+                <ChevronRight size={18} className="text-slate-400" aria-hidden />
+              ) : (
+                <span aria-hidden />
+              )}
+            </button>
+          )}
           <button
             type="button"
-            onClick={() => setAbierto(true)}
-            className="grid min-h-[68px] w-full grid-cols-[32px_1fr_auto_18px] items-center gap-3 px-4 py-3 text-left"
+            onClick={() => puedeEmpezar && setAbierto(true)}
+            disabled={!puedeEmpezar}
+            className={`grid min-h-[68px] w-full grid-cols-[32px_1fr_auto_18px] items-center gap-3 px-4 py-3 text-left disabled:opacity-50 ${
+              conFatiga ? "border-t border-slate-200" : ""
+            }`}
           >
             <span
               className={`grid h-8 w-8 place-items-center rounded-full text-sm font-bold ${
                 hecho ? "bg-emerald-500 text-white" : "bg-[#BADC1E] text-[#0A1014]"
               }`}
             >
-              {hecho ? <Check size={16} aria-hidden /> : 1}
+              {hecho ? <Check size={16} aria-hidden /> : numeroDelChecklist}
             </span>
             <span className="min-w-0">
               <b className="block text-[15px] text-slate-900">Checklist pre-uso</b>
@@ -188,7 +271,7 @@ export default function MiJornada() {
 
           <div className="grid min-h-[68px] w-full grid-cols-[32px_1fr_auto_18px] items-center gap-3 border-t border-slate-200 px-4 py-3">
             <span className="grid h-8 w-8 place-items-center rounded-full bg-slate-100 text-sm font-bold text-slate-500">
-              2
+              {numeroDelChecklist + 1}
             </span>
             <span className="min-w-0">
               <b className="block text-[15px] text-slate-900">Autorización de la salida</b>
@@ -202,13 +285,38 @@ export default function MiJornada() {
         </div>
       </section>
 
-      <button
-        type="button"
-        onClick={() => setAbierto(true)}
-        className="min-h-[52px] w-full rounded-2xl bg-[#BADC1E] px-4 text-base font-bold text-[#0A1014] hover:brightness-95"
-      >
-        {hecho ? "Hacer otro checklist" : "Empezar checklist"}
-      </button>
+      {detenidoPorFatiga && estadoFatiga.resultado && (
+        <div
+          role="alert"
+          className={`rounded-2xl border-l-4 p-4 ${
+            estadoFatiga.resultado === "no_conduce"
+              ? "border-red-500 bg-red-50 text-red-900"
+              : "border-amber-400 bg-amber-50 text-amber-900"
+          }`}
+        >
+          <b className="block">{TEXTO_DEL_RESULTADO[estadoFatiga.resultado].titulo}</b>
+          <span className="text-sm">{TEXTO_DEL_RESULTADO[estadoFatiga.resultado].detalle}</span>
+        </div>
+      )}
+      {fatigaPendiente ? (
+        <button
+          type="button"
+          onClick={() => setFatigaAbierta(true)}
+          className="min-h-[52px] w-full rounded-2xl bg-[#BADC1E] px-4 text-base font-bold text-[#0A1014] hover:brightness-95"
+        >
+          Empezar fatiga
+        </button>
+      ) : (
+        !detenidoPorFatiga && (
+          <button
+            type="button"
+            onClick={() => setAbierto(true)}
+            className="min-h-[52px] w-full rounded-2xl bg-[#BADC1E] px-4 text-base font-bold text-[#0A1014] hover:brightness-95"
+          >
+            {hecho ? "Hacer otro checklist" : "Empezar checklist"}
+          </button>
+        )
+      )}
 
       {hoy.length > 0 && (
         <section aria-labelledby="de-hoy">
@@ -262,6 +370,21 @@ export default function MiJornada() {
             ))}
           </ul>
         </section>
+      )}
+
+      {fatigaAbierta && (
+        <FatigaPorPasos
+          equipoIdInicial={ultima?.equipoId ?? null}
+          onCerrar={() => setFatigaAbierta(false)}
+          onRegistrada={(f: FatigaEnviada) => {
+            setFatigaAbierta(false);
+            if (f.enCola) {
+              setFatigaEnCola({ resultado: f.resultado, creado_en: f.creadoEn });
+            } else {
+              void recargar();
+            }
+          }}
+        />
       )}
 
       {abierto && (

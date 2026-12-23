@@ -1252,8 +1252,9 @@ export const MODULOS: ModuloDefinicion[] = [
       },
     ],
     raices: ["fatiga_registros"],
-    // El envío sin señal (`offline`) se declara cuando el celular tenga su cola de fatiga (entrega siguiente): el
-    // servidor ya acepta `cliente_uuid` y no duplica los reintentos.
+    // El test se llena en la mina, muchas veces sin señal: el POST va a la cola del celular y el reintento no duplica
+    // (idempotente por `cliente_uuid`).
+    offline: { escrituras: [{ metodo: "POST", ruta: "/" }] },
   },
   {
     // Credenciales personales y constancias de firma. No consume datos de
