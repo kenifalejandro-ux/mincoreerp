@@ -1116,6 +1116,12 @@ export const MODULOS: ModuloDefinicion[] = [
     opcionales: ["checklists", "ordenes_trabajo", "repuestos", "iperc", "flota", "fatiga"],
     tablas: [
       { nombre: "mantenimiento_areas", pk: "serial", fks: { creado_por: "usuarios" } },
+      // Qué formato de checklist corresponde a cada área (#770). Cuelga del formato de Checklists (que se restaura antes).
+      {
+        nombre: "mantenimiento_area_formatos",
+        pk: "serial",
+        fks: { area_id: "mantenimiento_areas", plantilla_id: "checklist_plantillas" },
+      },
       // Lo propio de Mantenimiento sobre cada equipo (área y propiedad). El equipo en sí es del maestro
       // (`equipos`, tabla base): esta tabla cuelga de él y la base no se entera de ella.
       {

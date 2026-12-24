@@ -4,6 +4,7 @@
  * está en checklists.versiones.ts. Cada cambio queda en la auditoría de la empresa y avisa a las pantallas. */
 import type { Request, Response } from "express";
 
+import { asignarAreaAlFormato } from "./checklists.areas";
 import {
   cambiarActiva,
   editarFormato,
@@ -32,6 +33,22 @@ async function dejarRastro(req: Request, accion: string, detalle: Record<string,
 }
 
 export const FormatosController = {
+  /** Liga el formato a un área (o lo deja sin área). No es una versión: es configuración, no contenido. */
+  async area(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const id = Number(req.params.id);
+    const { area_id } = req.validatedBody as { area_id: number | null };
+    const existe = await withTenant(tenantId, (client) =>
+      asignarAreaAlFormato(client, tenantId, id, area_id)
+    );
+    if (!existe) {
+      res.status(404).json({ message: "Formato no encontrado" });
+      return;
+    }
+    await dejarRastro(req, "checklists.area_plantilla", { plantillaId: id, areaId: area_id });
+    res.json({ id, area_id });
+  },
+
   async versiones(req: Request, res: Response) {
     const tenantId = getTenantId(req);
     res.json(

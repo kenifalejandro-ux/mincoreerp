@@ -77,13 +77,15 @@ export const ChecklistsRepository = {
       : "NULL::int";
     const result = await client.query(
       `
-      SELECT p.id, p.nombre, p.tipo_equipo, p.creado_en, p.version, p.activa,
+      SELECT p.id, p.nombre, p.tipo_equipo, f.area_id::int AS area_id, p.creado_en, p.version, p.activa,
         cuenta.preguntas, cuenta.criticas, ${unidades} AS unidades,
         COALESCE(v.creado_en, p.creado_en) AS editado_en,
         (SELECT d.nombre FROM usuarios d
           WHERE d.id = v.creado_por AND d.tenant_id = p.tenant_id) AS editado_por_nombre,
         COUNT(*) OVER() AS total_count
       FROM checklist_plantillas p
+      LEFT JOIN mantenimiento_area_formatos f
+        ON f.tenant_id = p.tenant_id AND f.plantilla_id = p.id
       CROSS JOIN LATERAL (
         SELECT count(*)::int AS preguntas, count(*) FILTER (WHERE i.critica)::int AS criticas
           FROM checklist_plantilla_items i
@@ -101,8 +103,10 @@ export const ChecklistsRepository = {
 
   async findPlantillaConItems(client: PoolClient, tenantId: string, plantillaId: number) {
     const plantilla = await client.query(
-      `SELECT id, nombre, tipo_equipo, creado_en, version, activa FROM checklist_plantillas
-       WHERE id = $1 AND tenant_id = $2`,
+      `SELECT p.id, p.nombre, p.tipo_equipo, f.area_id::int AS area_id, p.creado_en, p.version, p.activa
+         FROM checklist_plantillas p
+         LEFT JOIN mantenimiento_area_formatos f ON f.tenant_id = p.tenant_id AND f.plantilla_id = p.id
+        WHERE p.id = $1 AND p.tenant_id = $2`,
       [plantillaId, tenantId]
     );
     if (plantilla.rows.length === 0) return null;

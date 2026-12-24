@@ -24,7 +24,15 @@ import { motivoParaEnviar, type UnidadAsignada } from "./unidadAsignada";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
-import { formatosParaLlenar, type Plantilla, type PlantillaConItems } from "../checklists/formatos";
+import {
+  areaDeLaUnidad,
+  formatoParaArea,
+  formatosParaLlenar,
+  hayFormatosPorArea,
+  type AreasDeChecklist,
+  type Plantilla,
+  type PlantillaConItems,
+} from "../checklists/formatos";
 import { enviarFotosDeFalla, fotosParaEnviar } from "../checklists/fotosDeFalla";
 import type { UnidadParaChecklist } from "../checklists/NuevoChecklist";
 import {
@@ -56,6 +64,7 @@ const etiqueta = "text-xs font-bold uppercase text-slate-500";
 export default function ChecklistPorPasos({
   plantillas,
   equipos,
+  areas,
   equipoIdInicial,
   asignada,
   onCerrar,
@@ -63,6 +72,8 @@ export default function ChecklistPorPasos({
 }: {
   plantillas: Plantilla[];
   equipos: UnidadParaChecklist[];
+  /** Las áreas y el área de cada unidad: con formatos ligados a un área, el formato sale del área de la unidad. */
+  areas: AreasDeChecklist;
   /** La unidad con la que abre: la que eligió en la fatiga o, si no, la asignada. Si no está en la lista, queda vacía. */
   equipoIdInicial: number | null;
   /** La unidad asignada a quien llena (null = no tiene): contra ella se avisa si elige otra. */
@@ -86,6 +97,14 @@ export default function ChecklistPorPasos({
   const [plantillaId, setPlantillaId] = useState(
     formatos.length === 1 ? String(formatos[0].id) : ""
   );
+  // El área que se eligió a mano porque la unidad no tiene una (#770).
+  const [areaManual, setAreaManual] = useState("");
+  const porArea = conUnidades && hayFormatosPorArea(plantillas, areas);
+  const areaDeUnidad = porArea && equipoId ? areaDeLaUnidad(areas, Number(equipoId)) : null;
+  const areaEfectiva = areaDeUnidad ?? (areaManual ? Number(areaManual) : null);
+  // El formato del área manda: se ve, no se elige. Si el área no tiene formato, se elige a mano.
+  const formatoDelArea = porArea && equipoId ? formatoParaArea(plantillas, areaEfectiva) : null;
+  const plantillaElegida = formatoDelArea ? String(formatoDelArea.id) : plantillaId;
   const [turno, setTurno] = useState<"A" | "B">(turnoSegunLaHora());
   const [lectura, setLectura] = useState("");
   const [observaciones, setObservaciones] = useState("");
@@ -125,17 +144,21 @@ export default function ChecklistPorPasos({
       setProblema(l.problema);
       return;
     }
-    if (!plantillaId) {
+    if (porArea && equipoId && areaEfectiva === null) {
+      setProblema("Elige el área de la unidad.");
+      return;
+    }
+    if (!plantillaElegida) {
       setProblema("Elige el formato.");
       return;
     }
-    if (plantilla && String(plantilla.id) === plantillaId) {
+    if (plantilla && String(plantilla.id) === plantillaElegida) {
       setPaso("preguntas");
       return;
     }
     setCargando(true);
     try {
-      const res = await apiFetch(`/api/erp/checklists/plantillas/${plantillaId}`);
+      const res = await apiFetch(`/api/erp/checklists/plantillas/${plantillaElegida}`);
       const p = (await res.json()) as PlantillaConItems;
       setPlantilla(p);
       setRespuestas({});
@@ -190,7 +213,8 @@ export default function ChecklistPorPasos({
             activoTexto,
             motivoUnidad
           ),
-          plantilla_id: Number(plantillaId),
+          plantilla_id: Number(plantillaElegida),
+          area_id: areaDeUnidad === null && areaEfectiva !== null ? areaEfectiva : undefined,
           plantilla_version: plantilla.version,
           turno,
           observaciones_generales: observaciones.trim() || undefined,
@@ -321,23 +345,67 @@ export default function ChecklistPorPasos({
                 onMotivo={setMotivoUnidad}
               />
             )}
+            {porArea && equipoId && (
+              <div className="space-y-1">
+                <span className={etiqueta}>Área de la unidad</span>
+                {areaDeUnidad !== null ? (
+                  <p className="text-base font-semibold text-slate-900">
+                    {areas.areas.find((a) => a.id === areaDeUnidad)?.nombre}
+                  </p>
+                ) : (
+                  <>
+                    <select
+                      id="jornada-area"
+                      aria-label="Área de la unidad"
+                      className={campo}
+                      value={areaManual}
+                      onChange={(e) => setAreaManual(e.target.value)}
+                    >
+                      <option value="">Elige el área</option>
+                      {areas.areas.map((a) => (
+                        <option key={a.id} value={a.id}>
+                          {a.nombre}
+                        </option>
+                      ))}
+                    </select>
+                    <p className="text-xs text-slate-500">
+                      Esta unidad no tiene área: elígela para saber qué formato llenar. Se avisa a
+                      oficina para que se la asigne.
+                    </p>
+                  </>
+                )}
+              </div>
+            )}
             <div className="space-y-1">
               <label htmlFor="jornada-formato" className={etiqueta}>
                 Formato
               </label>
-              <select
-                id="jornada-formato"
-                className={campo}
-                value={plantillaId}
-                onChange={(e) => setPlantillaId(e.target.value)}
-              >
-                <option value="">Elige el formato</option>
-                {formatos.map((f) => (
-                  <option key={f.id} value={f.id}>
-                    {f.nombre}
-                  </option>
-                ))}
-              </select>
+              {formatoDelArea ? (
+                <p id="jornada-formato" className="text-base font-semibold text-slate-900">
+                  {formatoDelArea.nombre}
+                </p>
+              ) : (
+                <>
+                  <select
+                    id="jornada-formato"
+                    className={campo}
+                    value={plantillaId}
+                    onChange={(e) => setPlantillaId(e.target.value)}
+                  >
+                    <option value="">Elige el formato</option>
+                    {formatos.map((f) => (
+                      <option key={f.id} value={f.id}>
+                        {f.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  {porArea && equipoId && areaEfectiva !== null && (
+                    <p className="text-xs text-slate-500">
+                      No hay un formato para esta área: elige uno.
+                    </p>
+                  )}
+                </>
+              )}
             </div>
             <div className="space-y-1">
               <span className={etiqueta}>Turno</span>

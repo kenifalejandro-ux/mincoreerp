@@ -15,8 +15,11 @@ import { listarEquipos, type EquipoMantenimiento } from "./mantenimientoApi";
 import EditorDeFormato from "../checklists/EditorDeFormato";
 import {
   activarFormato,
+  asignarAreaAFormato,
+  leerAreas,
   leerFormato,
   leerVersiones,
+  type AreasDeChecklist,
   type PlantillaConItems,
   type VersionDeFormato,
 } from "../checklists/formatos";
@@ -44,6 +47,7 @@ export default function PanelDeFormato({
     plantilla: PlantillaConItems;
     versiones: VersionDeFormato[];
     equipos: EquipoMantenimiento[];
+    areas: AreasDeChecklist["areas"];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ventana, setVentana] = useState<"editar" | "versiones" | null>(null);
@@ -53,10 +57,10 @@ export default function PanelDeFormato({
   const cargar = useCallback(() => {
     const esta = ++ultima.current;
     setError(null);
-    Promise.all([leerFormato(formato.id), leerVersiones(formato.id), listarEquipos()])
-      .then(([plantilla, versiones, lista]) => {
+    Promise.all([leerFormato(formato.id), leerVersiones(formato.id), listarEquipos(), leerAreas()])
+      .then(([plantilla, versiones, lista, areas]) => {
         if (esta === ultima.current) {
-          setDetalle({ plantilla, versiones, equipos: lista.equipos });
+          setDetalle({ plantilla, versiones, equipos: lista.equipos, areas: areas.areas });
         }
       })
       .catch((e: unknown) => {
@@ -78,6 +82,16 @@ export default function PanelDeFormato({
     setError(null);
     activarFormato(formato.id, !formato.activa)
       .then(onCambio)
+      .catch((e: unknown) => setError(mensaje(e)))
+      .finally(() => setCambiando(false));
+  };
+  // El área a la que sirve el formato: al llenar, el celular propone el formato del área de la unidad (#770).
+  const cambiarArea = (valor: string) => {
+    if (cambiando) return;
+    setCambiando(true);
+    setError(null);
+    asignarAreaAFormato(formato.id, valor ? Number(valor) : null)
+      .then(cambiado)
       .catch((e: unknown) => setError(mensaje(e)))
       .finally(() => setCambiando(false));
   };
@@ -104,6 +118,30 @@ export default function PanelDeFormato({
             {fechaDeEdicion(formato.editado_en)}
             {formato.editado_por_nombre ? ` · ${formato.editado_por_nombre}` : ""}
           </p>
+          {detalle && detalle.areas.length > 0 && (
+            <div className="mt-3 max-w-sm">
+              <label htmlFor="formato-area" className="text-xs font-bold uppercase text-slate-500">
+                Área del formato
+              </label>
+              <select
+                id="formato-area"
+                disabled={!puedeEscribir || cambiando}
+                value={detalle.plantilla.area_id ?? ""}
+                onChange={(e) => cambiarArea(e.target.value)}
+                className="mt-1 min-h-[44px] w-full rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:bg-slate-50 sm:min-h-10"
+              >
+                <option value="">Sin área (se elige a mano al llenar)</option>
+                {detalle.areas.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.nombre}
+                  </option>
+                ))}
+              </select>
+              <p className="mt-1 text-xs text-slate-500">
+                Quien llena una unidad de esta área recibe este formato.
+              </p>
+            </div>
+          )}
           <div className="mt-3 flex flex-wrap gap-2">
             {puedeEscribir && (
               <>

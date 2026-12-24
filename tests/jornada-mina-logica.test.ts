@@ -5,6 +5,12 @@
  * y cuándo se puede pasar al paso siguiente del formulario.
  */
 import { describe, it, expect } from "vitest";
+
+import {
+  areaDeLaUnidad,
+  formatoParaArea,
+  hayFormatosPorArea,
+} from "../client/src/components/checklists/formatos";
 import {
   deHoy,
   diaEnLima,
@@ -209,5 +215,47 @@ describe("unidadCambiada (#786)", () => {
 
   it("sin unidad asignada no hay cambio que ofrecer", () => {
     expect(unidadCambiada([{ equipo_id: 9 }], null)).toBeNull();
+  });
+});
+
+describe("formato por área (#770)", () => {
+  const areas = {
+    areas: [
+      { id: 1, nombre: "Mina" },
+      { id: 2, nombre: "Taller" },
+    ],
+    unidades: [{ equipo_id: 10, area_id: 1 }],
+  };
+  const f = (id: number, area_id: number | null, activa = true) => ({
+    id,
+    nombre: `F${id}`,
+    tipo_equipo: null,
+    area_id,
+    creado_en: "2026-12-01T00:00:00Z",
+    activa,
+  });
+
+  it("el área de la unidad, o null si no tiene", () => {
+    expect(areaDeLaUnidad(areas, 10)).toBe(1);
+    expect(areaDeLaUnidad(areas, 11)).toBeNull();
+    expect(areaDeLaUnidad(areas, null)).toBeNull();
+  });
+
+  it("el formato del área: el activo de esa área, el más antiguo si hay varios", () => {
+    expect(formatoParaArea([f(5, 1), f(3, 1), f(4, 2)], 1)?.id).toBe(3);
+    expect(formatoParaArea([f(3, 1, false), f(5, 1)], 1)?.id).toBe(5);
+  });
+
+  it("sin formato para el área, o sin área, no hay formato propuesto: no hay respaldo por tipo", () => {
+    expect(formatoParaArea([f(4, 2)], 1)).toBeNull();
+    expect(formatoParaArea([f(4, 2)], null)).toBeNull();
+    expect(formatoParaArea([{ ...f(6, null), tipo_equipo: "Volquete" }], 1)).toBeNull();
+  });
+
+  it("solo se pide el área cuando hay formatos ligados a un área y la empresa tiene áreas", () => {
+    expect(hayFormatosPorArea([f(1, 1)], areas)).toBe(true);
+    expect(hayFormatosPorArea([f(1, null)], areas)).toBe(false);
+    expect(hayFormatosPorArea([f(1, 1, false)], areas)).toBe(false);
+    expect(hayFormatosPorArea([f(1, 1)], { areas: [], unidades: [] })).toBe(false);
   });
 });

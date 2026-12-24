@@ -9,7 +9,13 @@ import type { UnidadAsignada } from "./unidadAsignada";
 import { useAuth } from "../../context/AuthContext";
 import { tieneUnidades } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
-import { formatosParaLlenar, type Plantilla } from "../checklists/formatos";
+import {
+  formatosParaLlenar,
+  leerAreas,
+  SIN_AREAS,
+  type AreasDeChecklist,
+  type Plantilla,
+} from "../checklists/formatos";
 import type { UnidadParaChecklist } from "../checklists/NuevoChecklist";
 
 async function lista<T>(ruta: string): Promise<T[]> {
@@ -37,6 +43,7 @@ export default function AbrirChecklist({
   const [datos, setDatos] = useState<{
     plantillas: Plantilla[];
     equipos: UnidadParaChecklist[];
+    areas: AreasDeChecklist;
   } | null>(null);
 
   useEffect(() => {
@@ -44,15 +51,17 @@ export default function AbrirChecklist({
     Promise.all([
       lista<Plantilla>("/api/erp/checklists/plantillas?page=1&pageSize=50"),
       conUnidades ? lista<UnidadParaChecklist>("/api/erp/checklists/unidades") : [],
+      // Las áreas son un extra: sin ellas (o sin señal) el formato se elige a mano, como siempre.
+      conUnidades ? leerAreas().catch(() => SIN_AREAS) : SIN_AREAS,
     ])
-      .then(([plantillas, equipos]) => {
+      .then(([plantillas, equipos, areas]) => {
         if (!vigente) return;
         if (formatosParaLlenar(plantillas).length === 0) {
           alert("Todavía no hay un formato de checklist activo. Avisa a SSOMA.");
           onCerrar();
           return;
         }
-        setDatos({ plantillas, equipos });
+        setDatos({ plantillas, equipos, areas });
       })
       .catch(() => {
         if (!vigente) return;

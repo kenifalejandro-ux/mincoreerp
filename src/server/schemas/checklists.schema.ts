@@ -38,6 +38,8 @@ export const editarPlantillaSchema = z.object({
 export type EditarPlantillaInput = z.infer<typeof editarPlantillaSchema>;
 
 export const restaurarPlantillaSchema = z.object({ version_base: versionBase });
+/** Ligar un formato a un área de Mantenimiento (#770); null lo deja sin área. */
+export const areaPlantillaSchema = z.object({ area_id: z.number().int().positive().nullable() });
 export const estadoPlantillaSchema = z.object({ activa: z.boolean() });
 
 export type CrearPlantillaInput = z.infer<typeof crearPlantillaSchema>;
@@ -56,6 +58,8 @@ export const crearChecklistSchema = z
     activo_texto: z.string().trim().max(150).optional(),
     // Por qué no es la unidad asignada (opcional): va en el aviso que ven líder, SSOMA y oficina (#764).
     unidad_motivo: z.string().trim().max(300).optional(),
+    // El área que la persona eligió a mano porque la unidad no tiene una (#770): solo deja un aviso para oficina.
+    area_id: z.number().int().positive().optional(),
     plantilla_id: z.number().int().positive(),
     // Con qué versión del formato se llenó. La manda el dispositivo (puede haber llenado sin señal con una
     // anterior); si no viene, se anota la vigente.

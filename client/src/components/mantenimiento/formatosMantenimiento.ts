@@ -8,6 +8,8 @@ export interface FilaDeFormato {
   nombre: string;
   /** null o vacío: uso general. */
   tipo_equipo: string | null;
+  /** El área de Mantenimiento a la que sirve (#770); null: sin área. */
+  area_id?: number | null;
   creado_en: string;
   version: number;
   activa: boolean;

@@ -7,6 +7,8 @@ export interface Plantilla {
   id: number;
   nombre: string;
   tipo_equipo: string | null;
+  /** El área de Mantenimiento a la que sirve el formato (#770); null o ausente: no está ligado a un área. */
+  area_id?: number | null;
   creado_en: string;
   /** Pueden faltar en una respuesta guardada sin señal antes de que existieran las versiones. */
   version?: number;
@@ -116,3 +118,44 @@ export const activarFormato = (id: number, activa: boolean) =>
   pedir(`/${id}/estado`, "No se pudo cambiar el estado.", "PATCH", { activa });
 export const eliminarFormato = (id: number) =>
   pedir(`/${id}`, "No se pudo eliminar el formato.", "DELETE");
+
+/** Las áreas de Mantenimiento y el área de cada unidad (vacío sin ese módulo). */
+export interface AreasDeChecklist {
+  areas: { id: number; nombre: string }[];
+  unidades: { equipo_id: number; area_id: number }[];
+}
+export const SIN_AREAS: AreasDeChecklist = { areas: [], unidades: [] };
+
+export async function leerAreas(): Promise<AreasDeChecklist> {
+  const res = await apiFetch("/api/erp/checklists/areas");
+  if (!res.ok) throw new Error(await mensaje(res, "No se pudieron leer las áreas."));
+  const c = await res.json();
+  return {
+    areas: Array.isArray(c.areas) ? c.areas : [],
+    unidades: Array.isArray(c.unidades) ? c.unidades : [],
+  };
+}
+/** Liga el formato a un área (o lo deja sin área con null). */
+export const asignarAreaAFormato = (id: number, areaId: number | null) =>
+  pedir(`/${id}/area`, "No se pudo guardar el área del formato.", "PATCH", { area_id: areaId });
+
+/** El área de la unidad, o null si no tiene (o no se sabe). */
+export function areaDeLaUnidad(areas: AreasDeChecklist, equipoId: number | null): number | null {
+  if (equipoId === null) return null;
+  return areas.unidades.find((u) => u.equipo_id === equipoId)?.area_id ?? null;
+}
+
+/** El formato que corresponde a un área: el de ese área y activo (si hay varios, el más antiguo). Ninguno: null, y
+ *  quien llena elige el formato a mano. No hay respaldo por tipo de unidad (decisión de #770). */
+export function formatoParaArea(formatos: Plantilla[], areaId: number | null): Plantilla | null {
+  if (areaId === null) return null;
+  return (
+    formatosParaLlenar(formatos)
+      .filter((f) => f.area_id === areaId)
+      .sort((a, b) => a.id - b.id)[0] ?? null
+  );
+}
+
+/** ¿Hay formatos ligados a un área? Solo entonces «llenar» pide el área de la unidad: sin ninguno, nada cambia. */
+export const hayFormatosPorArea = (formatos: Plantilla[], areas: AreasDeChecklist) =>
+  areas.areas.length > 0 && formatosParaLlenar(formatos).some((f) => f.area_id != null);
