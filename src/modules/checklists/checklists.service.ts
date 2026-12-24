@@ -10,6 +10,7 @@ import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { CuotaExcedidaError, verificarCuota } from "../../server/services/platformCuotas.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
+import { avisoDeAreaManual } from "./checklists.areas";
 import { avisoDeUnidad } from "../../server/services/unidadAsignada.service";
 import { registrarLectura } from "../equipos/equipos.lecturas";
 import { ordenarFallas, pideOrdenAutomatica } from "../ordenes_trabajo/ordenDeHallazgo";
@@ -64,6 +65,10 @@ async function registrarChecklist(
       motivo: data.unidad_motivo,
     });
     if (deUnidad) avisos.push(deUnidad);
+    if (data.area_id !== undefined && data.equipo_id !== undefined) {
+      const deArea = await avisoDeAreaManual(client, tenantId, data.equipo_id, data.area_id);
+      if (deArea) avisos.push(deArea);
+    }
   }
   const aviso = avisos.length > 0 ? avisos.join(" ").slice(0, 600) : null;
   if (aviso) await ChecklistsRepository.guardarAviso(client, tenantId, fila.id, aviso);

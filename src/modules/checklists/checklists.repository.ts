@@ -77,7 +77,7 @@ export const ChecklistsRepository = {
       : "NULL::int";
     const result = await client.query(
       `
-      SELECT p.id, p.nombre, p.tipo_equipo, p.creado_en, p.version, p.activa,
+      SELECT p.id, p.nombre, p.tipo_equipo, p.area_id::int AS area_id, p.creado_en, p.version, p.activa,
         cuenta.preguntas, cuenta.criticas, ${unidades} AS unidades,
         COALESCE(v.creado_en, p.creado_en) AS editado_en,
         (SELECT d.nombre FROM usuarios d
@@ -101,7 +101,7 @@ export const ChecklistsRepository = {
 
   async findPlantillaConItems(client: PoolClient, tenantId: string, plantillaId: number) {
     const plantilla = await client.query(
-      `SELECT id, nombre, tipo_equipo, creado_en, version, activa FROM checklist_plantillas
+      `SELECT id, nombre, tipo_equipo, area_id::int AS area_id, creado_en, version, activa FROM checklist_plantillas
        WHERE id = $1 AND tenant_id = $2`,
       [plantillaId, tenantId]
     );

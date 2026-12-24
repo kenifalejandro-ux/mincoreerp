@@ -3,6 +3,8 @@
 import { Router } from "express";
 import { validate, validateQuery } from "../../server/middleware/validate";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
+import { withTenant } from "../../server/config/database";
+import { getTenantId } from "../../server/shared/utils/request";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { requirePestana } from "../../server/shared/middlewares/pestana.middleware";
 import {
@@ -10,12 +12,14 @@ import {
   crearPlantillaSchema,
   crearChecklistSchema,
   editarPlantillaSchema,
+  areaPlantillaSchema,
   estadoPlantillaSchema,
   restaurarPlantillaSchema,
   decidirSalidaSchema,
 } from "../../server/schemas/checklists.schema";
 import { ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import { ChecklistsController } from "./checklists.controller";
+import { leerAreasParaChecklist } from "./checklists.areas";
 import fotosRouter from "./checklists.fotos.routes";
 import pdfRouter from "./checklists.pdf.routes";
 import { FormatosController } from "./checklists.formatos.controller";
@@ -47,6 +51,12 @@ router.post(
   asyncHandler(FormatosController.restaurar)
 );
 router.patch(
+  "/plantillas/:id(\\d+)/area",
+  requireRole("admin", "operador"),
+  validate(areaPlantillaSchema),
+  asyncHandler(FormatosController.area)
+);
+router.patch(
   "/plantillas/:id(\\d+)/estado",
   requireRole("admin", "operador"),
   validate(estadoPlantillaSchema),
@@ -61,6 +71,15 @@ router.delete(
 // Las unidades para elegir en el formulario: vienen del maestro (Flota o Mantenimiento), no de
 // `/api/erp/equipos`. ANTES de "/:id" para que "unidades" no se tome por un id.
 router.get("/unidades", asyncHandler(listarUnidadesParaElegir));
+
+// Las áreas y el área de cada unidad, para proponer el formato por área (#770). Vacío sin Mantenimiento.
+router.get(
+  "/areas",
+  asyncHandler(async (req, res) => {
+    const tenantId = getTenantId(req);
+    res.json(await withTenant(tenantId, (client) => leerAreasParaChecklist(client, tenantId)));
+  })
+);
 
 // La unidad que Equipos le asignó a quien llena (#764): «Mi jornada» la propone en la fatiga y el checklist.
 // Sin unidad asignada, o sin maestro de unidades, responde `data: null`.

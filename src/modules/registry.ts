@@ -924,7 +924,8 @@ export const MODULOS: ModuloDefinicion[] = [
     // «OT desde hallazgo» de Mantenimiento puede apagarlo). Sin él, el checklist queda igual «no apto».
     opcionales: ["flota", "mantenimiento", "ordenes_trabajo"],
     tablas: [
-      { nombre: "checklist_plantillas", pk: "serial" },
+      // `area_id`: el área de Mantenimiento a la que sirve el formato (#770); opcional, solo con ese módulo.
+      { nombre: "checklist_plantillas", pk: "serial", fks: { area_id: "mantenimiento_areas" } },
       {
         nombre: "checklist_plantilla_items",
         pk: "serial",
