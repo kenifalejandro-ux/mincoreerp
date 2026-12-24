@@ -7,6 +7,7 @@
  *  3. El líder de mina entra por «Mi jornada», con su propio texto de autorización.
  *  4. El segundo líder de mina (leader_mina2) entra exactamente igual que el primero.
  *  5. El administrador sigue con la pantalla de Checklists de siempre.
+ *  7. «Hacer otro checklist» está colapsado en «Más opciones»; solo se ofrece a la vista si cambió la unidad (#786).
  *  6. Con Combustible también, el conductor de mina abre «Mi jornada» (no Tanquetas) y la ve primero en el menú.
  */
 import { randomBytes } from "node:crypto";
@@ -91,6 +92,9 @@ test("el conductor de mina entra por «Mi jornada» y la llena; con falla críti
     await expect(pagina.getByText(/^Hecho hoy a las/)).toBeVisible();
     await expect(pagina.getByText("Lo que llenaste hoy")).toBeVisible();
     await expect(pagina.getByText(primera).first()).toBeVisible();
+    // Ya hecho y sin cambio de unidad: «Hacer otro checklist» no es una acción principal, queda colapsado (#786).
+    await expect(pagina.getByRole("button", { name: "Hacer otro checklist" })).toBeHidden();
+    await pagina.getByText("Más opciones", { exact: true }).click();
     await expect(pagina.getByRole("button", { name: "Hacer otro checklist" })).toBeVisible();
 
     // Un segundo checklist con la falla crítica: el más reciente manda y la unidad no sale.
@@ -192,6 +196,86 @@ test("con Combustible, el conductor de mina abre «Mi jornada» primero y la ve 
     const tanquetas = limpios.indexOf("Tanquetas");
     expect(jornada, limpios.join(" | ")).toBeGreaterThanOrEqual(0);
     expect(tanquetas, limpios.join(" | ")).toBeGreaterThan(jornada);
+  } finally {
+    await contexto.close();
+  }
+});
+
+test("«Hacer otro checklist» queda colapsado y solo se ofrece a la vista si cambió la unidad (#786) @celular", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const m = marca();
+  const propia = `AS-${m}`;
+  const otra = `OT-${m}`;
+  const empresa = await crearEmpresaSola(request, ["flota", "checklists"], "otrochk");
+  await entrarPorPrimeraVez(
+    page,
+    empresa,
+    page.getByRole("button", { name: "Checklists" }).first()
+  );
+  const formato = await page.request.post("/api/erp/checklists/plantillas", {
+    data: { nombre: "Pre-uso", items: [{ descripcion: "Frenos", critica: true }] },
+  });
+  expect(formato.status(), await formato.text()).toBe(201);
+  const conductor = await crearPersonaDeMina(page, "conductor_mina", "95");
+  for (const [placa, asignada] of [
+    [propia, true],
+    [otra, false],
+  ] as const) {
+    const r = await page.request.post("/api/erp/equipos", {
+      data: {
+        placa_codigo: placa,
+        tipo: "Volquete",
+        tipo_medidor: "horometro",
+        ...(asignada ? { conductor_nombre: conductor.nombre, conductor_dni: conductor.dni } : {}),
+      },
+    });
+    expect(r.status(), await r.text()).toBe(201);
+  }
+
+  const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, conductor, {
+    viewport: { width: 393, height: 852 },
+  });
+  const llenarConUnidad = async (placa: string | null) => {
+    const f = checklist(pagina);
+    if (placa) {
+      await f.locator("#jornada-unidad").click();
+      await f.getByRole("option", { name: placa }).click();
+    }
+    await f.getByRole("button", { name: "Empezar", exact: true }).click();
+    await responder(pagina, "Frenos", "OK");
+    await revisarYEnviar(pagina);
+    await expect(f.getByRole("heading", { name: "Checklist enviado" })).toBeVisible({
+      timeout: 20_000,
+    });
+    await f.getByRole("button", { name: "Terminar" }).click();
+  };
+  try {
+    // Con otra unidad que la asignada: la asignada todavía no tiene checklist, se ofrece con claridad.
+    await expect(pagina.getByRole("button", { name: "Empezar checklist" })).toBeVisible({
+      timeout: 30_000,
+    });
+    await pagina.getByRole("button", { name: "Empezar checklist" }).click();
+    await llenarConUnidad(otra);
+    const deLaAsignada = pagina.getByRole("button", { name: `Hacer el checklist de ${propia}` });
+    await expect(deLaAsignada).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByText("Más opciones", { exact: true })).toHaveCount(0);
+
+    // Lo hace con la asignada ya elegida; ahora todo está cubierto: vuelve a quedar colapsado.
+    await deLaAsignada.click();
+    await expect(checklist(pagina).locator("#jornada-unidad")).toContainText(propia);
+    await llenarConUnidad(null);
+    await expect(pagina.getByText("Más opciones", { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(pagina.getByRole("button", { name: /^Hacer el checklist de/ })).toHaveCount(0);
+    await expect(pagina.getByRole("button", { name: "Hacer otro checklist" })).toBeHidden();
+    expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      393
+    );
   } finally {
     await contexto.close();
   }
