@@ -10,6 +10,7 @@ import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { CuotaExcedidaError, verificarCuota } from "../../server/services/platformCuotas.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
+import { avisoDeUnidad } from "../../server/services/unidadAsignada.service";
 import { registrarLectura } from "../equipos/equipos.lecturas";
 import { ordenarFallas, pideOrdenAutomatica } from "../ordenes_trabajo/ordenDeHallazgo";
 import { ChecklistsRepository, type FiltrosDeChecklists } from "./checklists.repository";
@@ -23,7 +24,8 @@ async function registrarChecklist(
   tenantId: string,
   usuarioId: string,
   data: CrearChecklistInput,
-  puedeOmitir: boolean
+  puedeOmitir: boolean,
+  conUnidades: boolean
 ) {
   const criticas = await preguntasCriticas(
     client,
@@ -54,6 +56,14 @@ async function registrarChecklist(
   if (data.lectura && data.equipo_id !== undefined) {
     const deLectura = await dejarLectura(client, tenantId, usuarioId, data.equipo_id, data.lectura);
     if (deLectura) avisos.push(deLectura);
+  }
+  if (conUnidades) {
+    const deUnidad = await avisoDeUnidad(client, tenantId, usuarioId, {
+      equipoId: data.equipo_id,
+      activoTexto: data.activo_texto,
+      motivo: data.unidad_motivo,
+    });
+    if (deUnidad) avisos.push(deUnidad);
   }
   const aviso = avisos.length > 0 ? avisos.join(" ").slice(0, 600) : null;
   if (aviso) await ChecklistsRepository.guardarAviso(client, tenantId, fila.id, aviso);
@@ -202,7 +212,14 @@ export const ChecklistsService = {
       modulo: "checklists",
       clienteUuid: data.cliente_uuid,
       insertar: async () => {
-        const fila = await registrarChecklist(client, tenantId, usuarioId, data, puedeOmitir);
+        const fila = await registrarChecklist(
+          client,
+          tenantId,
+          usuarioId,
+          data,
+          puedeOmitir,
+          conUnidades
+        );
         return { id: fila.id as number, fila };
       },
       // findById devuelve un superset de lo que devuelve crear() (suma

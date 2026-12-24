@@ -14,6 +14,8 @@ export const crearFatigaSchema = z
     cliente_uuid: z.string().uuid().optional(),
     equipo_id: z.number().int().positive().optional(),
     activo_texto: z.string().trim().max(120).optional(),
+    // Por qué no es la unidad asignada (opcional): va en el aviso que ven líder, SSOMA y oficina.
+    unidad_motivo: z.string().trim().max(300).optional(),
     licencia: z.enum(LICENCIAS),
     respuestas: z.array(respuestaSchema).length(8, "El test tiene 8 preguntas"),
   })

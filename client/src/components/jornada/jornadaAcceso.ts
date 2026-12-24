@@ -78,13 +78,3 @@ export function estadoDeLaJornada(
 export function unidadDe(c: Pick<ChecklistDeLaJornada, "placa_codigo" | "activo_texto">): string {
   return c.placa_codigo ?? c.activo_texto ?? "—";
 }
-
-/** La unidad del checklist más reciente (de cualquier día): «Mi jornada» la propone la próxima vez. */
-export function ultimaUnidad(
-  lista: ChecklistDeLaJornada[]
-): { equipoId: number | null; nombre: string } | null {
-  const ultimo = [...lista].sort(
-    (a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime()
-  )[0];
-  return ultimo ? { equipoId: ultimo.equipo_id, nombre: unidadDe(ultimo) } : null;
-}

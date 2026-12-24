@@ -10,6 +10,7 @@
 import { ArrowLeft, X } from "lucide-react";
 import { useEffect, useState } from "react";
 
+import AvisoDeUnidad from "./AvisoDeUnidad";
 import {
   faltaEnLaPregunta,
   LICENCIAS,
@@ -19,6 +20,7 @@ import {
   type RespuestaEscrita,
   type ResultadoDeFatiga,
 } from "./fatigaDeLaJornada";
+import { motivoParaEnviar, type UnidadAsignada } from "./unidadAsignada";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
@@ -47,15 +49,20 @@ export interface FatigaEnviada {
   resultado: ResultadoDeFatiga;
   enCola: boolean;
   creadoEn: string;
+  /** La unidad que eligió (vacía si escribió un activo): el checklist de después abre con ella. */
+  equipoId: number | null;
 }
 
 export default function FatigaPorPasos({
   equipoIdInicial,
+  asignada,
   onCerrar,
   onRegistrada,
 }: {
-  /** La unidad de la última vez: si sigue en la lista, el formulario abre con ella elegida. */
+  /** La unidad con la que abre: la asignada. Si no está en la lista, queda vacía. */
   equipoIdInicial: number | null;
+  /** La unidad asignada a quien llena (null = no tiene): contra ella se avisa si elige otra. */
+  asignada: UnidadAsignada | null;
   onCerrar: () => void;
   onRegistrada: (f: FatigaEnviada) => void;
 }) {
@@ -68,6 +75,7 @@ export default function FatigaPorPasos({
   const [equipos, setEquipos] = useState<UnidadParaChecklist[]>([]);
   const [equipoId, setEquipoId] = useState("");
   const [activoTexto, setActivoTexto] = useState("");
+  const [motivoUnidad, setMotivoUnidad] = useState("");
   const [licencia, setLicencia] = useState<string>("A-IIb");
   const [respuestas, setRespuestas] = useState<(RespuestaEscrita | undefined)[]>(() =>
     PREGUNTAS_DE_FATIGA.map(() => undefined)
@@ -167,6 +175,13 @@ export default function FatigaPorPasos({
           cliente_uuid: clienteUuid,
           equipo_id: equipoId ? Number(equipoId) : undefined,
           activo_texto: activoTexto.trim() || undefined,
+          unidad_motivo: motivoParaEnviar(
+            conUnidades,
+            asignada,
+            equipoId,
+            activoTexto,
+            motivoUnidad
+          ),
           licencia,
           respuestas: respuestas.map((r) => ({
             respuesta: r?.respuesta ?? "no",
@@ -204,6 +219,7 @@ export default function FatigaPorPasos({
         resultado: enviado.resultado,
         enCola: enviado.enCola,
         creadoEn: enviado.creadoEn,
+        equipoId: equipoId ? Number(equipoId) : null,
       });
     } else onCerrar();
   };
@@ -287,6 +303,15 @@ export default function FatigaPorPasos({
                   onChange={(e) => setActivoTexto(e.target.value)}
                 />
               </div>
+            )}
+            {conUnidades && (
+              <AvisoDeUnidad
+                asignada={asignada}
+                equipoId={equipoId}
+                activoTexto={activoTexto}
+                motivo={motivoUnidad}
+                onMotivo={setMotivoUnidad}
+              />
             )}
             <div className="space-y-1">
               <label htmlFor="fatiga-licencia" className={etiqueta}>

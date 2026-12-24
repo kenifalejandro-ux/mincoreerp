@@ -10,6 +10,7 @@
 import { ArrowLeft, Camera, X } from "lucide-react";
 import { useState } from "react";
 
+import AvisoDeUnidad from "./AvisoDeUnidad";
 import {
   consecuenciaDeEnviar,
   criticasSinFoto,
@@ -19,6 +20,7 @@ import {
   turnoSegunLaHora,
   type RespuestasPorPregunta,
 } from "./pasosDelChecklist";
+import { motivoParaEnviar, type UnidadAsignada } from "./unidadAsignada";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
@@ -55,13 +57,16 @@ export default function ChecklistPorPasos({
   plantillas,
   equipos,
   equipoIdInicial,
+  asignada,
   onCerrar,
   onRegistrado,
 }: {
   plantillas: Plantilla[];
   equipos: UnidadParaChecklist[];
-  /** La unidad de la última vez: si sigue en la lista, el formulario abre con ella elegida. */
+  /** La unidad con la que abre: la que eligió en la fatiga o, si no, la asignada. Si no está en la lista, queda vacía. */
   equipoIdInicial: number | null;
+  /** La unidad asignada a quien llena (null = no tiene): contra ella se avisa si elige otra. */
+  asignada: UnidadAsignada | null;
   onCerrar: () => void;
   /** Se envió (o quedó guardado sin señal): «Mi jornada» vuelve a leer su estado. */
   onRegistrado: () => void;
@@ -77,6 +82,7 @@ export default function ChecklistPorPasos({
       : ""
   );
   const [activoTexto, setActivoTexto] = useState("");
+  const [motivoUnidad, setMotivoUnidad] = useState("");
   const [plantillaId, setPlantillaId] = useState(
     formatos.length === 1 ? String(formatos[0].id) : ""
   );
@@ -177,6 +183,13 @@ export default function ChecklistPorPasos({
           cliente_uuid: clienteUuid,
           equipo_id: equipoId ? Number(equipoId) : undefined,
           activo_texto: activoTexto.trim() || undefined,
+          unidad_motivo: motivoParaEnviar(
+            conUnidades,
+            asignada,
+            equipoId,
+            activoTexto,
+            motivoUnidad
+          ),
           plantilla_id: Number(plantillaId),
           plantilla_version: plantilla.version,
           turno,
@@ -298,6 +311,15 @@ export default function ChecklistPorPasos({
                   onChange={(e) => setActivoTexto(e.target.value)}
                 />
               </div>
+            )}
+            {conUnidades && (
+              <AvisoDeUnidad
+                asignada={asignada}
+                equipoId={equipoId}
+                activoTexto={activoTexto}
+                motivo={motivoUnidad}
+                onMotivo={setMotivoUnidad}
+              />
             )}
             <div className="space-y-1">
               <label htmlFor="jornada-formato" className={etiqueta}>

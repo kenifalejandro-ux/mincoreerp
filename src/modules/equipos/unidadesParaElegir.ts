@@ -15,6 +15,7 @@ import { withTenant } from "../../server/config/database";
 import { tieneUnidades } from "../../server/shared/utils/modulos";
 import { armarRespuestaPaginada } from "../../server/shared/utils/pagination";
 import { getTenantId } from "../../server/shared/utils/request";
+import { unidadAsignadaDelUsuario } from "../../server/services/unidadAsignada.service";
 import { EquiposRepository } from "./equipos.repository";
 
 const TOPE_DE_UNIDADES = 10_000;
@@ -31,4 +32,18 @@ export async function listarUnidadesParaElegir(req: Request, res: Response) {
     EquiposRepository.findParaElegir(client, tenantId, TOPE_DE_UNIDADES)
   );
   res.json(armarRespuestaPaginada(filas, UNA_PAGINA));
+}
+
+/** La unidad que Equipos le asignó a quien llena (#764). Sin unidad asignada, o sin maestro de unidades,
+ *  responde `data: null` (y el formulario deja elegir). */
+export async function miUnidadAsignada(req: Request, res: Response) {
+  if (!tieneUnidades(req.usuario)) {
+    res.json({ data: null });
+    return;
+  }
+  const tenantId = getTenantId(req);
+  const data = await withTenant(tenantId, (client) =>
+    unidadAsignadaDelUsuario(client, tenantId, req.usuario!.id)
+  );
+  res.json({ data });
 }

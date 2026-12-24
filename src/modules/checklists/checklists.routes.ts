@@ -19,7 +19,7 @@ import { ChecklistsController } from "./checklists.controller";
 import fotosRouter from "./checklists.fotos.routes";
 import pdfRouter from "./checklists.pdf.routes";
 import { FormatosController } from "./checklists.formatos.controller";
-import { listarUnidadesParaElegir } from "../equipos/unidadesParaElegir";
+import { listarUnidadesParaElegir, miUnidadAsignada } from "../equipos/unidadesParaElegir";
 
 const router = Router();
 
@@ -61,6 +61,10 @@ router.delete(
 // Las unidades para elegir en el formulario: vienen del maestro (Flota o Mantenimiento), no de
 // `/api/erp/equipos`. ANTES de "/:id" para que "unidades" no se tome por un id.
 router.get("/unidades", asyncHandler(listarUnidadesParaElegir));
+
+// La unidad que Equipos le asignó a quien llena (#764): «Mi jornada» la propone en la fatiga y el checklist.
+// Sin unidad asignada, o sin maestro de unidades, responde `data: null`.
+router.get("/mi-unidad", asyncHandler(miUnidadAsignada));
 
 // Fotos de las fallas (0223).
 router.use(fotosRouter);

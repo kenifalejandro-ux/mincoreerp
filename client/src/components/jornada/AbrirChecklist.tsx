@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 
 import ChecklistPorPasos from "./ChecklistPorPasos";
+import type { UnidadAsignada } from "./unidadAsignada";
 import { useAuth } from "../../context/AuthContext";
 import { tieneUnidades } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
@@ -20,11 +21,14 @@ async function lista<T>(ruta: string): Promise<T[]> {
 
 export default function AbrirChecklist({
   equipoIdInicial,
+  asignada,
   onCerrar,
   onRegistrado,
 }: {
-  /** La unidad de la última vez: si sigue en la lista, el formulario abre con ella elegida. */
+  /** La unidad con la que abre: la que eligió en la fatiga o, si no, la asignada. */
   equipoIdInicial: number | null;
+  /** La unidad asignada a quien llena (null = no tiene). */
+  asignada: UnidadAsignada | null;
   onCerrar: () => void;
   onRegistrado: () => void;
 }) {
@@ -68,6 +72,7 @@ export default function AbrirChecklist({
     <ChecklistPorPasos
       {...datos}
       equipoIdInicial={equipoIdInicial}
+      asignada={asignada}
       onCerrar={onCerrar}
       onRegistrado={onRegistrado}
     />

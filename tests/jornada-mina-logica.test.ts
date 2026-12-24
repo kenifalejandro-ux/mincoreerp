@@ -10,7 +10,6 @@ import {
   diaEnLima,
   estadoDeLaJornada,
   etiquetaDeEntrada,
-  ultimaUnidad,
   unidadDe,
   usaMiJornada,
   type ChecklistDeLaJornada,
@@ -111,21 +110,7 @@ describe("cómo está la jornada", () => {
 });
 
 describe("la unidad de la última vez", () => {
-  it("es la del checklist más reciente de cualquier día, o el texto del activo", () => {
-    const vieja = checklist({
-      id: 1,
-      equipo_id: 1,
-      placa_codigo: "VIEJA",
-      creado_en: "2026-12-10T15:00:00Z",
-    });
-    const nueva = checklist({
-      id: 2,
-      equipo_id: 2,
-      placa_codigo: "NUEVA",
-      creado_en: "2026-12-17T15:00:00Z",
-    });
-    expect(ultimaUnidad([vieja, nueva])).toEqual({ equipoId: 2, nombre: "NUEVA" });
-    expect(ultimaUnidad([])).toBeNull();
+  it("muestra la placa de la unidad o el texto del activo", () => {
     expect(unidadDe({ placa_codigo: null, activo_texto: "Horno 4" })).toBe("Horno 4");
     expect(unidadDe({ placa_codigo: null, activo_texto: null })).toBe("—");
   });
