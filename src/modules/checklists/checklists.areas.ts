@@ -51,11 +51,25 @@ export async function asignarAreaAlFormato(
     );
     if (area.rows.length === 0) throw new AppError(400, "Esa área no existe en esta empresa");
   }
-  const r = await client.query(
-    `UPDATE checklist_plantillas SET area_id = $3 WHERE tenant_id = $1 AND id = $2`,
-    [tenantId, plantillaId, areaId]
+  const existe = await client.query(
+    `SELECT 1 FROM checklist_plantillas WHERE tenant_id = $1 AND id = $2`,
+    [tenantId, plantillaId]
   );
-  return (r.rowCount ?? 0) > 0;
+  if (existe.rows.length === 0) return false;
+  if (areaId === null) {
+    await client.query(
+      `DELETE FROM mantenimiento_area_formatos WHERE tenant_id = $1 AND plantilla_id = $2`,
+      [tenantId, plantillaId]
+    );
+  } else {
+    await client.query(
+      `INSERT INTO mantenimiento_area_formatos (tenant_id, area_id, plantilla_id)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (tenant_id, plantilla_id) DO UPDATE SET area_id = EXCLUDED.area_id`,
+      [tenantId, areaId, plantillaId]
+    );
+  }
+  return true;
 }
 
 /** El aviso cuando la unidad no tiene área y quien llena la eligió a mano: oficina debe asignársela. */
