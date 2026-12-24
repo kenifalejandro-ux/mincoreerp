@@ -78,3 +78,15 @@ export function estadoDeLaJornada(
 export function unidadDe(c: Pick<ChecklistDeLaJornada, "placa_codigo" | "activo_texto">): string {
   return c.placa_codigo ?? c.activo_texto ?? "—";
 }
+
+/** ¿Cambió la unidad? La unidad asignada hoy todavía no tiene checklist y ya se hizo otro: es el caso en que «Mi
+ *  jornada» ofrece con claridad hacer el de la nueva unidad (#786). Devuelve esa unidad, o null si no hay cambio:
+ *  sin checklist de hoy, sin unidad asignada, o con la asignada ya revisada. Los demás casos se llegan por «Más
+ *  opciones», colapsado, para que nadie llene checklists de más. */
+export function unidadCambiada(
+  hoy: Pick<ChecklistDeLaJornada, "equipo_id">[],
+  asignada: { equipo_id: number; placa_codigo: string } | null
+): { equipo_id: number; placa_codigo: string } | null {
+  if (hoy.length === 0 || !asignada) return null;
+  return hoy.some((c) => c.equipo_id === asignada.equipo_id) ? null : asignada;
+}

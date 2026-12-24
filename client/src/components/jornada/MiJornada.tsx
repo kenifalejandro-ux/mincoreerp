@@ -23,6 +23,7 @@ import FatigaPorPasos, { type FatigaEnviada } from "./FatigaPorPasos";
 import {
   deHoy,
   estadoDeLaJornada,
+  unidadCambiada,
   unidadDe,
   type ChecklistDeLaJornada,
   type ColorDeEstado,
@@ -166,6 +167,7 @@ export default function MiJornada() {
     conFatiga && estadoFatiga.resultado !== null && estadoFatiga.resultado !== "apto";
   const numeroDelChecklist = conFatiga ? 2 : 1;
   const hecho = hoy.length > 0;
+  const cambio = unidadCambiada(hoy, asignada);
   const fecha = new Date().toLocaleDateString("es-PE", {
     timeZone: "America/Lima",
     weekday: "long",
@@ -330,15 +332,45 @@ export default function MiJornada() {
           Empezar fatiga
         </button>
       ) : (
-        !detenidoPorFatiga && (
+        !detenidoPorFatiga &&
+        (!hecho ? (
           <button
             type="button"
             onClick={() => setAbierto(true)}
             className="min-h-[52px] w-full rounded-2xl bg-[#BADC1E] px-4 text-base font-bold text-[#0A1014] hover:brightness-95"
           >
-            {hecho ? "Hacer otro checklist" : "Empezar checklist"}
+            Empezar checklist
           </button>
-        )
+        ) : cambio ? (
+          <div className="space-y-2">
+            <p className="text-sm text-slate-600">
+              Tu unidad asignada cambió y todavía no tiene checklist hoy.
+            </p>
+            <button
+              type="button"
+              onClick={() => setAbierto(true)}
+              className="min-h-[52px] w-full rounded-2xl bg-[#BADC1E] px-4 text-base font-bold text-[#0A1014] hover:brightness-95"
+            >
+              Hacer el checklist de {cambio.placa_codigo}
+            </button>
+          </div>
+        ) : (
+          // Ya hecho y sin cambio de unidad: no es una acción principal. Queda colapsado para que no confunda.
+          <details className="rounded-2xl border border-slate-200 bg-white px-4">
+            <summary className="flex min-h-[44px] cursor-pointer items-center text-sm font-semibold text-slate-600">
+              Más opciones
+            </summary>
+            <div className="pb-3">
+              <button
+                type="button"
+                onClick={() => setAbierto(true)}
+                className="min-h-[44px] w-full rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-800"
+              >
+                Hacer otro checklist
+              </button>
+            </div>
+          </details>
+        ))
       )}
 
       {hoy.length > 0 && (
@@ -414,7 +446,7 @@ export default function MiJornada() {
 
       {abierto && (
         <AbrirChecklist
-          equipoIdInicial={elegidaEnFatiga ?? asignada?.equipo_id ?? null}
+          equipoIdInicial={cambio?.equipo_id ?? elegidaEnFatiga ?? asignada?.equipo_id ?? null}
           asignada={asignada}
           onCerrar={() => setAbierto(false)}
           onRegistrado={() => {

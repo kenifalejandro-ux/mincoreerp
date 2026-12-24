@@ -10,6 +10,7 @@ import {
   diaEnLima,
   estadoDeLaJornada,
   etiquetaDeEntrada,
+  unidadCambiada,
   unidadDe,
   usaMiJornada,
   type ChecklistDeLaJornada,
@@ -186,5 +187,27 @@ describe("cuándo se puede pasar al paso siguiente del checklist", () => {
     expect(turnoSegunLaHora(new Date(2026, 11, 18, 6, 0))).toBe("A");
     expect(turnoSegunLaHora(new Date(2026, 11, 18, 13, 59))).toBe("A");
     expect(turnoSegunLaHora(new Date(2026, 11, 18, 14, 0))).toBe("B");
+  });
+});
+
+describe("unidadCambiada (#786)", () => {
+  const asignada = { equipo_id: 7, placa_codigo: "AKM-739" };
+
+  it("sin checklist hoy no hay cambio: se ofrece «Empezar checklist»", () => {
+    expect(unidadCambiada([], asignada)).toBeNull();
+  });
+
+  it("con la asignada ya revisada hoy no hay cambio", () => {
+    expect(unidadCambiada([{ equipo_id: 7 }], asignada)).toBeNull();
+    expect(unidadCambiada([{ equipo_id: 9 }, { equipo_id: 7 }], asignada)).toBeNull();
+  });
+
+  it("con otra unidad revisada y la asignada sin checklist: devuelve la asignada", () => {
+    expect(unidadCambiada([{ equipo_id: 9 }], asignada)).toEqual(asignada);
+    expect(unidadCambiada([{ equipo_id: null }], asignada)).toEqual(asignada);
+  });
+
+  it("sin unidad asignada no hay cambio que ofrecer", () => {
+    expect(unidadCambiada([{ equipo_id: 9 }], null)).toBeNull();
   });
 });

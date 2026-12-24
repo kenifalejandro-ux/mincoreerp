@@ -15,9 +15,12 @@ export const FOTO_DE_PRUEBA = Buffer.from(
 export const checklist = (page: Page): Locator =>
   page.getByRole("dialog", { name: "Checklist pre-uso" });
 
-/** «Empezar checklist» (o «Hacer otro checklist») en «Mi jornada». */
+/** «Empezar checklist» (o «Hacer otro checklist», que está colapsado en «Más opciones», #786) en «Mi jornada». */
 export async function abrirChecklist(page: Page) {
-  await page.getByRole("button", { name: /^(Empezar|Hacer otro) checklist$/ }).click();
+  const boton = page.getByRole("button", { name: /^(Empezar|Hacer otro) checklist$/ });
+  const mas = page.getByText("Más opciones", { exact: true });
+  if (!(await boton.isVisible()) && (await mas.isVisible())) await mas.click();
+  await boton.click();
   await expect(checklist(page)).toBeVisible();
 }
 
