@@ -56,7 +56,8 @@ async function llenarTest(page: Page, cambios: Record<number, "Sí" | "No"> = {}
     await expect(t.getByText(`Pregunta ${n} de 8`)).toBeVisible();
     const valor = cambios[n] ?? (n === 1 ? "Sí" : "No");
     await t.getByRole("button", { name: valor, exact: true }).click();
-    await t.getByRole("button", { name: n === 8 ? "Revisar" : "Siguiente", exact: true }).click();
+    // Sí/No pasa solo a la siguiente (#769); la última pide «Revisar».
+    if (n === 8) await t.getByRole("button", { name: "Revisar", exact: true }).click();
   }
   await expect(t.getByRole("heading", { name: "Revisa y envía" })).toBeVisible();
 }
@@ -151,9 +152,7 @@ test("medicamentos exigen decir cuál, y sin señal el test queda en el teléfon
     await t.getByLabel("Activo o lugar").fill(`Camioneta ${marca()}`);
     await t.getByRole("button", { name: "Empezar", exact: true }).click();
     await t.getByRole("button", { name: "Sí", exact: true }).click();
-    await t.getByRole("button", { name: "Siguiente", exact: true }).click();
     await t.getByRole("button", { name: "No", exact: true }).click();
-    await t.getByRole("button", { name: "Siguiente", exact: true }).click();
     // Pregunta 3: medicamentos «Sí» sin detalle no deja seguir.
     await t.getByRole("button", { name: "Sí", exact: true }).click();
     await t.getByRole("button", { name: "Siguiente", exact: true }).click();
@@ -162,7 +161,7 @@ test("medicamentos exigen decir cuál, y sin señal el test queda en el teléfon
     await t.getByRole("button", { name: "Siguiente", exact: true }).click();
     for (let n = 4; n <= 8; n++) {
       await t.getByRole("button", { name: "No", exact: true }).click();
-      await t.getByRole("button", { name: n === 8 ? "Revisar" : "Siguiente", exact: true }).click();
+      if (n === 8) await t.getByRole("button", { name: "Revisar", exact: true }).click();
     }
     await expect(t.getByText("Necesitas evaluación médica")).toBeVisible();
 
@@ -191,6 +190,64 @@ test("medicamentos exigen decir cuál, y sin señal el test queda en el teléfon
         { timeout: 60_000 }
       )
       .toEqual(["evaluacion_medica"]);
+  } finally {
+    await contexto.close();
+  }
+});
+
+test("Sí/No pasa solo a la siguiente pregunta; «Atrás» corrige con la respuesta marcada y la última pide «Revisar» @celular", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const { contexto, pagina } = await conductor(page, request, browser);
+  try {
+    await pagina.getByRole("button", { name: "Empezar fatiga" }).click({ timeout: 30_000 });
+    const t = test8(pagina);
+    await t.getByLabel("Activo o lugar").fill(`Volquete ${marca()}`);
+    await t.getByRole("button", { name: "Empezar", exact: true }).click();
+
+    // Un toque: guarda y pasa a la pregunta 2, sin botón «Siguiente».
+    await expect(t.getByText("Pregunta 1 de 8")).toBeVisible();
+    await t.getByRole("button", { name: "Sí", exact: true }).click();
+    await expect(t.getByText("Pregunta 2 de 8")).toBeVisible();
+    await expect(t.getByRole("button", { name: "Siguiente", exact: true })).toHaveCount(0);
+
+    // «Atrás»: la respuesta dada se ve marcada y se puede corregir (aquí a «No», que detiene).
+    await t.getByRole("button", { name: "Atrás", exact: true }).click();
+    await expect(t.getByText("Pregunta 1 de 8")).toBeVisible();
+    await expect(t.getByRole("button", { name: "Sí", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await t.getByRole("button", { name: "No", exact: true }).click();
+    await expect(t.getByText("Pregunta 2 de 8")).toBeVisible();
+
+    // Volviendo a una ya respondida se puede seguir con «Siguiente» sin tocar de nuevo.
+    await t.getByRole("button", { name: "Atrás", exact: true }).click();
+    await expect(t.getByRole("button", { name: "No", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    await t.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+    for (let n = 2; n <= 7; n++) {
+      await expect(t.getByText(`Pregunta ${n} de 8`)).toBeVisible();
+      await t.getByRole("button", { name: "No", exact: true }).click();
+    }
+    // La última no avanza sola: un toque de más no manda el test.
+    await expect(t.getByText("Pregunta 8 de 8")).toBeVisible();
+    await t.getByRole("button", { name: "No", exact: true }).click();
+    await expect(t.getByText("Pregunta 8 de 8")).toBeVisible();
+    await t.getByRole("button", { name: "Revisar", exact: true }).click();
+    await expect(t.getByRole("heading", { name: "Revisa y envía" })).toBeVisible();
+    // El resultado ya refleja la corrección de la pregunta 1.
+    await expect(t.getByText("Hoy no conduces")).toBeVisible();
+
+    // Desde la revisión también se vuelve a la última pregunta.
+    await t.getByRole("button", { name: "Atrás", exact: true }).click();
+    await expect(t.getByText("Pregunta 8 de 8")).toBeVisible();
   } finally {
     await contexto.close();
   }

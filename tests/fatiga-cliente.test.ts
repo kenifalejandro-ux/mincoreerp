@@ -20,6 +20,7 @@ import {
 } from "../client/src/components/mantenimiento/menuMantenimiento";
 import { leerRuta, rutaDe } from "../client/src/components/mantenimiento/rutaMantenimiento";
 import {
+  avanzaSola,
   estadoDeLaFatiga,
   fatigasDelEquipo,
   faltaEnLaPregunta,
@@ -221,5 +222,27 @@ describe("Fatiga en el escritorio", () => {
     expect(
       avisosDelCentro({ ...resumen, fatiga: { no_conducen_hoy: nada, sin_revision: nada } })
     ).toEqual([]);
+  });
+});
+
+describe("avanzaSola (#769)", () => {
+  it("Sí o No pasa solo a la siguiente en las preguntas sin detalle", () => {
+    for (const i of [0, 1, 3, 4, 6]) {
+      expect(avanzaSola(i, "si")).toBe(true);
+      expect(avanzaSola(i, "no")).toBe(true);
+    }
+  });
+
+  it("el «Sí» de medicamentos o molestia pide el detalle: no avanza solo; el «No» sí", () => {
+    for (const i of [2, 5]) {
+      expect(avanzaSola(i, "si")).toBe(false);
+      expect(avanzaSola(i, "no")).toBe(true);
+    }
+  });
+
+  it("la última no avanza sola: pide «Revisar»", () => {
+    const ultima = PREGUNTAS_DE_FATIGA.length - 1;
+    expect(avanzaSola(ultima, "si")).toBe(false);
+    expect(avanzaSola(ultima, "no")).toBe(false);
   });
 });
