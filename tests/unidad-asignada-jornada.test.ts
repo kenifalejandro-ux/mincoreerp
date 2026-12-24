@@ -152,6 +152,17 @@ describe("Unidad asignada en Mi jornada", () => {
     expect(r.body.aviso_registro).toContain("Oficina");
   });
 
+  it("el «Activo o lugar» que escribe la oficina en el escritorio no genera aviso", async () => {
+    const r = await admin
+      .post("/api/erp/fatiga")
+      .send({ licencia: "A-IIb", respuestas: SANO, activo_texto: "Horno 4" });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.aviso_registro).toBeNull();
+    const c = await checklist(admin, { activo_texto: "Horno 4" });
+    expect(c.status, JSON.stringify(c.body)).toBe(201);
+    expect(c.body.aviso_registro ?? null).toBeNull();
+  });
+
   it("sin unidad asignada y con una unidad registrada elegida: sin aviso", async () => {
     const r = await sinAsignada
       .post("/api/erp/fatiga")

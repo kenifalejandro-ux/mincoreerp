@@ -7,10 +7,14 @@
  * El aviso es un texto en el registro, no una notificación: el líder, SSOMA y oficina lo ven resaltado en sus
  * listas, igual que el resto de avisos del checklist (`aviso_registro`). Dos casos:
  *   · la unidad elegida no es la asignada (con el motivo, si lo escribió);
- *   · la persona escribió una unidad que no está registrada: oficina tiene que crearla en el maestro.
+ *   · la persona escribió una unidad que no está registrada: oficina tiene que crearla en el maestro. Solo para
+ *     quienes llenan desde «Mi jornada» (conductor de mina y líderes): el «Activo o lugar» que escribe la oficina
+ *     en el escritorio («Horno 4») no es una unidad por crear.
  * Sin unidad asignada y con una unidad registrada elegida no hay nada que avisar.
  */
 import type { PoolClient } from "pg";
+
+import { ROLES_DE_LIDER } from "../shared/utils/rolesDeLider";
 
 export interface UnidadAsignada {
   equipo_id: number;
@@ -36,6 +40,9 @@ export async function unidadAsignadaDelUsuario(
   return r.rows[0] ?? null;
 }
 
+/** Quienes llenan desde «Mi jornada»: a ellos se les pide una unidad y se avisa si no existe. */
+const ROLES_DE_MI_JORNADA: readonly string[] = ["conductor_mina", ...ROLES_DE_LIDER];
+
 /** El texto del aviso para lo que se está guardando, o null si no hay nada que avisar. */
 export async function avisoDeUnidad(
   client: PoolClient,
@@ -48,6 +55,11 @@ export async function avisoDeUnidad(
     // Sin unidad registrada: solo es noticia si escribió una (un lugar como «Horno 4» también cae aquí).
     const texto = elegida.activoTexto?.trim();
     if (!texto) return null;
+    const rol = await client.query<{ rol: string }>(
+      `SELECT rol FROM usuarios WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, usuarioId]
+    );
+    if (!ROLES_DE_MI_JORNADA.includes(rol.rows[0]?.rol ?? "")) return null;
     return `Unidad sin registrar: «${texto}». Oficina debe crearla en el maestro de unidades.${
       motivo ? ` Motivo: ${motivo}.` : ""
     }`.slice(0, 600);
