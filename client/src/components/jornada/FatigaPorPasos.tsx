@@ -8,7 +8,7 @@
 // no crea dos) y el POST entra a la cola del teléfono (apiFetch responde 202). El resultado definitivo lo calcula el
 // servidor; el que se ve antes de enviar es un adelanto con la misma regla (fatigaDeLaJornada.ts).
 import { ArrowLeft, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import AvisoDeUnidad from "./AvisoDeUnidad";
 import {
@@ -40,6 +40,9 @@ const COLOR = {
   r: "border-red-500 bg-red-50 text-red-900",
   m: "border-slate-300 bg-slate-50 text-slate-800",
 } as const;
+
+/** Cuánto se ve la respuesta marcada antes de pasar a la siguiente pregunta. */
+const PAUSA_ANTES_DE_AVANZAR_MS = 300;
 
 const campo =
   "w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-base outline-none focus:ring-2 focus:ring-slate-900";
@@ -114,15 +117,31 @@ export default function FatigaPorPasos({
   }, [conUnidades, equipoIdInicial]);
 
   // Tocar Sí o No guarda la respuesta y pasa a la siguiente (salvo la última y las que piden un detalle): un toque por
-  // pregunta. «Atrás» vuelve a corregir con la respuesta ya dada marcada.
+  // pregunta. Pasa unos instantes después de marcarla, para que se vea que el toque quedó registrado; en ese lapso los
+  // botones no responden (un doble toque no salta dos preguntas). «Atrás» vuelve a corregir con la respuesta marcada.
+  const [avanzando, setAvanzando] = useState(false);
+  const temporizador = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (temporizador.current) clearTimeout(temporizador.current);
+    },
+    []
+  );
   const responder = (i: number, respuesta: "si" | "no") => {
+    if (avanzando) return;
     setRespuestas((r) =>
       r.map((x, k) =>
         k === i ? { respuesta, detalle: respuesta === "si" ? x?.detalle : null } : x
       )
     );
     setProblema(null);
-    if (avanzaSola(i, respuesta)) setIndice(i + 1);
+    if (avanzaSola(i, respuesta)) {
+      setAvanzando(true);
+      temporizador.current = setTimeout(() => {
+        setIndice(i + 1);
+        setAvanzando(false);
+      }, PAUSA_ANTES_DE_AVANZAR_MS);
+    }
   };
   const detallar = (i: number, detalle: string) =>
     setRespuestas((r) => r.map((x, k) => (k === i && x ? { ...x, detalle } : x)));
@@ -154,6 +173,7 @@ export default function FatigaPorPasos({
   };
 
   const siguiente = () => {
+    if (avanzando) return;
     const falta = faltaEnLaPregunta(indice, respuestas[indice]);
     if (falta) return setProblema(falta);
     setProblema(null);
@@ -162,6 +182,7 @@ export default function FatigaPorPasos({
   };
 
   const atras = () => {
+    if (avanzando) return;
     setProblema(null);
     if (paso === "revisar") {
       setIndice(PREGUNTAS_DE_FATIGA.length - 1);
@@ -354,7 +375,7 @@ export default function FatigaPorPasos({
                   onClick={() => responder(indice, valor)}
                   className={`min-h-[64px] rounded-2xl border-2 text-xl font-bold ${
                     actual?.respuesta === valor
-                      ? "border-[#BADC1E] bg-[#BADC1E]/25"
+                      ? "border-[#BADC1E] bg-[#BADC1E] text-[#0A1014]"
                       : "border-slate-300 bg-white text-slate-700"
                   }`}
                 >
@@ -463,17 +484,19 @@ export default function FatigaPorPasos({
             Atrás
           </button>
         )}
-        {paso === "preguntas" && (actual || indice === PREGUNTAS_DE_FATIGA.length - 1) && (
-          // Con un toque ya avanza solo; este botón queda para la última (pide «Revisar»), las que piden detalle y
-          // las que se corrigen con «Atrás».
-          <button
-            type="button"
-            onClick={siguiente}
-            className="min-h-[52px] flex-1 rounded-2xl bg-[#BADC1E] text-base font-bold text-[#0A1014]"
-          >
-            {indice === PREGUNTAS_DE_FATIGA.length - 1 ? "Revisar" : "Siguiente"}
-          </button>
-        )}
+        {paso === "preguntas" &&
+          !avanzando &&
+          (actual || indice === PREGUNTAS_DE_FATIGA.length - 1) && (
+            // Con un toque ya avanza solo; este botón queda para la última (pide «Revisar»), las que piden detalle y
+            // las que se corrigen con «Atrás».
+            <button
+              type="button"
+              onClick={siguiente}
+              className="min-h-[52px] flex-1 rounded-2xl bg-[#BADC1E] text-base font-bold text-[#0A1014]"
+            >
+              {indice === PREGUNTAS_DE_FATIGA.length - 1 ? "Revisar" : "Siguiente"}
+            </button>
+          )}
         {paso === "revisar" && (
           <button
             type="button"

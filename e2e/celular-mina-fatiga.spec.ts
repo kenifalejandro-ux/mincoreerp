@@ -152,7 +152,9 @@ test("medicamentos exigen decir cuál, y sin señal el test queda en el teléfon
     await t.getByLabel("Activo o lugar").fill(`Camioneta ${marca()}`);
     await t.getByRole("button", { name: "Empezar", exact: true }).click();
     await t.getByRole("button", { name: "Sí", exact: true }).click();
+    await expect(t.getByText("Pregunta 2 de 8")).toBeVisible();
     await t.getByRole("button", { name: "No", exact: true }).click();
+    await expect(t.getByText("Pregunta 3 de 8")).toBeVisible();
     // Pregunta 3: medicamentos «Sí» sin detalle no deja seguir.
     await t.getByRole("button", { name: "Sí", exact: true }).click();
     await t.getByRole("button", { name: "Siguiente", exact: true }).click();
@@ -160,6 +162,7 @@ test("medicamentos exigen decir cuál, y sin señal el test queda en el teléfon
     await t.getByLabel("Detalla cuál").fill("Antigripal");
     await t.getByRole("button", { name: "Siguiente", exact: true }).click();
     for (let n = 4; n <= 8; n++) {
+      await expect(t.getByText(`Pregunta ${n} de 8`)).toBeVisible();
       await t.getByRole("button", { name: "No", exact: true }).click();
       if (n === 8) await t.getByRole("button", { name: "Revisar", exact: true }).click();
     }
@@ -211,6 +214,13 @@ test("Sí/No pasa solo a la siguiente pregunta; «Atrás» corrige con la respue
     // Un toque: guarda y pasa a la pregunta 2, sin botón «Siguiente».
     await expect(t.getByText("Pregunta 1 de 8")).toBeVisible();
     await t.getByRole("button", { name: "Sí", exact: true }).click();
+    // Antes de pasar, la respuesta se ve marcada: así se sabe que el toque quedó registrado.
+    await expect(t.getByRole("button", { name: "Sí", exact: true })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    // Mientras se ve la marca no aparece «Siguiente» abajo: pasa sola.
+    await expect(t.getByRole("button", { name: "Siguiente", exact: true })).toHaveCount(0);
     await expect(t.getByText("Pregunta 2 de 8")).toBeVisible();
     await expect(t.getByRole("button", { name: "Siguiente", exact: true })).toHaveCount(0);
 
