@@ -110,6 +110,14 @@ export function faltaEnLaPregunta(i: number, r: RespuestaEscrita | undefined): s
   return null;
 }
 
+/** ¿Tocar esta respuesta pasa solo a la siguiente pregunta (#769)? No, si es la última (esa pide «Revisar»: un toque
+ *  de más no manda el test) ni si la respuesta pide un detalle que escribir (el «Sí» de medicamentos o molestia). */
+export function avanzaSola(i: number, respuesta: "si" | "no"): boolean {
+  if (i >= PREGUNTAS_DE_FATIGA.length - 1) return false;
+  const p = PREGUNTAS_DE_FATIGA[i];
+  return !(p.admiteDetalle && (!p.detalleSiSi || respuesta === "si"));
+}
+
 /** Lo que dice el celular de cada resultado. */
 export const TEXTO_DEL_RESULTADO: Record<
   ResultadoDeFatiga,

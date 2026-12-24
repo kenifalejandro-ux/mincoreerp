@@ -12,6 +12,7 @@ import { useEffect, useState } from "react";
 
 import AvisoDeUnidad from "./AvisoDeUnidad";
 import {
+  avanzaSola,
   faltaEnLaPregunta,
   LICENCIAS,
   PREGUNTAS_DE_FATIGA,
@@ -112,12 +113,17 @@ export default function FatigaPorPasos({
     };
   }, [conUnidades, equipoIdInicial]);
 
-  const responder = (i: number, respuesta: "si" | "no") =>
+  // Tocar Sí o No guarda la respuesta y pasa a la siguiente (salvo la última y las que piden un detalle): un toque por
+  // pregunta. «Atrás» vuelve a corregir con la respuesta ya dada marcada.
+  const responder = (i: number, respuesta: "si" | "no") => {
     setRespuestas((r) =>
       r.map((x, k) =>
         k === i ? { respuesta, detalle: respuesta === "si" ? x?.detalle : null } : x
       )
     );
+    setProblema(null);
+    if (avanzaSola(i, respuesta)) setIndice(i + 1);
+  };
   const detallar = (i: number, detalle: string) =>
     setRespuestas((r) => r.map((x, k) => (k === i && x ? { ...x, detalle } : x)));
 
@@ -448,7 +454,18 @@ export default function FatigaPorPasos({
             Empezar
           </button>
         )}
-        {paso === "preguntas" && (
+        {(paso === "preguntas" || paso === "revisar") && (
+          <button
+            type="button"
+            onClick={atras}
+            className="min-h-[52px] rounded-2xl border border-slate-300 px-5 text-base font-bold text-slate-800"
+          >
+            Atrás
+          </button>
+        )}
+        {paso === "preguntas" && (actual || indice === PREGUNTAS_DE_FATIGA.length - 1) && (
+          // Con un toque ya avanza solo; este botón queda para la última (pide «Revisar»), las que piden detalle y
+          // las que se corrigen con «Atrás».
           <button
             type="button"
             onClick={siguiente}

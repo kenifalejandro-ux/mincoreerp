@@ -69,7 +69,7 @@ test("la fatiga abre con la unidad asignada, avisa si elige otra y el checklist 
     for (let n = 1; n <= 8; n++) {
       await expect(t.getByText(`Pregunta ${n} de 8`)).toBeVisible();
       await t.getByRole("button", { name: n === 1 ? "Sí" : "No", exact: true }).click();
-      await t.getByRole("button", { name: n === 8 ? "Revisar" : "Siguiente", exact: true }).click();
+      if (n === 8) await t.getByRole("button", { name: "Revisar", exact: true }).click();
     }
     await t.getByRole("button", { name: "Enviar test" }).click();
     await expect(t.getByRole("heading", { name: "Test enviado" })).toBeVisible({ timeout: 20_000 });
