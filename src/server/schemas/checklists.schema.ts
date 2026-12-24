@@ -54,6 +54,8 @@ export const crearChecklistSchema = z
     // falta al menos una (ver el refine de abajo y el CHECK de la migración 0189).
     equipo_id: z.number().int().positive().optional(),
     activo_texto: z.string().trim().max(150).optional(),
+    // Por qué no es la unidad asignada (opcional): va en el aviso que ven líder, SSOMA y oficina (#764).
+    unidad_motivo: z.string().trim().max(300).optional(),
     plantilla_id: z.number().int().positive(),
     // Con qué versión del formato se llenó. La manda el dispositivo (puede haber llenado sin señal con una
     // anterior); si no viene, se anota la vigente.

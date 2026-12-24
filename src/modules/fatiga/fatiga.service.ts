@@ -12,6 +12,7 @@ import {
   condicionSinRevision,
 } from "../../server/services/revisionFatiga.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
+import { avisoDeUnidad } from "../../server/services/unidadAsignada.service";
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import type { CursorPaginacion } from "../../server/shared/utils/pagination";
 import { resultadoDeFatiga, type ResultadoDeFatiga } from "./fatiga.formato";
@@ -23,7 +24,7 @@ const unidadDe = (conUnidades: boolean) =>
 
 const COLUMNAS = (conUnidades: boolean) => `
   r.id, r.usuario_id, u.nombre AS usuario_nombre, r.equipo_id, ${unidadDe(conUnidades).columna},
-  r.activo_texto, r.formato, r.licencia, r.respuestas, r.resultado, r.creado_en,
+  r.activo_texto, r.formato, r.licencia, r.respuestas, r.resultado, r.creado_en, r.aviso_registro,
   ${columnasDeFirmas("r", "u")}`;
 
 export interface FiltrosDeFatiga {
@@ -50,10 +51,18 @@ export const FatigaService = {
           respuesta: r.respuesta,
           detalle: r.detalle?.trim() || null,
         }));
+        // Solo con maestro de unidades: sin él el activo es texto libre y no hay nada contra qué comparar.
+        const aviso = conUnidades
+          ? await avisoDeUnidad(client, tenantId, usuarioId, {
+              equipoId: data.equipo_id,
+              activoTexto: data.activo_texto,
+              motivo: data.unidad_motivo,
+            })
+          : null;
         const r = await client.query<{ id: number }>(
           `INSERT INTO fatiga_registros
-             (tenant_id, usuario_id, equipo_id, activo_texto, licencia, respuestas, resultado)
-           VALUES ($1, $2, $3, $4, $5, $6, $7)
+             (tenant_id, usuario_id, equipo_id, activo_texto, licencia, respuestas, resultado, aviso_registro)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
            RETURNING id`,
           [
             tenantId,
@@ -63,6 +72,7 @@ export const FatigaService = {
             data.licencia,
             JSON.stringify(respuestas),
             resultadoDeFatiga(respuestas),
+            aviso,
           ]
         );
         const fila = await FatigaService.porId(client, tenantId, r.rows[0].id, conUnidades);

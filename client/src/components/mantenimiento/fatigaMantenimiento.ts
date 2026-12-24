@@ -12,6 +12,8 @@ export interface RegistroDeFatiga {
   placa_codigo: string | null;
   activo_texto: string | null;
   licencia: string;
+  /** «Unidad distinta a la asignada» o «unidad sin registrar» (#764); null = la unidad es la suya. */
+  aviso_registro?: string | null;
   respuestas: { respuesta: "si" | "no"; detalle?: string | null }[];
   resultado: ResultadoDeFatiga;
   creado_en: string;

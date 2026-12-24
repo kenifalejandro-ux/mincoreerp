@@ -92,6 +92,14 @@ function PanelDeFatiga({
               {f.usuario_nombre} · {unidadDeFatiga(f)} · licencia {f.licencia} ·{" "}
               {cuandoFue(f.creado_en)}
             </p>
+            {f.aviso_registro && (
+              <p
+                role="status"
+                className="mt-2 rounded-lg border-l-4 border-amber-400 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-900"
+              >
+                {f.aviso_registro}
+              </p>
+            )}
             <BotonPdf etiqueta="Descargar PDF" onClick={() => descargarFatigaPdf(f.id)} />
           </header>
 
@@ -330,6 +338,11 @@ export default function FatigaMantenimiento({
                       <td className="px-4 py-3 text-slate-700">{f.usuario_nombre}</td>
                       <td className="px-4 py-3 max-w-[200px] break-words text-slate-600">
                         {unidadDeFatiga(f)}
+                        {f.aviso_registro && (
+                          <span className="mt-1 block whitespace-normal text-xs font-semibold text-amber-700">
+                            {f.aviso_registro}
+                          </span>
+                        )}
                       </td>
                       <td className="px-4 py-3">
                         <span className={`${chip} ${r.clase}`}>{r.texto}</span>

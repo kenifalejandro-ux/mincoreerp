@@ -23,11 +23,11 @@ import FatigaPorPasos, { type FatigaEnviada } from "./FatigaPorPasos";
 import {
   deHoy,
   estadoDeLaJornada,
-  ultimaUnidad,
   unidadDe,
   type ChecklistDeLaJornada,
   type ColorDeEstado,
 } from "./jornadaAcceso";
+import { leerUnidadAsignada, unidadAsignadaGuardada, type UnidadAsignada } from "./unidadAsignada";
 import { useAuth } from "../../context/AuthContext";
 import { esLider as esRolDeLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
@@ -93,11 +93,18 @@ export default function MiJornada() {
   // La que se llenó sin señal: todavía no está en el servidor, pero ya cuenta para seguir con el checklist.
   const [fatigaEnCola, setFatigaEnCola] = useState<FatigaDeLaJornada | null>(null);
   const [fatigaAbierta, setFatigaAbierta] = useState(false);
+  // La unidad asignada (Equipos): se propone en la fatiga y el checklist. Sin señal vale la última que se supo.
+  const [asignada, setAsignada] = useState<UnidadAsignada | null>(() =>
+    unidadAsignadaGuardada(usuario?.id)
+  );
+  // La que eligió en la fatiga de esta sesión: el checklist abre con ella (si no, con la asignada).
+  const [elegidaEnFatiga, setElegidaEnFatiga] = useState<number | null>(null);
   const [error, setError] = useState(false);
   const [abierto, setAbierto] = useState(false);
   // El checklist de hoy cuya firma está abierta (los enviados sin señal se firman desde aquí).
   const [firmando, setFirmando] = useState<number | null>(null);
   const puedeFirmar = tieneModulo(usuario, "firmas");
+  const usuarioId = usuario?.id;
 
   // Lee la lista y la aplica. Se usa desde eventos (reintentar, sincronizar, registrar): el efecto de
   // abajo hace su propia lectura al abrir, para no tocar el estado de forma síncrona dentro del efecto.
@@ -126,10 +133,13 @@ export default function MiJornada() {
         if (vigente && f) setFatigas(f);
       });
     }
+    void leerUnidadAsignada(usuarioId).then((u) => {
+      if (vigente && u !== undefined) setAsignada(u);
+    });
     return () => {
       vigente = false;
     };
-  }, [conFatiga]);
+  }, [conFatiga, usuarioId]);
 
   // Al sincronizar lo que se llenó sin señal, el estado de hoy cambia solo.
   useEffect(
@@ -142,7 +152,6 @@ export default function MiJornada() {
 
   const hoy = deHoy(lista ?? []);
   const estado = estadoDeLaJornada(lista ?? []);
-  const ultima = ultimaUnidad(lista ?? []);
   // Con la lista del servidor (o, sin ella, solo la que quedó en el teléfono) se sabe cómo está la fatiga de hoy.
   // Al líder le llega también la fatiga de su equipo: para su jornada cuenta solo la suya.
   const propias = fatigas?.filter((f) => !f.usuario_id || f.usuario_id === usuario?.id) ?? null;
@@ -181,10 +190,10 @@ export default function MiJornada() {
       >
         <div className="min-w-0 flex-1">
           <span className="block text-xs text-slate-500">
-            {ultima ? "Última unidad" : "Tu unidad"}
+            {asignada ? "Unidad asignada" : "Tu unidad"}
           </span>
           <b className="block truncate text-slate-900">
-            {ultima ? ultima.nombre : "La eliges al empezar"}
+            {asignada ? asignada.placa_codigo : "La eliges al empezar"}
           </b>
         </div>
         <Chip texto={lista === null && !error ? "Cargando…" : estado.texto} color={estado.color} />
@@ -388,10 +397,12 @@ export default function MiJornada() {
 
       {fatigaAbierta && (
         <FatigaPorPasos
-          equipoIdInicial={ultima?.equipoId ?? null}
+          equipoIdInicial={asignada?.equipo_id ?? null}
+          asignada={asignada}
           onCerrar={() => setFatigaAbierta(false)}
           onRegistrada={(f: FatigaEnviada) => {
             setFatigaAbierta(false);
+            setElegidaEnFatiga(f.equipoId);
             if (f.enCola) {
               setFatigaEnCola({ resultado: f.resultado, creado_en: f.creadoEn });
             } else {
@@ -403,7 +414,8 @@ export default function MiJornada() {
 
       {abierto && (
         <AbrirChecklist
-          equipoIdInicial={ultima?.equipoId ?? null}
+          equipoIdInicial={elegidaEnFatiga ?? asignada?.equipo_id ?? null}
+          asignada={asignada}
           onCerrar={() => setAbierto(false)}
           onRegistrado={() => {
             setAbierto(false);
