@@ -21,7 +21,7 @@ import {
 } from "lucide-react";
 import { Fragment, useState } from "react";
 
-import { conEcosistemasBajoBandeja } from "./ordenDelMenu";
+import { conEcosistemasBajoBandeja, conMiJornadaPrimero } from "./ordenDelMenu";
 import { useAuth } from "../../context/AuthContext";
 import {
   ecosistemaDeLaPestana,
@@ -115,17 +115,20 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
   // Flota aparece si hay algo adentro: quien solo tiene Viajes (sin Registro de
   // unidades) también ve el grupo.
   // Los ecosistemas van justo debajo de «Bandeja» (ver ordenDelMenu.ts).
-  const tabs = conEcosistemasBajoBandeja(
-    MODULOS_CLIENTE.filter((modulo) =>
-      modulo.id === "flota"
-        ? puedeVerFlota(usuario)
-        : ecosistemaDeModulo(modulo.id)
-          ? ecosistemaDeModulo(modulo.id)!.puedeVer(usuario)
-          : modulo.id === "checklists" && checklistsSoloEnEcosistema(usuario)
-            ? false
-            : usuario?.modulosPermitidos.includes(modulo.id)
+  const tabs = conMiJornadaPrimero(
+    conEcosistemasBajoBandeja(
+      MODULOS_CLIENTE.filter((modulo) =>
+        modulo.id === "flota"
+          ? puedeVerFlota(usuario)
+          : ecosistemaDeModulo(modulo.id)
+            ? ecosistemaDeModulo(modulo.id)!.puedeVer(usuario)
+            : modulo.id === "checklists" && checklistsSoloEnEcosistema(usuario)
+              ? false
+              : usuario?.modulosPermitidos.includes(modulo.id)
+      ),
+      modulosDeEcosistemas()
     ),
-    modulosDeEcosistemas()
+    usuario?.rol
   );
   const submenusFlota = SUBMENU_FLOTA.filter(({ tab }) =>
     tab === "flota" ? puedeVerUnidades(usuario) : puedeVerViajes(usuario)
