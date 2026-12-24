@@ -7,6 +7,7 @@
  *  3. El líder de mina entra por «Mi jornada», con su propio texto de autorización.
  *  4. El segundo líder de mina (leader_mina2) entra exactamente igual que el primero.
  *  5. El administrador sigue con la pantalla de Checklists de siempre.
+ *  6. Con Combustible también, el conductor de mina abre «Mi jornada» (no Tanquetas) y la ve primero en el menú.
  */
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
@@ -158,4 +159,40 @@ test("el administrador sigue con la pantalla de Checklists de siempre, sin «Mi 
   await expect(page.getByRole("heading", { name: "Checklists de pre-uso" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Mi jornada" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: /^Hola, / })).toHaveCount(0);
+});
+
+test("con Combustible, el conductor de mina abre «Mi jornada» primero y la ve antes que Tanquetas (#781)", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(180_000);
+  const empresa = await crearEmpresaSola(request, ["checklists", "combustible"], "inicio");
+  await entrarPorPrimeraVez(
+    page,
+    empresa,
+    page.getByRole("button", { name: "Checklists" }).first()
+  );
+  const conductor = await crearPersonaDeMina(page, "conductor_mina", "94");
+
+  const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, conductor, {
+    viewport: { width: 393, height: 852 },
+  });
+  try {
+    // La primera pantalla es «Mi jornada», no «Mi tanqueta».
+    await expect(pagina.getByRole("heading", { name: /^Hola, Persona/ })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(pagina.getByRole("heading", { name: "Mi tanqueta" })).toHaveCount(0);
+
+    // En el menú, «Mi jornada» va antes que «Tanquetas».
+    const nombres = await pagina.getByRole("navigation").getByRole("button").allInnerTexts();
+    const limpios = nombres.map((n) => n.trim());
+    const jornada = limpios.indexOf("Mi jornada");
+    const tanquetas = limpios.indexOf("Tanquetas");
+    expect(jornada, limpios.join(" | ")).toBeGreaterThanOrEqual(0);
+    expect(tanquetas, limpios.join(" | ")).toBeGreaterThan(jornada);
+  } finally {
+    await contexto.close();
+  }
 });

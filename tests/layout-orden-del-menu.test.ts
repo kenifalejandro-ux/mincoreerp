@@ -6,7 +6,11 @@
  */
 import { describe, it, expect } from "vitest";
 
-import { conEcosistemasBajoBandeja } from "../client/src/components/layout/ordenDelMenu";
+import {
+  arrancaEnMiJornada,
+  conEcosistemasBajoBandeja,
+  conMiJornadaPrimero,
+} from "../client/src/components/layout/ordenDelMenu";
 
 const m = (...ids: string[]) => ids.map((id) => ({ id }));
 const ids = (lista: { id: string }[]) => lista.map((x) => x.id);
@@ -64,5 +68,48 @@ describe("conEcosistemasBajoBandeja", () => {
     const r = conEcosistemasBajoBandeja(lista, ECO);
     expect(JSON.stringify(lista)).toBe(antes);
     expect(r[1]).toBe(lista[2]);
+  });
+});
+
+describe("«Mi jornada» primero (#781)", () => {
+  it("el conductor de mina ve «Mi jornada» (Checklists) antes que Tanquetas y lo demás", () => {
+    expect(
+      ids(conMiJornadaPrimero(m("combustible", "checklists", "ordenes_trabajo"), "conductor_mina"))
+    ).toEqual(["checklists", "combustible", "ordenes_trabajo"]);
+  });
+
+  it("si ya va primero, o no tiene Checklists, la lista queda igual", () => {
+    const primero = m("checklists", "combustible");
+    expect(conMiJornadaPrimero(primero, "conductor_mina")).toBe(primero);
+    const sin = m("combustible", "ordenes_trabajo");
+    expect(conMiJornadaPrimero(sin, "conductor_mina")).toBe(sin);
+  });
+
+  it("los demás perfiles conservan su orden (el líder va en #785)", () => {
+    const lista = m("combustible", "checklists");
+    for (const rol of [
+      "admin",
+      "operador",
+      "leader_mina",
+      "leader_mina2",
+      "supervisor_ssoma",
+      undefined,
+    ]) {
+      expect(conMiJornadaPrimero(lista, rol)).toBe(lista);
+    }
+  });
+
+  it("solo el conductor de mina arranca en «Mi jornada»", () => {
+    expect(arrancaEnMiJornada("conductor_mina")).toBe(true);
+    for (const rol of [
+      "admin",
+      "leader_mina",
+      "conductor_ruta",
+      "supervisor_ssoma",
+      null,
+      undefined,
+    ]) {
+      expect(arrancaEnMiJornada(rol)).toBe(false);
+    }
   });
 });

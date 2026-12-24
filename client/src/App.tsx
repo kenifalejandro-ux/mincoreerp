@@ -37,6 +37,7 @@ import {
   puedeVerViajes,
 } from "./components/flota/flotaAcceso";
 import Layout from "./components/layout/Layout";
+import { arrancaEnMiJornada } from "./components/layout/ordenDelMenu";
 import { useAuth } from "./context/AuthContext";
 import {
   ecosistemaDeLaPestana,
@@ -249,6 +250,11 @@ function primeraPestania(usuario: UsuarioDeSesion): string {
   }
 
   const permitidos = usuario?.modulosPermitidos ?? [];
+
+  // El conductor de mina arranca en «Mi jornada» (el módulo Checklists), no en Tanquetas (#781).
+  if (arrancaEnMiJornada(usuario?.rol) && permitidos.includes("checklists")) {
+    return "checklists";
+  }
 
   if (permitidos.includes("dashboard")) {
     return "dashboard";
