@@ -2,9 +2,19 @@
 
 import type { PoolClient } from "pg";
 import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pagination";
-import type { CrearIpercInput, CrearLineaBaseInput } from "../../server/schemas/iperc.schema";
+import type {
+  CrearIpercInput,
+  CrearLineaBaseInput,
+  ReevaluarLineaBaseInput,
+} from "../../server/schemas/iperc.schema";
+import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { columnaVencido, condicionVencido } from "../../server/services/retencionRegistros.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
+import { calcularEvaluacion, type Evaluacion5x5 } from "./matrizRiesgo";
+
+/** Las columnas de la evaluación del formato de la mina (5×5, inicial y residual). NULL = evaluación vieja (4×4). */
+const EVAL = `prob_inicial, sev_inicial, ranking_inicial, banda_inicial,
+         prob_residual, sev_residual, ranking_residual, banda_residual`;
 
 interface FilaEstadoCambiado {
   id: number;
@@ -142,8 +152,8 @@ export const IpercRepository = {
     if (iperc.rows.length === 0) return null;
 
     const items = await client.query(
-      `SELECT id, linea_base_item_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, nivel_riesgo, medidas_control,
-         comprendido
+      `SELECT id, linea_base_item_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, nivel_riesgo, ${EVAL},
+         medidas_control, comprendido
        FROM iperc_items
        WHERE iperc_id = $1 AND tenant_id = $2
        ORDER BY id ASC`,
@@ -181,7 +191,8 @@ export const IpercRepository = {
 
     const items = [];
     for (const item of data.items) {
-      let { etapa_actividad, peligro, riesgo, probabilidad, severidad, medidas_control } = item;
+      let { etapa_actividad, peligro, riesgo, medidas_control } = item;
+      let evaluacion: Evaluacion5x5;
 
       // Si el ítem referencia un ítem de la línea base, se copian sus
       // campos desde el catálogo (mismo tenant) — nunca se confía en lo
@@ -189,21 +200,45 @@ export const IpercRepository = {
       // quede consistente con lo ya evaluado y aprobado.
       if (item.linea_base_item_id !== undefined) {
         const base = await client.query(
-          `SELECT etapa_actividad, peligro, riesgo, probabilidad, severidad, medidas_control
+          `SELECT etapa_actividad, peligro, riesgo, medidas_control, prob_inicial, sev_inicial, prob_residual, sev_residual
            FROM iperc_linea_base_items WHERE id = $1 AND tenant_id = $2`,
           [item.linea_base_item_id, tenantId]
         );
         if (base.rows.length === 0) {
           throw new Error(`linea_base_item_id ${item.linea_base_item_id} no existe en este tenant`);
         }
-        ({ etapa_actividad, peligro, riesgo, probabilidad, severidad, medidas_control } =
-          base.rows[0]);
+        const fila = base.rows[0];
+        // La evaluación vieja (4×4) no se convierte: esa línea base se re-evalúa antes de usarse.
+        if (fila.prob_inicial === null) {
+          throw new AppError(
+            400,
+            "La línea base está por re-evaluar con la matriz 5×5: pídele a SSOMA que la evalúe y la apruebe de nuevo"
+          );
+        }
+        ({ etapa_actividad, peligro, riesgo, medidas_control } = fila);
+        evaluacion = {
+          prob_inicial: fila.prob_inicial,
+          sev_inicial: fila.sev_inicial,
+          prob_residual: fila.prob_residual,
+          sev_residual: fila.sev_residual,
+        };
+      } else {
+        evaluacion = {
+          prob_inicial: item.prob_inicial!,
+          sev_inicial: item.sev_inicial!,
+          prob_residual: item.prob_residual!,
+          sev_residual: item.sev_residual!,
+        };
       }
+      const e = calcularEvaluacion(evaluacion);
 
       const result = await client.query(
-        `INSERT INTO iperc_items (tenant_id, iperc_id, iperc_creado_en, linea_base_item_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, medidas_control, comprendido)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
-         RETURNING id, linea_base_item_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, nivel_riesgo, medidas_control, comprendido`,
+        `INSERT INTO iperc_items (tenant_id, iperc_id, iperc_creado_en, linea_base_item_id, etapa_actividad, peligro, riesgo,
+           medidas_control, comprendido,
+           prob_inicial, sev_inicial, ranking_inicial, banda_inicial,
+           prob_residual, sev_residual, ranking_residual, banda_residual)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)
+         RETURNING id, linea_base_item_id, etapa_actividad, peligro, riesgo, medidas_control, comprendido, ${EVAL}`,
         [
           tenantId,
           ipercId,
@@ -212,10 +247,16 @@ export const IpercRepository = {
           etapa_actividad,
           peligro,
           riesgo,
-          probabilidad,
-          severidad,
           medidas_control,
           item.comprendido === true,
+          e.prob_inicial,
+          e.sev_inicial,
+          e.ranking_inicial,
+          e.banda_inicial,
+          e.prob_residual,
+          e.sev_residual,
+          e.ranking_residual,
+          e.banda_residual,
         ]
       );
       items.push(result.rows[0]);
@@ -296,6 +337,9 @@ export const IpercRepository = {
     const result = await client.query(
       `
       SELECT id, proceso_actividad, area_frente, estado, aprobado_por, aprobado_en, creado_por, creado_en,
+        EXISTS (SELECT 1 FROM iperc_linea_base_items i
+                 WHERE i.linea_base_id = iperc_lineas_base.id AND i.tenant_id = iperc_lineas_base.tenant_id
+                   AND i.prob_inicial IS NULL) AS por_reevaluar,
         COUNT(*) OVER() AS total_count
       FROM iperc_lineas_base
       WHERE tenant_id = $1
@@ -314,11 +358,16 @@ export const IpercRepository = {
       `SELECT id, proceso_actividad, area_frente
          FROM iperc_lineas_base
         WHERE tenant_id = $1 AND estado = 'aprobado'
+          AND NOT EXISTS (SELECT 1 FROM iperc_linea_base_items x
+                           WHERE x.linea_base_id = iperc_lineas_base.id AND x.tenant_id = iperc_lineas_base.tenant_id
+                             AND x.prob_inicial IS NULL)
         ORDER BY lower(proceso_actividad), id`,
       [tenantId]
     );
     const items = await client.query(
-      `SELECT i.id, i.linea_base_id, i.etapa_actividad, i.peligro, i.riesgo, i.medidas_control
+      `SELECT i.id, i.linea_base_id, i.etapa_actividad, i.peligro, i.riesgo, i.medidas_control,
+              i.prob_inicial, i.sev_inicial, i.ranking_inicial, i.banda_inicial,
+              i.prob_residual, i.sev_residual, i.ranking_residual, i.banda_residual
          FROM iperc_linea_base_items i
          JOIN iperc_lineas_base b ON b.id = i.linea_base_id AND b.tenant_id = i.tenant_id
         WHERE i.tenant_id = $1 AND b.estado = 'aprobado'
@@ -359,7 +408,7 @@ export const IpercRepository = {
     if (lineaBase.rows.length === 0) return null;
 
     const items = await client.query(
-      `SELECT id, etapa_actividad, peligro, riesgo, probabilidad, severidad, nivel_riesgo, medidas_control
+      `SELECT id, etapa_actividad, peligro, riesgo, probabilidad, severidad, nivel_riesgo, ${EVAL}, medidas_control
        FROM iperc_linea_base_items
        WHERE linea_base_id = $1 AND tenant_id = $2
        ORDER BY id ASC`,
@@ -385,25 +434,106 @@ export const IpercRepository = {
 
     const items = [];
     for (const item of data.items) {
+      const e = calcularEvaluacion(item);
       const result = await client.query(
-        `INSERT INTO iperc_linea_base_items (tenant_id, linea_base_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, medidas_control)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-         RETURNING id, etapa_actividad, peligro, riesgo, probabilidad, severidad, nivel_riesgo, medidas_control`,
+        `INSERT INTO iperc_linea_base_items (tenant_id, linea_base_id, etapa_actividad, peligro, riesgo, medidas_control,
+           prob_inicial, sev_inicial, ranking_inicial, banda_inicial,
+           prob_residual, sev_residual, ranking_residual, banda_residual)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+         RETURNING id, etapa_actividad, peligro, riesgo, medidas_control, ${EVAL}`,
         [
           tenantId,
           lineaBaseId,
           item.etapa_actividad,
           item.peligro,
           item.riesgo,
-          item.probabilidad,
-          item.severidad,
           item.medidas_control,
+          e.prob_inicial,
+          e.sev_inicial,
+          e.ranking_inicial,
+          e.banda_inicial,
+          e.prob_residual,
+          e.sev_residual,
+          e.ranking_residual,
+          e.banda_residual,
         ]
       );
       items.push(result.rows[0]);
     }
 
     return { ...lineaBase.rows[0], items };
+  },
+
+  /** Re-evalúa TODOS los ítems de una línea base con la matriz 5×5 (la evaluación vieja 4×4 no se convierte sola).
+   *  La línea base vuelve a «borrador»: lo que se aprobó con otra evaluación no queda aprobado con esta; SSOMA la
+   *  aprueba de nuevo y recién entonces se ofrece para llenar. */
+  async reevaluarLineaBase(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    data: ReevaluarLineaBaseInput
+  ): Promise<
+    | { ok: true }
+    | { ok: false; motivo: "no_encontrada" }
+    | { ok: false; motivo: "items_no_coinciden" }
+    | { ok: false; motivo: "ya_evaluada" }
+  > {
+    // Se toma la fila con bloqueo: dos re-evaluaciones a la vez no se pisan.
+    const existe = await client.query<{ estado: string }>(
+      `SELECT estado FROM iperc_lineas_base WHERE id = $1 AND tenant_id = $2 FOR UPDATE`,
+      [id, tenantId]
+    );
+    if (existe.rows.length === 0) return { ok: false, motivo: "no_encontrada" };
+    // Una línea base ya evaluada en 5×5 y aprobada o rechazada no se reabre desde aquí: es lo que respalda IPERC emitidos.
+    // Solo se re-evalúa la que sigue en borrador o la que trae la evaluación vieja.
+    const vieja = await client.query(
+      `SELECT 1 FROM iperc_linea_base_items WHERE linea_base_id = $1 AND tenant_id = $2 AND prob_inicial IS NULL LIMIT 1`,
+      [id, tenantId]
+    );
+    if (existe.rows[0].estado !== "borrador" && vieja.rows.length === 0) {
+      return { ok: false, motivo: "ya_evaluada" };
+    }
+
+    const propios = await client.query<{ id: number }>(
+      `SELECT id FROM iperc_linea_base_items WHERE linea_base_id = $1 AND tenant_id = $2`,
+      [id, tenantId]
+    );
+    const enviados = new Set(data.items.map((i) => i.id));
+    if (
+      enviados.size !== data.items.length ||
+      enviados.size !== propios.rows.length ||
+      !propios.rows.every((f) => enviados.has(f.id))
+    ) {
+      return { ok: false, motivo: "items_no_coinciden" };
+    }
+
+    for (const item of data.items) {
+      const e = calcularEvaluacion(item);
+      await client.query(
+        `UPDATE iperc_linea_base_items
+            SET prob_inicial = $3, sev_inicial = $4, ranking_inicial = $5, banda_inicial = $6,
+                prob_residual = $7, sev_residual = $8, ranking_residual = $9, banda_residual = $10
+          WHERE id = $1 AND tenant_id = $2`,
+        [
+          item.id,
+          tenantId,
+          e.prob_inicial,
+          e.sev_inicial,
+          e.ranking_inicial,
+          e.banda_inicial,
+          e.prob_residual,
+          e.sev_residual,
+          e.ranking_residual,
+          e.banda_residual,
+        ]
+      );
+    }
+    await client.query(
+      `UPDATE iperc_lineas_base SET estado = 'borrador', aprobado_por = NULL, aprobado_en = NULL
+        WHERE id = $1 AND tenant_id = $2`,
+      [id, tenantId]
+    );
+    return { ok: true };
   },
 
   // Mismo motivo que cambiarEstado() de arriba -- ver ese comentario.

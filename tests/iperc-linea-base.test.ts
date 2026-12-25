@@ -33,14 +33,22 @@ describe("IPERC: Línea Base + Continuo/Específico referenciando el catálogo",
           etapa_actividad: "Carguío de material",
           peligro: "Material inestable",
           riesgo: "Deslizamiento",
-          probabilidad: 4,
-          severidad: 3,
+          prob_inicial: "D",
+          sev_inicial: 3,
+          prob_residual: "E",
+          sev_residual: 4,
           medidas_control: "Inspección de talud, distancia de seguridad",
         },
       ],
     });
     expect(res.status).toBe(201);
-    expect(res.body.items[0].nivel_riesgo).toBe(12);
+    // D-3 → ranking 17 (BAJO); residual E-4 → 23 (BAJO): sale de la tabla de la mina, no de un producto
+    expect(res.body.items[0]).toMatchObject({
+      ranking_inicial: 17,
+      banda_inicial: "B",
+      ranking_residual: 23,
+      banda_residual: "B",
+    });
     lineaBaseId = res.body.id;
     lineaBaseItemId = res.body.items[0].id;
 
@@ -67,7 +75,11 @@ describe("IPERC: Línea Base + Continuo/Específico referenciando el catálogo",
     });
     expect(res.status).toBe(201);
     expect(res.body.items[0].peligro).toBe("Material inestable"); // vino del catálogo, no del cliente
-    expect(res.body.items[0].nivel_riesgo).toBe(12);
+    expect(res.body.items[0]).toMatchObject({
+      prob_inicial: "D",
+      sev_inicial: 3,
+      ranking_inicial: 17,
+    });
     expect(res.body.items[0].linea_base_item_id).toBe(lineaBaseItemId);
   });
 
@@ -81,15 +93,23 @@ describe("IPERC: Línea Base + Continuo/Específico referenciando el catálogo",
           etapa_actividad: "Izaje",
           peligro: "Caída de carga suspendida",
           riesgo: "Golpe/aplastamiento",
-          probabilidad: 2,
-          severidad: 4,
+          prob_inicial: "B",
+          sev_inicial: 4,
+          prob_residual: "D",
+          sev_residual: 5,
           medidas_control: "Uso de eslingas certificadas, zona restringida",
         },
       ],
     });
     expect(res.status).toBe(201);
     expect(res.body.tipo).toBe("especifico");
-    expect(res.body.items[0].nivel_riesgo).toBe(8);
+    // B-4 → ranking 14 (MEDIO); residual D-5 → 24 (BAJO)
+    expect(res.body.items[0]).toMatchObject({
+      ranking_inicial: 14,
+      banda_inicial: "M",
+      ranking_residual: 24,
+      banda_residual: "B",
+    });
   });
 
   it("rechaza un IPERC específico sin tarea_especifica (400)", async () => {
@@ -101,8 +121,10 @@ describe("IPERC: Línea Base + Continuo/Específico referenciando el catálogo",
           etapa_actividad: "X",
           peligro: "X",
           riesgo: "X",
-          probabilidad: 1,
-          severidad: 1,
+          prob_inicial: "A",
+          sev_inicial: 1,
+          prob_residual: "C",
+          sev_residual: 2,
           medidas_control: "X",
         },
       ],
@@ -130,8 +152,10 @@ describe("IPERC: Línea Base + Continuo/Específico referenciando el catálogo",
           etapa_actividad: "Carga de explosivos",
           peligro: "Detonación prematura",
           riesgo: "Fatalidad",
-          probabilidad: 2,
-          severidad: 4,
+          prob_inicial: "B",
+          sev_inicial: 4,
+          prob_residual: "D",
+          sev_residual: 5,
           medidas_control: "Protocolo de voladura, distancia de seguridad",
         },
       ],
@@ -166,8 +190,10 @@ describe("IPERC: Línea Base + Continuo/Específico referenciando el catálogo",
           etapa_actividad: "Perforación de taladros",
           peligro: "Proyección de partículas",
           riesgo: "Lesión ocular",
-          probabilidad: 3,
-          severidad: 2,
+          prob_inicial: "C",
+          sev_inicial: 2,
+          prob_residual: "E",
+          sev_residual: 3,
           medidas_control: "Lentes de seguridad, pantalla facial",
         },
       ],

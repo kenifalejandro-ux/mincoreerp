@@ -5,6 +5,7 @@
  * ve cada persona lo decide la ruta.
  */
 import { armarPdf, fechaHoraLima } from "../../server/services/pdfBase.service";
+import { BANDAS, type Banda } from "./matrizRiesgo";
 
 const TEXTO_DE_ESTADO: Record<string, string> = {
   borrador: "Borrador, falta aprobarlo",
@@ -35,7 +36,27 @@ export interface IpercParaPdf {
     severidad?: number | null;
     nivel_riesgo?: string | null;
     medidas_control?: string | null;
+    // La evaluación 5×5 del formato de la mina; null en los IPERC viejos (4×4, arriba).
+    prob_inicial?: string | null;
+    sev_inicial?: number | null;
+    ranking_inicial?: number | null;
+    banda_inicial?: string | null;
+    prob_residual?: string | null;
+    sev_residual?: number | null;
+    ranking_residual?: number | null;
+    banda_residual?: string | null;
   }[];
+}
+
+/** «C-2 · ranking 8 · ALTO»: el cruce marcado, su ranking y su banda. */
+function textoDeRiesgo(
+  prob?: string | null,
+  sev?: number | null,
+  ranking?: number | null,
+  banda?: string | null
+): string {
+  const nombre = banda && banda in BANDAS ? BANDAS[banda as Banda].nombre.toUpperCase() : banda;
+  return `${prob}-${sev} · ranking ${ranking} · ${nombre}`;
 }
 
 const estadoDe = (i: IpercParaPdf) => TEXTO_DE_ESTADO[i.estado] ?? i.estado;
@@ -75,12 +96,22 @@ export function pdfDeIperc(i: IpercParaPdf, empresa: string): Promise<Buffer> {
         .font("Helvetica");
       if (x.etapa_actividad) doc.text(`   Etapa o actividad: ${x.etapa_actividad}`);
       doc.text(`   Riesgo: ${x.riesgo}`);
-      const nivel = [
-        x.probabilidad != null ? `probabilidad ${x.probabilidad}` : null,
-        x.severidad != null ? `severidad ${x.severidad}` : null,
-        x.nivel_riesgo ? `nivel ${x.nivel_riesgo}` : null,
-      ].filter(Boolean);
-      if (nivel.length) doc.text(`   ${nivel.join(" · ")}`);
+      if (x.prob_inicial) {
+        doc.text(
+          `   Riesgo inicial: ${textoDeRiesgo(x.prob_inicial, x.sev_inicial, x.ranking_inicial, x.banda_inicial)}`
+        );
+        doc.text(
+          `   Riesgo residual: ${textoDeRiesgo(x.prob_residual, x.sev_residual, x.ranking_residual, x.banda_residual)}`
+        );
+      } else {
+        // Evaluación vieja (4×4), anterior a la matriz de la mina: se muestra como se hizo.
+        const nivel = [
+          x.probabilidad != null ? `probabilidad ${x.probabilidad}` : null,
+          x.severidad != null ? `severidad ${x.severidad}` : null,
+          x.nivel_riesgo ? `nivel ${x.nivel_riesgo}` : null,
+        ].filter(Boolean);
+        if (nivel.length) doc.text(`   ${nivel.join(" · ")} (evaluación anterior)`);
+      }
       if (x.medidas_control) doc.text(`   Medidas de control: ${x.medidas_control}`);
       doc.moveDown(0.4);
     });

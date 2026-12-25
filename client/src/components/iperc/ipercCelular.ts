@@ -11,6 +11,11 @@ export interface PeligroParaLlenar {
   peligro: string;
   riesgo: string;
   medidas_control: string;
+  /** La evaluación 5×5 de la línea base aprobada (ranking 1-25 y banda A/M/B), inicial y residual. */
+  ranking_inicial: number;
+  banda_inicial: string;
+  ranking_residual: number;
+  banda_residual: string;
 }
 
 export interface TareaParaLlenar {

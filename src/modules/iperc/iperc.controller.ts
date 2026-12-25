@@ -16,6 +16,7 @@ import type {
   CrearIpercInput,
   CambiarEstadoIpercInput,
   CrearLineaBaseInput,
+  ReevaluarLineaBaseInput,
 } from "../../server/schemas/iperc.schema";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { esLider } from "../../server/shared/utils/rolesDeLider";
@@ -270,6 +271,44 @@ export const IpercController = {
       res.status(201).json(lineaBase);
     } catch {
       res.status(500).json({ message: "Error al crear línea base" });
+    }
+  },
+
+  /** Re-evalúa una línea base con la matriz 5×5 (la evaluación vieja no se convierte sola). Vuelve a «borrador». */
+  async reevaluarLineaBase(req: Request, res: Response) {
+    try {
+      const tenantId = getTenantId(req);
+      const id = Number(req.params.id);
+      const data = req.validatedBody as ReevaluarLineaBaseInput;
+      const resultado = await withTenant(tenantId, (client) =>
+        IpercService.reevaluarLineaBase(client, tenantId, id, data)
+      );
+      if (!resultado.ok) {
+        if (resultado.motivo === "no_encontrada") {
+          res.status(404).json({ message: "Línea base no encontrada" });
+        } else if (resultado.motivo === "items_no_coinciden") {
+          res.status(400).json({
+            message: "Hay que evaluar todos los ítems de la línea base, y solo los suyos",
+          });
+        } else {
+          res.status(409).json({
+            message:
+              "Esta línea base ya está evaluada con la matriz 5×5 y no se vuelve a evaluar desde aquí",
+          });
+        }
+        return;
+      }
+      await registrarAuditoria({
+        accion: "iperc.reevaluar_linea_base",
+        tenantId,
+        usuarioId: req.usuario!.id,
+        detalle: { lineaBaseId: id, items: data.items.length },
+        contexto: contextoAuditoriaModulo(req),
+      });
+      await publicarEventoTenant(tenantId, "iperc.linea_base_reevaluada", { lineaBaseId: id });
+      res.json({ id, estado: "borrador" });
+    } catch {
+      res.status(500).json({ message: "Error al re-evaluar la línea base" });
     }
   },
 

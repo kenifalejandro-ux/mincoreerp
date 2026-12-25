@@ -2,7 +2,11 @@
 
 import type { PoolClient } from "pg";
 import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pagination";
-import type { CrearIpercInput, CrearLineaBaseInput } from "../../server/schemas/iperc.schema";
+import type {
+  CrearIpercInput,
+  CrearLineaBaseInput,
+  ReevaluarLineaBaseInput,
+} from "../../server/schemas/iperc.schema";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
@@ -106,6 +110,15 @@ export const IpercService = {
     data: CrearLineaBaseInput
   ) {
     return IpercRepository.crearLineaBase(client, tenantId, creadoPor, data);
+  },
+
+  reevaluarLineaBase(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    data: ReevaluarLineaBaseInput
+  ) {
+    return IpercRepository.reevaluarLineaBase(client, tenantId, id, data);
   },
 
   cambiarEstadoLineaBase(

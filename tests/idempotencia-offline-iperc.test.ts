@@ -20,8 +20,10 @@ describe("idempotencia de escrituras offline (IPERC)", () => {
       etapa_actividad: "Carguío",
       peligro: "Volcamiento",
       riesgo: "Caída de material",
-      probabilidad: 2,
-      severidad: 3,
+      prob_inicial: "B",
+      sev_inicial: 3,
+      prob_residual: "D",
+      sev_residual: 4,
       medidas_control: "Cinturón de seguridad y check de vía",
     },
   ];

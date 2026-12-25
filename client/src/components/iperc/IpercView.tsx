@@ -3,6 +3,9 @@ import { Check, ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react"
 import { useState, useEffect, useCallback } from "react";
 
 import { puedeAprobarIperc } from "./aprobacionIperc";
+import EvaluacionDeRiesgo from "./EvaluacionDeRiesgo";
+import { EVALUACION_VACIA, type EvaluacionMarcada } from "./evaluacionMarcada";
+import ReevaluarLineaBase from "./ReevaluarLineaBase";
 import { useAuth } from "../../context/AuthContext";
 import { esLider } from "../../modules/rolesDeLider";
 import { tieneUnidades } from "../../modules/tieneModulo";
@@ -37,6 +40,8 @@ interface LineaBase {
   area_frente: string | null;
   estado: "borrador" | "aprobado" | "rechazado";
   creado_en: string;
+  /** Trae la evaluación vieja (4×4): se evalúa con la matriz 5×5 de la mina antes de aprobarla y usarla. */
+  por_reevaluar?: boolean;
 }
 
 interface Equipo {
@@ -44,12 +49,10 @@ interface Equipo {
   placa_codigo: string;
 }
 
-interface ItemForm {
+interface ItemForm extends EvaluacionMarcada {
   etapa_actividad: string;
   peligro: string;
   riesgo: string;
-  probabilidad: number;
-  severidad: number;
   medidas_control: string;
 }
 
@@ -57,8 +60,7 @@ const ITEM_VACIO: ItemForm = {
   etapa_actividad: "",
   peligro: "",
   riesgo: "",
-  probabilidad: 1,
-  severidad: 1,
+  ...EVALUACION_VACIA,
   medidas_control: "",
 };
 
@@ -77,8 +79,8 @@ function actualizarItem(
   items: ItemForm[],
   setItems: (v: ItemForm[]) => void,
   i: number,
-  campo: keyof ItemForm,
-  valor: string | number
+  campo: "etapa_actividad" | "peligro" | "riesgo" | "medidas_control",
+  valor: string
 ) {
   const nuevos = [...items];
   nuevos[i] = { ...nuevos[i], [campo]: valor };
@@ -122,40 +124,11 @@ function ItemsEditor({
             value={item.riesgo}
             onChange={(e) => actualizarItem(items, setItems, i, "riesgo", e.target.value)}
           />
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-            <label className="text-xs text-slate-500 flex items-center gap-2">
-              Probabilidad (1-4)
-              <select
-                className="border border-slate-200 rounded-lg p-1 text-sm"
-                value={item.probabilidad}
-                onChange={(e) =>
-                  actualizarItem(items, setItems, i, "probabilidad", Number(e.target.value))
-                }
-              >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-xs text-slate-500 flex items-center gap-2">
-              Severidad (1-4)
-              <select
-                className="border border-slate-200 rounded-lg p-1 text-sm"
-                value={item.severidad}
-                onChange={(e) =>
-                  actualizarItem(items, setItems, i, "severidad", Number(e.target.value))
-                }
-              >
-                {[1, 2, 3, 4].map((n) => (
-                  <option key={n} value={n}>
-                    {n}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </div>
+          <EvaluacionDeRiesgo
+            apilado
+            valor={item}
+            onChange={(v) => setItems(items.map((x, idx) => (idx === i ? { ...x, ...v } : x)))}
+          />
           <textarea
             placeholder="Medidas de control"
             required
@@ -226,6 +199,7 @@ export default function IpercView() {
   const puedeBajarResumen =
     usuario?.rol === "admin" || usuario?.rol === "supervisor_ssoma" || esLider(usuario?.rol);
   const [modalLineaBaseAbierto, setModalLineaBaseAbierto] = useState(false);
+  const [lineaPorReevaluar, setLineaPorReevaluar] = useState<LineaBase | null>(null);
   const [guardando, setGuardando] = useState(false);
 
   // El cliente_uuid se fija al ABRIR el modal, no al apretar el botón.
@@ -683,28 +657,47 @@ export default function IpercView() {
                       </td>
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-xs sm:text-sm">
                         <EstadoBadge estado={lb.estado} />
+                        {lb.por_reevaluar && (
+                          <span
+                            className="ml-2 rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800"
+                            title="Se evaluó con la matriz anterior (4×4). Hay que evaluarla con la 5×5 de la mina antes de usarla."
+                          >
+                            Por re-evaluar
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-right space-x-1">
-                        {puedeEscribirLineaBase && lb.estado === "borrador" && (
-                          <>
-                            <button
-                              onClick={() => handleCambiarEstadoLineaBase(lb.id, "aprobado")}
-                              className="flex items-center gap-1 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50 rounded-lg"
-                              title="Aprobar"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              Aprobar
-                            </button>
-                            <button
-                              onClick={() => handleCambiarEstadoLineaBase(lb.id, "rechazado")}
-                              className="flex items-center gap-1 px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded-lg"
-                              title="Rechazar"
-                            >
-                              <X className="w-3.5 h-3.5" />
-                              Rechazar
-                            </button>
-                          </>
+                        {puedeEscribirLineaBase && lb.por_reevaluar && (
+                          <button
+                            onClick={() => setLineaPorReevaluar(lb)}
+                            className="px-2 py-1 text-xs font-bold text-amber-800 hover:bg-amber-50 rounded-lg"
+                            title="Evaluar con la matriz 5×5"
+                          >
+                            Re-evaluar
+                          </button>
                         )}
+                        {puedeEscribirLineaBase &&
+                          lb.estado === "borrador" &&
+                          !lb.por_reevaluar && (
+                            <>
+                              <button
+                                onClick={() => handleCambiarEstadoLineaBase(lb.id, "aprobado")}
+                                className="flex items-center gap-1 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50 rounded-lg"
+                                title="Aprobar"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                Aprobar
+                              </button>
+                              <button
+                                onClick={() => handleCambiarEstadoLineaBase(lb.id, "rechazado")}
+                                className="flex items-center gap-1 px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded-lg"
+                                title="Rechazar"
+                              >
+                                <X className="w-3.5 h-3.5" />
+                                Rechazar
+                              </button>
+                            </>
+                          )}
                         {puedeEscribirIperc && (
                           <button
                             onClick={() => handleEliminarLineaBase(lb.id)}
@@ -722,6 +715,17 @@ export default function IpercView() {
             </div>
           </div>
         </>
+      )}
+
+      {lineaPorReevaluar && (
+        <ReevaluarLineaBase
+          linea={lineaPorReevaluar}
+          onCerrar={() => setLineaPorReevaluar(null)}
+          onGuardada={() => {
+            setLineaPorReevaluar(null);
+            cargarLineasBase();
+          }}
+        />
       )}
 
       {/* Resumen al terminar el llenado (#756) */}

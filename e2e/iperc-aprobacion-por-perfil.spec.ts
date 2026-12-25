@@ -20,8 +20,10 @@ async function crearIperc(page: Page, area: string, equipoId: number) {
           etapa_actividad: "Traslado",
           peligro: "Vuelco",
           riesgo: "Lesión",
-          probabilidad: 2,
-          severidad: 3,
+          prob_inicial: "B",
+          sev_inicial: 3,
+          prob_residual: "D",
+          sev_residual: 4,
           medidas_control: "Cinturón",
         },
       ],
@@ -119,6 +121,11 @@ test("al terminar el llenado del IPERC aparece su resumen con el PDF para descar
   await page.getByPlaceholder("Peligro").fill("Vuelco");
   await page.getByPlaceholder("Riesgo").fill("Lesión");
   await page.getByPlaceholder("Medidas de control").fill("Cinturón");
+  // La evaluación del formato de la mina (5×5): inicial B-2 y residual D-3.
+  await page.getByLabel("Riesgo inicial: probabilidad").selectOption("B");
+  await page.getByLabel("Riesgo inicial: severidad").selectOption("2");
+  await page.getByLabel("Riesgo residual: probabilidad").selectOption("D");
+  await page.getByLabel("Riesgo residual: severidad").selectOption("3");
   await page.getByRole("button", { name: "Registrar IPERC" }).click();
 
   const resumen = page.getByRole("dialog", { name: "IPERC registrado" });

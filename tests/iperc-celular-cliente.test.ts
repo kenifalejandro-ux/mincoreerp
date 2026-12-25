@@ -20,6 +20,10 @@ const tarea: TareaParaLlenar = {
       peligro: "Caída de rocas",
       riesgo: "Golpe",
       medidas_control: "Casco",
+      ranking_inicial: 5,
+      banda_inicial: "A",
+      ranking_residual: 17,
+      banda_residual: "B",
     },
     {
       id: 2,
@@ -27,6 +31,10 @@ const tarea: TareaParaLlenar = {
       peligro: "Vía resbaladiza",
       riesgo: "Vuelco",
       medidas_control: "Velocidad",
+      ranking_inicial: 14,
+      banda_inicial: "M",
+      ranking_residual: 24,
+      banda_residual: "B",
     },
   ],
 };
