@@ -21,13 +21,13 @@ router.get("/lineas-base", asyncHandler(IpercController.getLineasBase));
 router.get("/lineas-base/:id", asyncHandler(IpercController.getLineaBase));
 router.post(
   "/lineas-base",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "supervisor_ssoma"),
   validate(crearLineaBaseSchema),
   asyncHandler(IpercController.crearLineaBase)
 );
 router.patch(
   "/lineas-base/:id/estado",
-  requireRole("admin"),
+  requireRole("admin", "supervisor_ssoma"),
   validate(cambiarEstadoIpercSchema),
   asyncHandler(IpercController.cambiarEstadoLineaBase)
 );
@@ -36,6 +36,9 @@ router.delete(
   requireRole("admin"),
   asyncHandler(IpercController.eliminarLineaBase)
 );
+
+// Las líneas base aprobadas con sus peligros, para llenar en el celular (#771); se guarda para llenar sin señal.
+router.get("/para-llenar", asyncHandler(IpercController.paraLlenar));
 
 // Las unidades para elegir en el formulario: vienen del maestro (Flota o Mantenimiento), no de
 // `/api/erp/equipos`. ANTES de "/:id" para que "unidades" no se tome por un id.
@@ -47,9 +50,11 @@ router.use(pdfRouter);
 // Continuo / Específico (ver campo `tipo`)
 router.get("/", asyncHandler(IpercController.getAll));
 router.get("/:id", asyncHandler(IpercController.getById));
+// Llenar el IPERC: la oficina como siempre, y el conductor y el líder de mina el suyo desde el celular (#771; el
+// controlador no les deja armar uno a mano).
 router.post(
   "/",
-  requireRole("admin", "operador"),
+  requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
   validate(crearIpercSchema),
   asyncHandler(IpercController.crear)
 );

@@ -106,7 +106,9 @@ describe("aprobación del IPERC por perfil", () => {
     liderId = l1.id;
     ssomaId = s.id;
     expect(l1.usuario.modulosPermitidos).toContain("iperc");
-    expect(l1.usuario.modulosConsulta).toContain("iperc");
+    // El líder llena el suyo en el celular (#771): IPERC pasó de «consultas» a «operar». Aprobar el de su gente lo
+    // decide `iperc.aprobacion.ts`, no el nivel.
+    expect(l1.usuario.modulosConsulta).not.toContain("iperc");
 
     await withTenant(tenantId, async (cl) => {
       unidadDeLider = (
@@ -198,15 +200,29 @@ describe("aprobación del IPERC por perfil", () => {
     expect((await estado(conductor, id)).status).toBe(403);
   });
 
-  it("líder y SSOMA solo aprueban: no crean, no editan líneas base ni borran", async () => {
+  it("líder y SSOMA no arman un IPERC a mano ni borran; el líder tampoco toca líneas base", async () => {
     const id = await crearIperc(unidadDeLider);
-    const cuerpo = { area_frente: "X", items: [] };
+    const aMano = {
+      area_frente: "X",
+      items: [
+        {
+          etapa_actividad: "a",
+          peligro: "b",
+          riesgo: "c",
+          probabilidad: 1,
+          severidad: 1,
+          medidas_control: "d",
+        },
+      ],
+    };
+    // El líder llena el suyo desde el celular (origen «celular», #771); armar uno a mano sigue siendo de la oficina.
+    expect((await lider.post(IPERC).send(aMano)).status).toBe(403);
+    expect((await ssoma.post(IPERC).send(aMano)).status).toBe(403);
     for (const ag of [lider, ssoma]) {
-      expect((await ag.post(IPERC).send(cuerpo)).status).toBe(403);
       expect((await ag.delete(`${IPERC}/${id}`)).status).toBe(403);
-      expect(
-        (await ag.patch(`${IPERC}/lineas-base/1/estado`).send({ estado: "aprobado" })).status
-      ).toBe(403);
     }
+    expect(
+      (await lider.patch(`${IPERC}/lineas-base/1/estado`).send({ estado: "aprobado" })).status
+    ).toBe(403);
   });
 });

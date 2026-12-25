@@ -1,0 +1,314 @@
+// client/src/components/iperc/IpercPorPasos.tsx
+//
+// El llenado del IPERC en el celular del conductor y del líder de mina (#771, maqueta_mobile_perfil_conductor_minero):
+// 1. tarea y lugar, 2. cada peligro con su control («Comprendo y cumpliré»), 3. revisar y enviar, 4. enviado y a firmar.
+// Los peligros y controles salen de la línea base que el supervisor aprobó: la persona no los escribe ni se le marcan.
+// Se llena también SIN señal: la línea base viaja guardada en el teléfono, el `cliente_uuid` se fija al abrir y el POST
+// entra a la cola (apiFetch responde 202). La firma se pide al enviar; sin señal queda pendiente en «Mis IPERC».
+import { ArrowLeft, Check, X } from "lucide-react";
+import { useState } from "react";
+
+import {
+  cuerpoDelIperc,
+  faltanPorResponder,
+  puedeEnviarIperc,
+  type Comprendidos,
+  type TareaParaLlenar,
+} from "./ipercCelular";
+import { useAuth } from "../../context/AuthContext";
+import { tieneModulo } from "../../modules/tieneModulo";
+import { apiFetch } from "../../services/apiClient";
+import FirmaDigital from "../firmas/FirmaDigital";
+
+type Paso = "tarea" | "peligros" | "revisar" | "enviado";
+const ORDEN: Paso[] = ["tarea", "peligros", "revisar", "enviado"];
+
+const campo =
+  "w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-base outline-none focus:ring-2 focus:ring-slate-900";
+const etiqueta = "text-xs font-bold uppercase text-slate-500";
+const boton =
+  "min-h-[52px] flex-1 rounded-2xl bg-[#BADC1E] text-base font-bold text-[#0A1014] disabled:opacity-50";
+
+export default function IpercPorPasos({
+  tareas,
+  onCerrar,
+  onTerminado,
+}: {
+  tareas: TareaParaLlenar[];
+  onCerrar: () => void;
+  /** Se envió (o quedó guardado sin señal): la lista de «Mis IPERC» se vuelve a leer. */
+  onTerminado: () => void;
+}) {
+  const { usuario } = useAuth();
+  const puedeFirmar = tieneModulo(usuario, "firmas");
+  const [paso, setPaso] = useState<Paso>("tarea");
+  const [tareaId, setTareaId] = useState<number | null>(tareas.length === 1 ? tareas[0].id : null);
+  const [lugar, setLugar] = useState(tareas.length === 1 ? (tareas[0].area_frente ?? "") : "");
+  const [comprendidos, setComprendidos] = useState<Comprendidos>({});
+  const [problema, setProblema] = useState<string | null>(null);
+  const [guardando, setGuardando] = useState(false);
+  const [enviado, setEnviado] = useState<{ id: number | null; enCola: boolean } | null>(null);
+  // Se fijan al ABRIR, no al enviar: un doble toque manda el mismo código y el servidor no duplica; y la hora de inicio
+  // (con la de envío) dice cuánto tardó en llenarlo.
+  const [clienteUuid] = useState(() => crypto.randomUUID());
+  const [iniciadoEn] = useState(() => new Date().toISOString());
+
+  const tarea = tareas.find((t) => t.id === tareaId) ?? null;
+  const progreso = ORDEN.indexOf(paso);
+
+  const elegirTarea = (id: number) => {
+    const t = tareas.find((x) => x.id === id);
+    setTareaId(id);
+    setLugar(t?.area_frente ?? "");
+    setComprendidos({});
+  };
+
+  const adelante = () => {
+    setProblema(null);
+    if (paso === "tarea") {
+      if (!tarea) return setProblema("Elige la tarea que vas a hacer.");
+      if (!lugar.trim()) return setProblema("Escribe el lugar o frente.");
+      return setPaso("peligros");
+    }
+    if (paso === "peligros") {
+      const faltan = tarea ? faltanPorResponder(tarea, comprendidos) : 0;
+      if (faltan > 0) {
+        return setProblema(
+          faltan === 1
+            ? "Falta un peligro por responder."
+            : `Faltan ${faltan} peligros por responder.`
+        );
+      }
+      return setPaso("revisar");
+    }
+  };
+
+  const atras = () => {
+    setProblema(null);
+    if (paso === "revisar") setPaso("peligros");
+    else if (paso === "peligros") setPaso("tarea");
+  };
+
+  const enviar = async () => {
+    if (guardando || !tarea || !puedeEnviarIperc(tarea, lugar, comprendidos)) return;
+    setGuardando(true);
+    setProblema(null);
+    try {
+      const res = await apiFetch("/api/erp/iperc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(cuerpoDelIperc(tarea, lugar, comprendidos, clienteUuid, iniciadoEn)),
+      });
+      if (!res.ok) {
+        const error = await res.json().catch(() => ({}));
+        setProblema(error.message || "No se pudo enviar el IPERC.");
+        return;
+      }
+      // 202 = no había red y quedó en la cola del teléfono (ver apiFetch): se envía solo al volver la señal.
+      if (res.status === 202) {
+        setEnviado({ id: null, enCola: true });
+      } else {
+        const registrado = await res.json().catch(() => ({}));
+        setEnviado({ id: typeof registrado.id === "number" ? registrado.id : null, enCola: false });
+      }
+      setPaso("enviado");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  return (
+    <div
+      role="dialog"
+      aria-label="IPERC continuo"
+      className="fixed inset-0 z-50 flex flex-col bg-white text-slate-900"
+    >
+      <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
+        {paso === "peligros" || paso === "revisar" ? (
+          <button
+            type="button"
+            onClick={atras}
+            aria-label="Volver al paso anterior"
+            className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200"
+          >
+            <ArrowLeft size={20} aria-hidden />
+          </button>
+        ) : null}
+        <b className="flex-1 text-base">IPERC continuo</b>
+        <button
+          type="button"
+          onClick={paso === "enviado" ? onTerminado : onCerrar}
+          aria-label="Cerrar"
+          className="grid h-11 w-11 place-items-center rounded-xl border border-slate-200"
+        >
+          <X size={20} aria-hidden />
+        </button>
+      </header>
+      <div className="flex gap-1 px-4 pt-3" aria-hidden>
+        {ORDEN.map((p, i) => (
+          <i
+            key={p}
+            className={`h-1.5 flex-1 rounded-full ${i <= progreso ? "bg-[#BADC1E]" : "bg-slate-200"}`}
+          />
+        ))}
+      </div>
+
+      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+        {paso === "tarea" && (
+          <>
+            <p className={etiqueta}>FOR-SIG-SIC-013 · IPERC continuo</p>
+            <h2 className="text-xl font-bold">¿Qué tarea vas a hacer?</h2>
+            <p className="rounded-xl border-l-4 border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
+              Los peligros y sus controles los define el supervisor. Tú respondes cada uno: el
+              sistema no marca por ti.
+            </p>
+            <div className="flex flex-col gap-3">
+              {tareas.map((t) => (
+                <button
+                  key={t.id}
+                  type="button"
+                  aria-pressed={tareaId === t.id}
+                  onClick={() => elegirTarea(t.id)}
+                  className={`rounded-2xl border-2 p-4 text-left ${
+                    tareaId === t.id
+                      ? "border-[#BADC1E] bg-[#BADC1E] text-[#0A1014]"
+                      : "border-slate-300 bg-white text-slate-800"
+                  }`}
+                >
+                  <b className="block text-base">{t.proceso_actividad}</b>
+                  <span className="text-sm">
+                    {t.items.length} {t.items.length === 1 ? "peligro" : "peligros"}
+                    {t.area_frente ? ` · ${t.area_frente}` : ""}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {tarea && (
+              <div className="space-y-1">
+                <label htmlFor="iperc-lugar" className={etiqueta}>
+                  Lugar o frente de trabajo
+                </label>
+                <input
+                  id="iperc-lugar"
+                  type="text"
+                  maxLength={200}
+                  className={campo}
+                  value={lugar}
+                  onChange={(e) => setLugar(e.target.value)}
+                />
+              </div>
+            )}
+          </>
+        )}
+
+        {paso === "peligros" && tarea && (
+          <>
+            <p className={etiqueta}>
+              {tarea.proceso_actividad} ·{" "}
+              {tarea.items.length - faltanPorResponder(tarea, comprendidos)} de {tarea.items.length}{" "}
+              respondidos
+            </p>
+            <h2 className="text-xl font-bold">Peligros y medidas de control</h2>
+            <ul className="space-y-3">
+              {tarea.items.map((p) => (
+                <li key={p.id} className="space-y-2 rounded-2xl border border-slate-200 p-4">
+                  <p className="text-xs font-bold uppercase text-slate-500">{p.etapa_actividad}</p>
+                  <b className="block text-base">{p.peligro}</b>
+                  <p className="text-sm text-slate-600">Riesgo: {p.riesgo}</p>
+                  <p className="text-sm">
+                    <span className="font-semibold">Control:</span> {p.medidas_control}
+                  </p>
+                  <button
+                    type="button"
+                    aria-pressed={comprendidos[p.id] === true}
+                    aria-label={`Comprendo y cumpliré: ${p.peligro}`}
+                    onClick={() => setComprendidos((c) => ({ ...c, [p.id]: !(c[p.id] === true) }))}
+                    className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl border-2 text-base font-bold ${
+                      comprendidos[p.id] === true
+                        ? "border-[#BADC1E] bg-[#BADC1E] text-[#0A1014]"
+                        : "border-slate-300 bg-white text-slate-700"
+                    }`}
+                  >
+                    {comprendidos[p.id] === true && <Check size={18} aria-hidden />}
+                    Comprendo y cumpliré
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        {paso === "revisar" && tarea && (
+          <>
+            <h2 className="text-xl font-bold">Revisa y envía</h2>
+            <div className="rounded-xl border border-slate-200 p-4">
+              <b className="block">{tarea.proceso_actividad}</b>
+              <span className="text-sm text-slate-600">{lugar.trim()}</span>
+              <p className="mt-2 text-sm text-emerald-700">
+                {tarea.items.length}{" "}
+                {tarea.items.length === 1 ? "peligro comprendido" : "peligros comprendidos"}
+              </p>
+            </div>
+            <p className="text-sm text-slate-600">
+              Al enviar declaras que comprendes los peligros y las medidas de control, y que eres
+              responsable de cumplirlas. Después firmas.
+            </p>
+          </>
+        )}
+
+        {paso === "enviado" && enviado && (
+          <>
+            <h2 className="text-xl font-bold">
+              {enviado.enCola ? "Guardado en tu teléfono" : "IPERC enviado"}
+            </h2>
+            {enviado.enCola ? (
+              <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">
+                Sin señal: el IPERC se envía solo cuando vuelva la red.
+                {puedeFirmar && " La firma se hace después, desde «Mis IPERC»."}
+              </p>
+            ) : (
+              <p className="rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-3 text-sm text-emerald-900">
+                Tu líder lo aprueba cuando lo firmes.
+              </p>
+            )}
+            {!enviado.enCola && enviado.id !== null && puedeFirmar && (
+              <div className="space-y-2">
+                <p className={etiqueta}>Firma del IPERC</p>
+                <FirmaDigital registroTipo="iperc" registroId={String(enviado.id)} />
+              </div>
+            )}
+          </>
+        )}
+
+        {problema && (
+          <p role="alert" className="rounded-xl border-l-4 border-red-500 bg-red-50 p-3 text-sm">
+            {problema}
+          </p>
+        )}
+      </div>
+
+      <footer className="flex gap-3 border-t border-slate-200 px-4 py-3">
+        {(paso === "tarea" || paso === "peligros") && (
+          <button type="button" onClick={adelante} className={boton}>
+            Siguiente
+          </button>
+        )}
+        {paso === "revisar" && (
+          <button
+            type="button"
+            onClick={() => void enviar()}
+            disabled={guardando}
+            className={boton}
+          >
+            {guardando ? "Enviando…" : "Enviar IPERC"}
+          </button>
+        )}
+        {paso === "enviado" && (
+          <button type="button" onClick={onTerminado} className={boton}>
+            Terminar
+          </button>
+        )}
+      </footer>
+    </div>
+  );
+}

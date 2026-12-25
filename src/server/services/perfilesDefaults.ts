@@ -54,19 +54,20 @@ export function moduloPorDefectoDeRol(
       return { asignado: true, nivel: "operar" };
     if (modulo === "ordenes_trabajo") return { asignado: true, nivel: "consultas" };
     if (esLider(rol) && modulo === "mantenimiento") return { asignado: true, nivel: "consultas" };
-    // IPERC en consulta: ve el de su gente y lo aprueba (ver iperc.aprobacion.ts); no lo redacta ni lo borra.
-    if (esLider(rol) && modulo === "iperc") return { asignado: true, nivel: "consultas" };
+    // IPERC (#771): el conductor y el líder llenan el suyo en el celular; el líder además aprueba el de su gente (ver
+    // iperc.aprobacion.ts). Ninguno arma uno a mano ni lo borra: lo cierra el controlador.
+    if (modulo === "iperc") return { asignado: true, nivel: "operar" };
     return { asignado: false, nivel: "operar" };
   }
   if (rol === "supervisor_ssoma") {
     // Todo en consulta: ve los checklists de todos para seguir el flujo, las órdenes que nacen de un checklist y el
     // IPERC, pero no llena ni firma nada por defecto (el administrador le da más, persona por persona).
-    return {
-      asignado: ["mantenimiento", "checklists", "ordenes_trabajo", "iperc", "fatiga"].includes(
-        modulo
-      ),
-      nivel: "consultas",
-    };
+    // La excepción es IPERC (#771): ahí opera, porque crea y aprueba las líneas base (los peligros y controles de cada
+    // tarea). Aun así no llena un IPERC: la ruta de llenado no es suya.
+    const asignado = ["mantenimiento", "checklists", "ordenes_trabajo", "iperc", "fatiga"].includes(
+      modulo
+    );
+    return { asignado, nivel: modulo === "iperc" ? "operar" : "consultas" };
   }
   // Jefe de mantenimiento: opera las órdenes y el preventivo (en Mantenimiento, equipos y áreas siguen siendo de
   // admin y operador) y consulta Almacén. El administrador puede cambiar el nivel persona por persona.

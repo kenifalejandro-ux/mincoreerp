@@ -189,6 +189,15 @@ export default function IpercView() {
   const { usuario } = useAuth();
   const conUnidades = tieneUnidades(usuario);
   const puedeEscribir = usePuedeEscribir("iperc");
+  // El líder y el supervisor SSOMA operan IPERC (#771: el líder llena el suyo, SSOMA arma las líneas base) pero en esta
+  // pantalla no arman un IPERC a mano ni lo borran: eso es de la oficina. SSOMA sí crea y aprueba líneas base.
+  const rolDeCampo =
+    esLider(usuario?.rol) ||
+    usuario?.rol === "supervisor_ssoma" ||
+    usuario?.rol === "conductor_mina";
+  const puedeEscribirIperc = puedeEscribir && !rolDeCampo;
+  const puedeEscribirLineaBase =
+    puedeEscribir && (!rolDeCampo || usuario?.rol === "supervisor_ssoma");
   const [subTab, setSubTab] = useState<"iperc" | "lineasBase">("iperc");
   const [ipercs, setIpercs] = useState<Iperc[]>([]);
   const [lineasBase, setLineasBase] = useState<LineaBase[]>([]);
@@ -504,7 +513,7 @@ export default function IpercView() {
                 />
               </div>
             )}
-            {puedeEscribir && (
+            {puedeEscribirIperc && (
               <button
                 onClick={abrirModalIperc}
                 className="flex items-center gap-2 px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-xl transition-all"
@@ -595,7 +604,7 @@ export default function IpercView() {
                             </button>
                           </>
                         )}
-                        {puedeEscribir && (i.estado === "borrador" || i.vencido) && (
+                        {puedeEscribirIperc && (i.estado === "borrador" || i.vencido) && (
                           <button
                             onClick={() => handleEliminarIperc(i.id)}
                             className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"
@@ -635,7 +644,7 @@ export default function IpercView() {
       {subTab === "lineasBase" && (
         <>
           <div className="flex justify-end mb-6">
-            {puedeEscribir && (
+            {puedeEscribirLineaBase && (
               <button
                 onClick={() => setModalLineaBaseAbierto(true)}
                 className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 text-white font-medium rounded-xl transition-all"
@@ -676,7 +685,7 @@ export default function IpercView() {
                         <EstadoBadge estado={lb.estado} />
                       </td>
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-right space-x-1">
-                        {puedeEscribir && lb.estado === "borrador" && (
+                        {puedeEscribirLineaBase && lb.estado === "borrador" && (
                           <>
                             <button
                               onClick={() => handleCambiarEstadoLineaBase(lb.id, "aprobado")}
@@ -696,7 +705,7 @@ export default function IpercView() {
                             </button>
                           </>
                         )}
-                        {puedeEscribir && (
+                        {puedeEscribirIperc && (
                           <button
                             onClick={() => handleEliminarLineaBase(lb.id)}
                             className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-all"

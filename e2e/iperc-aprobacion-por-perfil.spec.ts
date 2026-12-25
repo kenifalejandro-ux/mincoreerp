@@ -62,6 +62,8 @@ test("el líder aprueba el IPERC de su unidad y el supervisor SSOMA aprueba cual
   const a = await entrarEnVentanaAparte(browser, empresa.tenantSlug, lider);
   try {
     await a.pagina.getByRole("button", { name: "IPERC" }).first().click();
+    // El líder entra a su llenado (#771); aprobar el de su gente está en «Por aprobar».
+    await a.pagina.getByRole("tab", { name: "Por aprobar" }).click();
     await expect(fila(a.pagina, `Frente suyo ${m}`)).toBeVisible({ timeout: 20_000 });
     await expect(fila(a.pagina, `Frente ajeno ${m}`)).toHaveCount(0);
     await expect(a.pagina.getByRole("button", { name: "Nuevo IPERC" })).toHaveCount(0);

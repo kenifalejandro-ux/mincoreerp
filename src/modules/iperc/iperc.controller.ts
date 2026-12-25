@@ -17,6 +17,8 @@ import type {
   CambiarEstadoIpercInput,
   CrearLineaBaseInput,
 } from "../../server/schemas/iperc.schema";
+import { AppError } from "../../server/shared/middlewares/error.middleware";
+import { esLider } from "../../server/shared/utils/rolesDeLider";
 import { veredictoDeAprobacion } from "./iperc.aprobacion";
 import { IpercService } from "./iperc.service";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
@@ -68,6 +70,15 @@ export const IpercController = {
     try {
       const tenantId = getTenantId(req);
       const data = req.validatedBody as CrearIpercInput;
+      // El conductor y el líder de mina llenan SU IPERC desde el celular, con peligros de una línea base: no arman uno
+      // a mano como la oficina (#771).
+      if (
+        (req.usuario!.rol === "conductor_mina" || esLider(req.usuario!.rol)) &&
+        data.origen !== "celular"
+      ) {
+        res.status(403).json({ message: "Tu perfil llena el IPERC desde «Mi jornada»" });
+        return;
+      }
       const { fila: iperc, creado } = await withTenant(tenantId, (client) =>
         IpercService.crear(client, tenantId, req.usuario!.id, data)
       );
@@ -94,6 +105,10 @@ export const IpercController = {
       await publicarEventoTenant(tenantId, "iperc.creado", { ipercId: iperc!.id, tipo: data.tipo });
       res.status(201).json(iperc);
     } catch (err) {
+      if (err instanceof AppError) {
+        res.status(err.statusCode).json({ message: err.message });
+        return;
+      }
       if (err instanceof Error && err.message.includes("no existe en este tenant")) {
         res.status(400).json({ message: err.message });
         return;
@@ -193,6 +208,19 @@ export const IpercController = {
   },
 
   // ── Línea Base ───────────────────────────────────────────────────────
+  /** Las líneas base aprobadas con sus peligros, para llenar el IPERC en el celular (#771). */
+  async paraLlenar(req: Request, res: Response) {
+    try {
+      const tenantId = getTenantId(req);
+      const data = await withTenant(tenantId, (client) =>
+        IpercService.lineasBaseParaLlenar(client, tenantId)
+      );
+      res.json({ data });
+    } catch {
+      res.status(500).json({ message: "Error al leer las líneas base" });
+    }
+  },
+
   async getLineasBase(req: Request, res: Response) {
     try {
       const tenantId = getTenantId(req);

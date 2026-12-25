@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pagination";
 import type { CrearIpercInput, CrearLineaBaseInput } from "../../server/schemas/iperc.schema";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
+import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { IpercRepository } from "./iperc.repository";
 
@@ -49,6 +50,21 @@ export const IpercService = {
       modulo: "iperc",
       clienteUuid: data.cliente_uuid,
       insertar: async () => {
+        if (data.origen === "celular") {
+          const ids = data.items.map((i) => i.linea_base_item_id!);
+          const coincide = await IpercRepository.lineaBaseCoincide(
+            client,
+            tenantId,
+            data.linea_base_id!,
+            ids
+          );
+          if (!coincide) {
+            throw new AppError(
+              400,
+              "La línea base no está aprobada o sus peligros no coinciden con los enviados"
+            );
+          }
+        }
         const fila = await IpercRepository.crear(client, tenantId, usuarioId, data);
         return { id: fila.id as number, fila };
       },
@@ -71,6 +87,10 @@ export const IpercService = {
   },
 
   // ── Línea Base ───────────────────────────────────────────────────────
+  lineasBaseParaLlenar(client: PoolClient, tenantId: string) {
+    return IpercRepository.lineasBaseParaLlenar(client, tenantId);
+  },
+
   getLineasBase(client: PoolClient, tenantId: string, paginacion: Paginacion) {
     return IpercRepository.findLineasBase(client, tenantId, paginacion);
   },

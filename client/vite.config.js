@@ -101,6 +101,9 @@ export default defineConfig({
                 // catálogo de líneas base aprobadas, no participa de la
                 // cola offline (esa es config de oficina, ver ADR-0002).
                 /^\/api\/erp\/iperc\/lineas-base(\/\d+)?$/.test(url.pathname) ||
+                // Las líneas base aprobadas con sus peligros, juntas: lo que el conductor y el líder de mina
+                // necesitan para llenar el IPERC en campo sin señal (#771).
+                url.pathname === "/api/erp/iperc/para-llenar" ||
                 // Los puntos precintados de un tanque (0095): la varilla se
                 // toma en cancha sin señal y el formulario los necesita para
                 // saber qué sellos pedir.

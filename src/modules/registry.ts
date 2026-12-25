@@ -984,8 +984,9 @@ export const MODULOS: ModuloDefinicion[] = [
     icono: "⚠️",
     version: "v1",
     router: ipercRoutes,
-    // La unidad del IPERC es opcional (`equipo_id` admite NULL). La ofrece Flota o Mantenimiento.
-    opcionales: ["flota", "mantenimiento"],
+    // La unidad del IPERC es opcional (`equipo_id` admite NULL). La ofrece Flota o Mantenimiento. De Firmas lee si el
+    // trabajador firmó su IPERC del celular (#771); sin ese módulo la firma no se pide.
+    opcionales: ["flota", "mantenimiento", "firmas"],
     tablas: [
       {
         nombre: "iperc_lineas_base",
