@@ -8,6 +8,7 @@
 import { ArrowLeft, Check, X } from "lucide-react";
 import { useState } from "react";
 
+import { RiesgoInicialYResidual } from "./EvaluacionDeRiesgo";
 import {
   cuerpoDelIperc,
   faltanPorResponder,
@@ -215,6 +216,12 @@ export default function IpercPorPasos({
                   <p className="text-xs font-bold uppercase text-slate-500">{p.etapa_actividad}</p>
                   <b className="block text-base">{p.peligro}</b>
                   <p className="text-sm text-slate-600">Riesgo: {p.riesgo}</p>
+                  <RiesgoInicialYResidual
+                    banda_inicial={p.banda_inicial}
+                    ranking_inicial={p.ranking_inicial}
+                    banda_residual={p.banda_residual}
+                    ranking_residual={p.ranking_residual}
+                  />
                   <p className="text-sm">
                     <span className="font-semibold">Control:</span> {p.medidas_control}
                   </p>

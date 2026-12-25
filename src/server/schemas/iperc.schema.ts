@@ -1,4 +1,21 @@
 import { z } from "zod";
+import { PROBABILIDADES, type Severidad } from "../../modules/iperc/matrizRiesgo";
+
+// La evaluación del formato de la mina (matriz 5×5): lo que marca la persona, inicial y residual. El ranking y la banda
+// los calcula el servidor con la tabla de consulta; nunca se aceptan del cliente.
+const probabilidadSchema = z.enum(PROBABILIDADES);
+const severidadSchema = z
+  .number()
+  .int()
+  .min(1)
+  .max(5)
+  .transform((n) => n as Severidad);
+const evaluacionSchema = {
+  prob_inicial: probabilidadSchema,
+  sev_inicial: severidadSchema,
+  prob_residual: probabilidadSchema,
+  sev_residual: severidadSchema,
+};
 
 // ── Línea Base ─────────────────────────────────────────────────────────
 export const crearLineaBaseSchema = z.object({
@@ -10,13 +27,21 @@ export const crearLineaBaseSchema = z.object({
         etapa_actividad: z.string().trim().min(1).max(300),
         peligro: z.string().trim().min(1).max(300),
         riesgo: z.string().trim().min(1).max(300),
-        probabilidad: z.number().int().min(1).max(4),
-        severidad: z.number().int().min(1).max(4),
+        ...evaluacionSchema,
         medidas_control: z.string().trim().min(1).max(2000),
       })
     )
     .min(1, "La línea base necesita al menos un ítem"),
 });
+
+// Re-evaluar una línea base (la evaluación vieja 4×4 no se convierte sola): TODOS sus ítems, cada uno con su 5×5.
+export const reevaluarLineaBaseSchema = z.object({
+  items: z
+    .array(z.object({ id: z.number().int().positive(), ...evaluacionSchema }))
+    .min(1, "Falta evaluar los ítems"),
+});
+
+export type ReevaluarLineaBaseInput = z.infer<typeof reevaluarLineaBaseSchema>;
 
 export type CrearLineaBaseInput = z.infer<typeof crearLineaBaseSchema>;
 
@@ -29,8 +54,10 @@ const itemIpercSchema = z
     etapa_actividad: z.string().trim().min(1).max(300).optional(),
     peligro: z.string().trim().min(1).max(300).optional(),
     riesgo: z.string().trim().min(1).max(300).optional(),
-    probabilidad: z.number().int().min(1).max(4).optional(),
-    severidad: z.number().int().min(1).max(4).optional(),
+    prob_inicial: probabilidadSchema.optional(),
+    sev_inicial: severidadSchema.optional(),
+    prob_residual: probabilidadSchema.optional(),
+    sev_residual: severidadSchema.optional(),
     medidas_control: z.string().trim().min(1).max(2000).optional(),
     // «Comprendo y cumpliré» (celular, #771): la persona lo marca en cada peligro.
     comprendido: z.boolean().optional(),
@@ -41,8 +68,10 @@ const itemIpercSchema = z
       (!!item.etapa_actividad &&
         !!item.peligro &&
         !!item.riesgo &&
-        item.probabilidad !== undefined &&
-        item.severidad !== undefined &&
+        item.prob_inicial !== undefined &&
+        item.sev_inicial !== undefined &&
+        item.prob_residual !== undefined &&
+        item.sev_residual !== undefined &&
         !!item.medidas_control),
     { message: "Cada ítem necesita linea_base_item_id o todos los campos manuales completos" }
   );

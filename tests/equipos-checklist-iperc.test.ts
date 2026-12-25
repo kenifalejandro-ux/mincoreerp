@@ -72,7 +72,7 @@ describe("equipos + checklist de pre-uso + IPERC continuo", () => {
     expect(detalle.body.items).toHaveLength(3);
   });
 
-  it("crea un IPERC en borrador y calcula nivel_riesgo en la BD", async () => {
+  it("crea un IPERC en borrador y guarda su evaluación 5×5 (inicial y residual)", async () => {
     const res = await agentAdmin.post("/api/erp/iperc").send({
       area_frente: "Frente Norte",
       turno: "día",
@@ -82,8 +82,10 @@ describe("equipos + checklist de pre-uso + IPERC continuo", () => {
           etapa_actividad: "Traslado a frente",
           peligro: "Terreno irregular",
           riesgo: "Caída a desnivel",
-          probabilidad: 3,
-          severidad: 2,
+          prob_inicial: "C",
+          sev_inicial: 2,
+          prob_residual: "E",
+          sev_residual: 3,
           medidas_control: "Uso de EPP, inspección previa del terreno",
         },
       ],
@@ -93,7 +95,13 @@ describe("equipos + checklist de pre-uso + IPERC continuo", () => {
     ipercId = res.body.id;
 
     const detalle = await agentAdmin.get(`/api/erp/iperc/${ipercId}`);
-    expect(detalle.body.items[0].nivel_riesgo).toBe(6); // 3 * 2, calculado por Postgres
+    // C-2 → ranking 8 (ALTO); residual E-3 → 20 (BAJO): de la tabla de la mina, calculado por el servidor
+    expect(detalle.body.items[0]).toMatchObject({
+      ranking_inicial: 8,
+      banda_inicial: "A",
+      ranking_residual: 20,
+      banda_residual: "B",
+    });
   });
 
   it("un operador puede crear IPERC pero no aprobarlo (403); admin sí puede", async () => {

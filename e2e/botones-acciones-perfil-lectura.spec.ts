@@ -34,8 +34,10 @@ test("el perfil Lectura no ve los botones de acciones de Órdenes de Trabajo ni 
     etapa_actividad: "Carga",
     peligro: "Caída de material",
     riesgo: "Golpe",
-    probabilidad: 2,
-    severidad: 3,
+    prob_inicial: "B",
+    sev_inicial: 3,
+    prob_residual: "D",
+    sev_residual: 4,
     medidas_control: "Casco y barreras",
   };
   const iperc = await page.request.post("/api/erp/iperc", {

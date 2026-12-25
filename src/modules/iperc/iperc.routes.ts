@@ -9,6 +9,7 @@ import {
   crearIpercSchema,
   cambiarEstadoIpercSchema,
   crearLineaBaseSchema,
+  reevaluarLineaBaseSchema,
 } from "../../server/schemas/iperc.schema";
 import { IpercController } from "./iperc.controller";
 import pdfRouter from "./iperc.pdf.routes";
@@ -24,6 +25,13 @@ router.post(
   requireRole("admin", "operador", "supervisor_ssoma"),
   validate(crearLineaBaseSchema),
   asyncHandler(IpercController.crearLineaBase)
+);
+// Evaluar con la matriz 5×5 una línea base que trae la evaluación vieja (4×4): la oficina o SSOMA; vuelve a borrador.
+router.patch(
+  "/lineas-base/:id/evaluacion",
+  requireRole("admin", "operador", "supervisor_ssoma"),
+  validate(reevaluarLineaBaseSchema),
+  asyncHandler(IpercController.reevaluarLineaBase)
 );
 router.patch(
   "/lineas-base/:id/estado",

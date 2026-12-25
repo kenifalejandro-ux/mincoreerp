@@ -40,16 +40,20 @@ async function empresaConTarea(
           etapa_actividad: "Carguío",
           peligro: "Caída de rocas",
           riesgo: "Golpe",
-          probabilidad: 2,
-          severidad: 3,
+          prob_inicial: "B",
+          sev_inicial: 3,
+          prob_residual: "D",
+          sev_residual: 4,
           medidas_control: "Casco y distancia",
         },
         {
           etapa_actividad: "Transporte",
           peligro: "Vía resbaladiza",
           riesgo: "Vuelco",
-          probabilidad: 2,
-          severidad: 4,
+          prob_inicial: "B",
+          sev_inicial: 4,
+          prob_residual: "D",
+          sev_residual: 5,
           medidas_control: "Velocidad máxima",
         },
       ],
@@ -79,6 +83,9 @@ async function llenarHastaRevisar(page: Page) {
   await page.getByRole("button", { name: "Llenar IPERC" }).click();
   await d.getByRole("button", { name: /Carguío y transporte/ }).click();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  // Cada peligro muestra su riesgo inicial y residual con la matriz de la mina: B-3 → 9 (MEDIO) y D-4 → 21 (BAJO).
+  await expect(d.getByText("Inicial MEDIO · 9")).toBeVisible();
+  await expect(d.getByText("Residual BAJO · 21")).toBeVisible();
   // Con un peligro sin responder no se avanza.
   await d.getByRole("button", { name: "Comprendo y cumpliré: Caída de rocas" }).click();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
