@@ -10,6 +10,7 @@ import type {
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { columnaVencido, condicionVencido } from "../../server/services/retencionRegistros.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
+import { gruposAResponder, type Verificacion } from "./formatoSic013";
 import { calcularEvaluacion, type Evaluacion5x5 } from "./matrizRiesgo";
 
 /** Las columnas de la evaluación del formato de la mina (5×5, inicial y residual). NULL = evaluación vieja (4×4). */
@@ -36,6 +37,17 @@ export type ResultadoCambiarEstado =
   | { ok: true; fila: FilaEstadoCambiado }
   | { ok: false; motivo: "no_encontrado" }
   | { ok: false; motivo: "ya_procesado"; estadoActual: string };
+
+/** Lo respondido, sin lo que no corresponde: si no lleva PETAR, el grupo PETAR no se guarda aunque venga. */
+function verificacionParaGuardar(
+  v: Verificacion | undefined,
+  requierePetar: boolean | undefined
+): string | null {
+  if (!v) return null;
+  const vigentes = new Set(gruposAResponder(requierePetar).map((g) => g.id as string));
+  const limpia = Object.fromEntries(Object.entries(v).filter(([grupo]) => vigentes.has(grupo)));
+  return JSON.stringify(limpia);
+}
 
 /** La condición de «solo lo suyo»; agrega sus dos parámetros a `params`. */
 function condicionDeVisibilidad(
@@ -137,6 +149,8 @@ export const IpercRepository = {
          i.usuario_id, u.nombre AS usuario_nombre, i.estado,
          i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en,
          i.origen, i.iniciado_en,
+         i.lugar, i.clasificacion, i.pets, i.requiere_petar, i.orden_trabajo, i.equipos_usados,
+         i.herramientas_usadas, i.materiales_usados, i.verificacion,
          (SELECT f.firmado_en FROM firmas_registros f
           WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
             AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id
@@ -166,10 +180,12 @@ export const IpercRepository = {
   async crear(client: PoolClient, tenantId: string, usuarioId: string, data: CrearIpercInput) {
     const iperc = await client.query(
       `INSERT INTO ipercs (tenant_id, tipo, area_frente, turno, equipo_id, linea_base_id, tarea_especifica, usuario_id,
-         origen, iniciado_en)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+         origen, iniciado_en, lugar, clasificacion, pets, requiere_petar, orden_trabajo, equipos_usados,
+         herramientas_usadas, materiales_usados, verificacion)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
        RETURNING id, tipo, fecha, turno, area_frente, equipo_id, linea_base_id, tarea_especifica, usuario_id, estado,
-         origen, creado_en`,
+         origen, lugar, clasificacion, pets, requiere_petar, orden_trabajo, equipos_usados, herramientas_usadas,
+         materiales_usados, verificacion, creado_en`,
       [
         tenantId,
         data.tipo,
@@ -181,6 +197,15 @@ export const IpercRepository = {
         usuarioId,
         data.origen,
         data.iniciado_en ?? null,
+        data.lugar || null,
+        data.clasificacion ?? null,
+        data.pets || null,
+        data.requiere_petar ?? null,
+        data.orden_trabajo || null,
+        data.equipos_usados || null,
+        data.herramientas_usadas || null,
+        data.materiales_usados || null,
+        verificacionParaGuardar(data.verificacion, data.requiere_petar),
       ]
     );
     const ipercId = iperc.rows[0].id;

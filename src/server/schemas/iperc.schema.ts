@@ -1,4 +1,9 @@
 import { z } from "zod";
+import {
+  CLASIFICACIONES,
+  faltanPorVerificar,
+  verificacionValida,
+} from "../../modules/iperc/formatoSic013";
 import { PROBABILIDADES, type Severidad } from "../../modules/iperc/matrizRiesgo";
 
 // La evaluación del formato de la mina (matriz 5×5): lo que marca la persona, inicial y residual. El ranking y la banda
@@ -90,6 +95,17 @@ export const crearIpercSchema = z
     // Cuándo abrió el llenado el dispositivo; una hora inválida se descarta y vale la del servidor.
     iniciado_en: z.string().datetime({ offset: true }).optional().catch(undefined),
     area_frente: z.string().trim().min(1, "Área/frente requerido").max(200),
+    // La cabecera y las verificaciones del formato de la mina (PR 2b). Opcionales para el IPERC de la oficina; el del
+    // celular las trae completas (ver el último refine).
+    lugar: z.string().trim().max(200).optional(),
+    clasificacion: z.enum(CLASIFICACIONES).optional(),
+    pets: z.string().trim().max(200).optional(),
+    requiere_petar: z.boolean().optional(),
+    orden_trabajo: z.string().trim().max(100).optional(),
+    equipos_usados: z.string().trim().max(300).optional(),
+    herramientas_usadas: z.string().trim().max(300).optional(),
+    materiales_usados: z.string().trim().max(300).optional(),
+    verificacion: z.record(z.string(), z.record(z.string(), z.boolean())).optional(),
     turno: z.string().trim().max(20).optional(),
     equipo_id: z.number().int().positive().optional(),
     linea_base_id: z.number().int().positive().optional(),
@@ -109,6 +125,26 @@ export const crearIpercSchema = z
     {
       message: "El IPERC del celular parte de una línea base y necesita cada peligro comprendido",
       path: ["items"],
+    }
+  )
+
+  // Solo conceptos del catálogo del formato, cada uno con Sí o No.
+  .refine((data) => data.verificacion === undefined || verificacionValida(data.verificacion), {
+    message: "La verificación trae un grupo o concepto que no es del formato",
+    path: ["verificacion"],
+  })
+  // El del celular lleva la cabecera y TODAS las verificaciones respondidas: sin huecos.
+  .refine(
+    (data) =>
+      data.origen !== "celular" ||
+      (!!data.lugar?.trim() &&
+        data.clasificacion !== undefined &&
+        data.requiere_petar !== undefined &&
+        faltanPorVerificar(data.verificacion, data.requiere_petar) === 0),
+    {
+      message:
+        "El IPERC del celular necesita el lugar, la clasificación, si requiere PETAR y todas las verificaciones respondidas",
+      path: ["verificacion"],
     }
   );
 

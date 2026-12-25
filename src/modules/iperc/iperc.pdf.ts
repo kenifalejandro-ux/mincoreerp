@@ -5,6 +5,12 @@
  * ve cada persona lo decide la ruta.
  */
 import { armarPdf, fechaHoraLima } from "../../server/services/pdfBase.service";
+import {
+  NOMBRE_DE_CLASIFICACION,
+  gruposAResponder,
+  type Clasificacion,
+  type Verificacion,
+} from "./formatoSic013";
 import { BANDAS, type Banda } from "./matrizRiesgo";
 
 const TEXTO_DE_ESTADO: Record<string, string> = {
@@ -22,6 +28,17 @@ export interface IpercParaPdf {
   area_frente: string;
   placa_codigo?: string | null;
   tarea_especifica?: string | null;
+  // La cabecera y las verificaciones del formato de la mina; null en los IPERC anteriores a ellas.
+  lugar?: string | null;
+  clasificacion?: string | null;
+  pets?: string | null;
+  requiere_petar?: boolean | null;
+  orden_trabajo?: string | null;
+  equipos_usados?: string | null;
+  herramientas_usadas?: string | null;
+  materiales_usados?: string | null;
+  verificacion?: Verificacion | null;
+  linea_base_id?: number | null;
   usuario_nombre: string;
   estado: string;
   aprobado_por_nombre?: string | null;
@@ -75,7 +92,25 @@ export function pdfDeIperc(i: IpercParaPdf, empresa: string): Promise<Buffer> {
     doc.text(`Tipo: ${tipoDe(i)}`);
     doc.text(`Área o frente: ${i.area_frente}`);
     if (i.tarea_especifica) doc.text(`Tarea: ${i.tarea_especifica}`);
+    if (i.lugar) doc.text(`Lugar: ${i.lugar}`);
     if (i.placa_codigo) doc.text(`Unidad: ${i.placa_codigo}`);
+    if (i.clasificacion) {
+      doc.text(
+        `Clasificación de la tarea: ${NOMBRE_DE_CLASIFICACION[i.clasificacion as Clasificacion] ?? i.clasificacion}`
+      );
+    }
+    if (i.orden_trabajo) doc.text(`Orden de trabajo: ${i.orden_trabajo}`);
+    if (i.pets) doc.text(`PETS: ${i.pets}`);
+    if (i.requiere_petar != null) {
+      doc.text(`Además del PETS requiere PETAR: ${i.requiere_petar ? "Sí" : "No"}`);
+    }
+    if (i.verificacion) {
+      doc.text(`¿Se revisó la matriz IPERC de línea base?: ${i.linea_base_id ? "Sí" : "No"}`);
+    }
+    if (i.equipos_usados) doc.text(`Equipos: ${i.equipos_usados}`);
+    if (i.herramientas_usadas)
+      doc.text(`Herramientas manuales/eléctricas: ${i.herramientas_usadas}`);
+    if (i.materiales_usados) doc.text(`Materiales/productos químicos: ${i.materiales_usados}`);
     doc.text(`Lo hizo: ${i.usuario_nombre}`);
     doc.text(`Fecha y hora: ${fechaHoraLima(i.creado_en)}${i.turno ? ` · turno ${i.turno}` : ""}`);
     doc.moveDown(0.5);
@@ -115,6 +150,22 @@ export function pdfDeIperc(i: IpercParaPdf, empresa: string): Promise<Buffer> {
       if (x.medidas_control) doc.text(`   Medidas de control: ${x.medidas_control}`);
       doc.moveDown(0.4);
     });
+    // Las verificaciones Sí/No de la cara 2 del formato.
+    if (i.verificacion) {
+      for (const grupo of gruposAResponder(i.requiere_petar)) {
+        const respuestas = i.verificacion[grupo.id];
+        if (!respuestas) continue;
+        if (doc.y > doc.page.height - 120) doc.addPage();
+        doc.moveDown(0.3).font("Helvetica-Bold").fontSize(10).text(grupo.titulo).font("Helvetica");
+        doc
+          .fontSize(9)
+          .text(
+            grupo.conceptos
+              .map((c) => `${c.texto}: ${respuestas[c.id] === true ? "Sí" : "No"}`)
+              .join(" · ")
+          );
+      }
+    }
   });
 }
 
