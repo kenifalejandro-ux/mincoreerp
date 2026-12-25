@@ -32,6 +32,8 @@ const itemIpercSchema = z
     probabilidad: z.number().int().min(1).max(4).optional(),
     severidad: z.number().int().min(1).max(4).optional(),
     medidas_control: z.string().trim().min(1).max(2000).optional(),
+    // «Comprendo y cumpliré» (celular, #771): la persona lo marca en cada peligro.
+    comprendido: z.boolean().optional(),
   })
   .refine(
     (item) =>
@@ -54,6 +56,10 @@ export const crearIpercSchema = z
     // idempotentInsert.ts).
     cliente_uuid: z.string().uuid().optional(),
     tipo: z.enum(["continuo", "especifico"]).default("continuo"),
+    // De dónde sale: el de escritorio de siempre o el que llena la persona en su celular (#771).
+    origen: z.enum(["oficina", "celular"]).default("oficina"),
+    // Cuándo abrió el llenado el dispositivo; una hora inválida se descarta y vale la del servidor.
+    iniciado_en: z.string().datetime({ offset: true }).optional().catch(undefined),
     area_frente: z.string().trim().min(1, "Área/frente requerido").max(200),
     turno: z.string().trim().max(20).optional(),
     equipo_id: z.number().int().positive().optional(),
@@ -64,7 +70,18 @@ export const crearIpercSchema = z
   .refine((data) => data.tipo !== "especifico" || !!data.tarea_especifica, {
     message: "tarea_especifica es requerida cuando tipo es 'especifico'",
     path: ["tarea_especifica"],
-  });
+  })
+  // El del celular sale de una línea base, con cada peligro comprendido: sin huecos y sin texto libre.
+  .refine(
+    (data) =>
+      data.origen !== "celular" ||
+      (data.linea_base_id !== undefined &&
+        data.items.every((i) => i.linea_base_item_id !== undefined && i.comprendido === true)),
+    {
+      message: "El IPERC del celular parte de una línea base y necesita cada peligro comprendido",
+      path: ["items"],
+    }
+  );
 
 export type CrearIpercInput = z.infer<typeof crearIpercSchema>;
 

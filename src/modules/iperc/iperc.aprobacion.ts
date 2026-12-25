@@ -20,7 +20,7 @@ export const puedeIntentarAprobar = (rol: string | undefined | null): boolean =>
   rol === "admin" || rol === "supervisor_ssoma" || esLider(rol);
 
 export type VeredictoDeAprobacion =
-  { permitido: true } | { permitido: false; estado: 403 | 404; mensaje: string };
+  { permitido: true } | { permitido: false; estado: 403 | 404 | 409; mensaje: string };
 
 export async function veredictoDeAprobacion(
   client: PoolClient,
@@ -31,8 +31,17 @@ export async function veredictoDeAprobacion(
   if (!puedeIntentarAprobar(usuario.rol)) {
     return { permitido: false, estado: 403, mensaje: "Tu perfil no aprueba IPERC" };
   }
-  const { rows } = await client.query<{ usuario_id: string | null; equipo_id: number | null }>(
-    `SELECT usuario_id, equipo_id FROM ipercs WHERE tenant_id = $1 AND id = $2`,
+  const { rows } = await client.query<{
+    usuario_id: string | null;
+    equipo_id: number | null;
+    sin_firma: boolean;
+  }>(
+    `SELECT i.usuario_id, i.equipo_id,
+            (i.origen = 'celular' AND NOT EXISTS (
+               SELECT 1 FROM firmas_registros f
+                WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
+                  AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id)) AS sin_firma
+       FROM ipercs i WHERE i.tenant_id = $1 AND i.id = $2`,
     [tenantId, ipercId]
   );
   const iperc = rows[0];
@@ -45,6 +54,14 @@ export async function veredictoDeAprobacion(
       permitido: false,
       estado: 403,
       mensaje: "No puedes aprobar un IPERC que tú mismo redactaste",
+    };
+  }
+  // El IPERC del celular se aprueba firmado: la firma del propio trabajador es lo que prueba que conocía los peligros.
+  if (iperc.sin_firma) {
+    return {
+      permitido: false,
+      estado: 409,
+      mensaje: "El IPERC todavía no está firmado por quien lo llenó",
     };
   }
   if (usuario.rol === "supervisor_ssoma") return { permitido: true };

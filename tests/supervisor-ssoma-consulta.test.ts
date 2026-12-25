@@ -83,23 +83,31 @@ describe("perfil supervisor SSOMA: consulta de lo suyo", () => {
     await closeDatabase();
   }, 60_000);
 
-  it("recibe Checklists, Órdenes de trabajo, IPERC y Mantenimiento, todos en consulta", () => {
+  it("recibe Checklists, Órdenes de trabajo, IPERC y Mantenimiento: consulta, salvo IPERC (líneas base)", () => {
     for (const modulo of ["checklists", "ordenes_trabajo", "iperc", "mantenimiento"]) {
       expect(usuarioSsoma.modulosPermitidos, modulo).toContain(modulo);
+    }
+    for (const modulo of ["checklists", "ordenes_trabajo", "mantenimiento"]) {
       expect(usuarioSsoma.modulosConsulta, modulo).toContain(modulo);
     }
+    // En IPERC opera: crea y aprueba las líneas base (#771). No llena un IPERC: esa ruta no es suya.
+    expect(usuarioSsoma.modulosConsulta).not.toContain("iperc");
     for (const fuera of ["repuestos", "equipos", "combustible", "viajes"]) {
       expect(usuarioSsoma.modulosPermitidos, fuera).not.toContain(fuera);
     }
   });
 
-  it("por defecto el perfil nuevo trae esos cuatro módulos en consultas y nada de Almacén", () => {
-    for (const modulo of ["checklists", "ordenes_trabajo", "iperc", "mantenimiento"]) {
+  it("por defecto el perfil nuevo trae esos cuatro módulos (IPERC operando) y nada de Almacén", () => {
+    for (const modulo of ["checklists", "ordenes_trabajo", "mantenimiento"]) {
       expect(moduloPorDefectoDeRol("supervisor_ssoma", modulo), modulo).toEqual({
         asignado: true,
         nivel: "consultas",
       });
     }
+    expect(moduloPorDefectoDeRol("supervisor_ssoma", "iperc")).toEqual({
+      asignado: true,
+      nivel: "operar",
+    });
     expect(moduloPorDefectoDeRol("supervisor_ssoma", "repuestos").asignado).toBe(false);
     expect(moduloPorDefectoDeRol("supervisor_ssoma", "equipos").asignado).toBe(false);
   });

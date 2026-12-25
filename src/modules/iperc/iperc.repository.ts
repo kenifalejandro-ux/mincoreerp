@@ -65,6 +65,11 @@ export const IpercRepository = {
         i.linea_base_id, i.tarea_especifica,
         i.usuario_id, u.nombre AS usuario_nombre, i.estado,
         i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en,
+        i.origen, i.iniciado_en,
+        (SELECT f.firmado_en FROM firmas_registros f
+          WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
+            AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id
+          LIMIT 1) AS firmada_en,
         ${columnaVencido("i")}
       FROM ipercs i
       JOIN usuarios u ON u.id = i.usuario_id
@@ -121,6 +126,11 @@ export const IpercRepository = {
          i.linea_base_id, i.tarea_especifica,
          i.usuario_id, u.nombre AS usuario_nombre, i.estado,
          i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en,
+         i.origen, i.iniciado_en,
+         (SELECT f.firmado_en FROM firmas_registros f
+          WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
+            AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id
+          LIMIT 1) AS firmada_en,
          ${columnaVencido("i")}
        FROM ipercs i
        JOIN usuarios u ON u.id = i.usuario_id
@@ -132,7 +142,8 @@ export const IpercRepository = {
     if (iperc.rows.length === 0) return null;
 
     const items = await client.query(
-      `SELECT id, linea_base_item_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, nivel_riesgo, medidas_control
+      `SELECT id, linea_base_item_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, nivel_riesgo, medidas_control,
+         comprendido
        FROM iperc_items
        WHERE iperc_id = $1 AND tenant_id = $2
        ORDER BY id ASC`,
@@ -144,9 +155,11 @@ export const IpercRepository = {
 
   async crear(client: PoolClient, tenantId: string, usuarioId: string, data: CrearIpercInput) {
     const iperc = await client.query(
-      `INSERT INTO ipercs (tenant_id, tipo, area_frente, turno, equipo_id, linea_base_id, tarea_especifica, usuario_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-       RETURNING id, tipo, fecha, turno, area_frente, equipo_id, linea_base_id, tarea_especifica, usuario_id, estado, creado_en`,
+      `INSERT INTO ipercs (tenant_id, tipo, area_frente, turno, equipo_id, linea_base_id, tarea_especifica, usuario_id,
+         origen, iniciado_en)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+       RETURNING id, tipo, fecha, turno, area_frente, equipo_id, linea_base_id, tarea_especifica, usuario_id, estado,
+         origen, creado_en`,
       [
         tenantId,
         data.tipo,
@@ -156,6 +169,8 @@ export const IpercRepository = {
         data.linea_base_id ?? null,
         data.tarea_especifica ?? null,
         usuarioId,
+        data.origen,
+        data.iniciado_en ?? null,
       ]
     );
     const ipercId = iperc.rows[0].id;
@@ -186,9 +201,9 @@ export const IpercRepository = {
       }
 
       const result = await client.query(
-        `INSERT INTO iperc_items (tenant_id, iperc_id, iperc_creado_en, linea_base_item_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, medidas_control)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
-         RETURNING id, linea_base_item_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, nivel_riesgo, medidas_control`,
+        `INSERT INTO iperc_items (tenant_id, iperc_id, iperc_creado_en, linea_base_item_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, medidas_control, comprendido)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+         RETURNING id, linea_base_item_id, etapa_actividad, peligro, riesgo, probabilidad, severidad, nivel_riesgo, medidas_control, comprendido`,
         [
           tenantId,
           ipercId,
@@ -200,6 +215,7 @@ export const IpercRepository = {
           probabilidad,
           severidad,
           medidas_control,
+          item.comprendido === true,
         ]
       );
       items.push(result.rows[0]);
@@ -289,6 +305,49 @@ export const IpercRepository = {
       [tenantId, pageSize, offset]
     );
     return result.rows;
+  },
+
+  /** Las líneas base aprobadas con sus peligros, en una sola lectura: es lo que el celular necesita para llenar (y se
+   *  guarda para llenar sin señal). */
+  async lineasBaseParaLlenar(client: PoolClient, tenantId: string) {
+    const bases = await client.query(
+      `SELECT id, proceso_actividad, area_frente
+         FROM iperc_lineas_base
+        WHERE tenant_id = $1 AND estado = 'aprobado'
+        ORDER BY lower(proceso_actividad), id`,
+      [tenantId]
+    );
+    const items = await client.query(
+      `SELECT i.id, i.linea_base_id, i.etapa_actividad, i.peligro, i.riesgo, i.medidas_control
+         FROM iperc_linea_base_items i
+         JOIN iperc_lineas_base b ON b.id = i.linea_base_id AND b.tenant_id = i.tenant_id
+        WHERE i.tenant_id = $1 AND b.estado = 'aprobado'
+        ORDER BY i.linea_base_id, i.id`,
+      [tenantId]
+    );
+    return bases.rows.map((b) => ({
+      ...b,
+      items: items.rows
+        .filter((i) => i.linea_base_id === b.id)
+        .map(({ linea_base_id: _l, ...i }) => i),
+    }));
+  },
+
+  /** ¿La línea base está aprobada y cada ítem es suyo? El IPERC del celular no admite otra cosa. */
+  async lineaBaseCoincide(
+    client: PoolClient,
+    tenantId: string,
+    lineaBaseId: number,
+    itemIds: number[]
+  ) {
+    const r = await client.query<{ item_id: number }>(
+      `SELECT i.id AS item_id
+         FROM iperc_linea_base_items i
+         JOIN iperc_lineas_base b ON b.id = i.linea_base_id AND b.tenant_id = i.tenant_id
+        WHERE i.tenant_id = $1 AND b.id = $2 AND b.estado = 'aprobado' AND i.id = ANY($3::int[])`,
+      [tenantId, lineaBaseId, itemIds]
+    );
+    return new Set(itemIds).size === r.rows.length;
   },
 
   async findLineaBaseConItems(client: PoolClient, tenantId: string, id: number) {

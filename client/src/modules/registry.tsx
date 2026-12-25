@@ -90,7 +90,8 @@ export const MODULOS_CLIENTE: ModuloCliente[] = [
     id: "iperc",
     label: "IPERC",
     icono: ShieldAlert,
-    componente: lazy(() => import("../components/iperc/IpercView")),
+    // El conductor y el líder de mina entran a su llenado (#771); el resto, a la pantalla de IPERC de escritorio.
+    componente: lazy(() => import("../components/iperc/IpercEntrada")),
   },
   {
     id: "ordenes_trabajo",
