@@ -30,7 +30,7 @@ import {
 import { MODULOS } from "../src/modules/registry";
 import { closeDatabase, withTenant } from "../src/server/config/database";
 import { env } from "../src/server/config/env";
-import { app, crearTenantDePrueba, borrarTenantDePrueba } from "./helpers";
+import { app, crearTenantDePrueba, borrarTenantDePrueba, dniUnico } from "./helpers";
 
 const BEARER = `Bearer ${env.platformAdminToken}`;
 const PASSWORD = "ClaveDePrueba123";
@@ -150,7 +150,7 @@ describe("Matriz 5×5 en el servidor", () => {
       .send({ tenantSlug: e.tenant.slug, email: e.usuario.email, password: PASSWORD });
     expect(login.status).toBe(200);
 
-    const dni = String(Math.floor(10_000_000 + Math.random() * 89_999_999));
+    const dni = dniUnico();
     const alta = await admin
       .post("/api/erp/usuarios")
       .send({ nombre: "Conductor", dni, password: PASSWORD, rol: "conductor_mina" });
