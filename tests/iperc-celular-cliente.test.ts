@@ -48,11 +48,11 @@ const DATOS = {
   requierePetar: false,
 };
 
-/** Todas las verificaciones que siempre se responden, en Sí. */
+/** Todas las verificaciones que siempre se responden, en Sí (las líneas «Otros:» son opcionales: no van). */
 const TODO_SI = Object.fromEntries(
   gruposAResponder(false).map((g) => [
     g.id,
-    Object.fromEntries(g.conceptos.map((c) => [c.id, true])),
+    Object.fromEntries(g.conceptos.filter((c) => !c.abierto).map((c) => [c.id, true])),
   ])
 );
 
@@ -84,8 +84,21 @@ describe("puedeEnviarIperc", () => {
     const ok = { 1: true, 2: true };
     const conPetar = { ...DATOS, requierePetar: true };
     expect(puedeEnviarIperc(tarea, conPetar, ok, TODO_SI)).toBe(false);
-    const petar = Object.fromEntries(GRUPO_PETAR.conceptos.map((c) => [c.id, false]));
+    const petar = Object.fromEntries(
+      GRUPO_PETAR.conceptos.filter((c) => !c.abierto).map((c) => [c.id, false])
+    );
     expect(puedeEnviarIperc(tarea, conPetar, ok, { ...TODO_SI, petar })).toBe(true);
+  });
+
+  it("«Otros:» escrito pide su Sí/No; en blanco no estorba", () => {
+    const ok = { 1: true, 2: true };
+    expect(puedeEnviarIperc(tarea, DATOS, ok, TODO_SI, { orden_limpieza: "   " })).toBe(true);
+    expect(puedeEnviarIperc(tarea, DATOS, ok, TODO_SI, { orden_limpieza: "Luz" })).toBe(false);
+    const conRespuesta = {
+      ...TODO_SI,
+      orden_limpieza: { ...TODO_SI.orden_limpieza, otros: false },
+    };
+    expect(puedeEnviarIperc(tarea, DATOS, ok, conRespuesta, { orden_limpieza: "Luz" })).toBe(true);
   });
 
   it("cuenta los peligros que faltan", () => {
@@ -120,6 +133,7 @@ describe("cuerpoDelIperc", () => {
       herramientas_usadas: undefined,
       materiales_usados: undefined,
       verificacion: TODO_SI,
+      verificacion_otros: {},
       linea_base_id: 7,
       iniciado_en: "2026-12-24T12:00:00.000Z",
       items: [
@@ -139,6 +153,19 @@ describe("cuerpoDelIperc", () => {
       "2026-12-24T12:00:00.000Z"
     );
     expect(Object.keys(c.verificacion)).not.toContain("petar");
+  });
+
+  it("manda lo escrito en «Otros:» sin espacios de más, y no manda las líneas en blanco ni las de PETAR si no aplica", () => {
+    const c = cuerpoDelIperc(
+      tarea,
+      DATOS,
+      { 1: true, 2: true },
+      TODO_SI,
+      "u",
+      "2026-12-24T12:00:00.000Z",
+      { orden_limpieza: "  Luz del pasadizo ", herramientas_equipos: "  ", petar: "Techo" }
+    );
+    expect(c.verificacion_otros).toEqual({ orden_limpieza: "Luz del pasadizo" });
   });
 
   it("sin área en la línea base, el lugar hace de área", () => {

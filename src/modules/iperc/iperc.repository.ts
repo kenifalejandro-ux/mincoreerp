@@ -10,7 +10,7 @@ import type {
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { columnaVencido, condicionVencido } from "../../server/services/retencionRegistros.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
-import { gruposAResponder, type Verificacion } from "./formatoSic013";
+import { gruposAResponder, type OtrosTextos, type Verificacion } from "./formatoSic013";
 import { calcularEvaluacion, type Evaluacion5x5 } from "./matrizRiesgo";
 
 /** Las columnas de la evaluación del formato de la mina (5×5, inicial y residual). NULL = evaluación vieja (4×4). */
@@ -47,6 +47,21 @@ function verificacionParaGuardar(
   const vigentes = new Set(gruposAResponder(requierePetar).map((g) => g.id as string));
   const limpia = Object.fromEntries(Object.entries(v).filter(([grupo]) => vigentes.has(grupo)));
   return JSON.stringify(limpia);
+}
+
+/** Los textos de «Otros:» que se guardan: solo los escritos y solo de los grupos que corresponden. */
+function otrosParaGuardar(
+  otros: OtrosTextos | undefined,
+  requierePetar: boolean | undefined
+): string | null {
+  if (!otros) return null;
+  const vigentes = new Set(gruposAResponder(requierePetar).map((g) => g.id as string));
+  const limpios = Object.fromEntries(
+    Object.entries(otros)
+      .filter(([grupo, texto]) => vigentes.has(grupo) && texto.trim() !== "")
+      .map(([grupo, texto]) => [grupo, texto.trim()])
+  );
+  return Object.keys(limpios).length > 0 ? JSON.stringify(limpios) : null;
 }
 
 /** La condición de «solo lo suyo»; agrega sus dos parámetros a `params`. */
@@ -150,7 +165,7 @@ export const IpercRepository = {
          i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en,
          i.origen, i.iniciado_en,
          i.lugar, i.clasificacion, i.pets, i.requiere_petar, i.orden_trabajo, i.equipos_usados,
-         i.herramientas_usadas, i.materiales_usados, i.verificacion,
+         i.herramientas_usadas, i.materiales_usados, i.verificacion, i.verificacion_otros,
          (SELECT f.firmado_en FROM firmas_registros f
           WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
             AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id
@@ -181,11 +196,11 @@ export const IpercRepository = {
     const iperc = await client.query(
       `INSERT INTO ipercs (tenant_id, tipo, area_frente, turno, equipo_id, linea_base_id, tarea_especifica, usuario_id,
          origen, iniciado_en, lugar, clasificacion, pets, requiere_petar, orden_trabajo, equipos_usados,
-         herramientas_usadas, materiales_usados, verificacion)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19)
+         herramientas_usadas, materiales_usados, verificacion, verificacion_otros)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
        RETURNING id, tipo, fecha, turno, area_frente, equipo_id, linea_base_id, tarea_especifica, usuario_id, estado,
          origen, lugar, clasificacion, pets, requiere_petar, orden_trabajo, equipos_usados, herramientas_usadas,
-         materiales_usados, verificacion, creado_en`,
+         materiales_usados, verificacion, verificacion_otros, creado_en`,
       [
         tenantId,
         data.tipo,
@@ -206,6 +221,7 @@ export const IpercRepository = {
         data.herramientas_usadas || null,
         data.materiales_usados || null,
         verificacionParaGuardar(data.verificacion, data.requiere_petar),
+        otrosParaGuardar(data.verificacion_otros, data.requiere_petar),
       ]
     );
     const ipercId = iperc.rows[0].id;

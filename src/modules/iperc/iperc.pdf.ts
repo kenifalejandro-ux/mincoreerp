@@ -9,6 +9,7 @@ import {
   NOMBRE_DE_CLASIFICACION,
   gruposAResponder,
   type Clasificacion,
+  type OtrosTextos,
   type Verificacion,
 } from "./formatoSic013";
 import { BANDAS, type Banda } from "./matrizRiesgo";
@@ -38,6 +39,7 @@ export interface IpercParaPdf {
   herramientas_usadas?: string | null;
   materiales_usados?: string | null;
   verificacion?: Verificacion | null;
+  verificacion_otros?: OtrosTextos | null;
   linea_base_id?: number | null;
   usuario_nombre: string;
   estado: string;
@@ -157,13 +159,13 @@ export function pdfDeIperc(i: IpercParaPdf, empresa: string): Promise<Buffer> {
         if (!respuestas) continue;
         if (doc.y > doc.page.height - 120) doc.addPage();
         doc.moveDown(0.3).font("Helvetica-Bold").fontSize(10).text(grupo.titulo).font("Helvetica");
-        doc
-          .fontSize(9)
-          .text(
-            grupo.conceptos
-              .map((c) => `${c.texto}: ${respuestas[c.id] === true ? "Sí" : "No"}`)
-              .join(" · ")
-          );
+        // «Otros:» se imprime con lo que se escribió; sin texto no hay línea (es opcional).
+        const lineas = grupo.conceptos.flatMap((c) => {
+          if (typeof respuestas[c.id] !== "boolean") return [];
+          const texto = c.abierto ? `Otros (${i.verificacion_otros?.[grupo.id] ?? ""})` : c.texto;
+          return [`${texto}: ${respuestas[c.id] ? "Sí" : "No"}`];
+        });
+        doc.fontSize(9).text(lineas.join(" · "));
       }
     }
   });

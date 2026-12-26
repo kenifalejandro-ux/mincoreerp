@@ -17,6 +17,9 @@ import {
   faltanPorVerificar,
   gruposAResponder,
   verificacionValida,
+  otrosValidos,
+  totalPorVerificar,
+  MAX_TEXTO_OTROS,
 } from "../src/modules/iperc/formatoSic013";
 import { MODULOS } from "../src/modules/registry";
 import { closeDatabase } from "../src/server/config/database";
@@ -29,9 +32,14 @@ const PASSWORD = "ClaveDePrueba123";
 const I = "/api/erp/iperc";
 
 describe("Formato SIC-013: el catálogo", () => {
-  it("trae los conceptos del papel: 15 de EPP, 4, 3 y 9 de PETAR", () => {
+  it("trae los conceptos del papel: 16 riesgos críticos, 15 de EPP, 6 y 4 con su «Otros:», 9 de PETAR", () => {
     const por = Object.fromEntries(GRUPOS_SIEMPRE.map((g) => [g.id, g.conceptos.length]));
-    expect(por).toEqual({ epp: 15, orden_limpieza: 4, herramientas_equipos: 3 });
+    expect(por).toEqual({
+      riesgos_criticos: 16,
+      epp: 15,
+      orden_limpieza: 6,
+      herramientas_equipos: 4,
+    });
     expect(GRUPO_PETAR.conceptos).toHaveLength(9);
     expect(CLASIFICACIONES).toEqual(["rutinaria", "no_rutinaria", "critica"]);
   });
@@ -51,12 +59,61 @@ describe("Formato SIC-013: el catálogo", () => {
   });
 
   it("cuenta lo que falta según lleve o no PETAR", () => {
-    expect(faltanPorVerificar(undefined, false)).toBe(22);
-    expect(faltanPorVerificar(undefined, true)).toBe(31);
+    // 16 riesgos críticos + 15 EPP + 5 de orden y limpieza + 3 de herramientas; PETAR suma 8 (el «Otros:» no cuenta)
+    expect(faltanPorVerificar(undefined, false)).toBe(39);
+    expect(faltanPorVerificar(undefined, true)).toBe(47);
+    expect(totalPorVerificar(false)).toBe(39);
+    expect(totalPorVerificar(true)).toBe(47);
     expect(faltanPorVerificar(verificacionCompleta(false), false)).toBe(0);
-    expect(faltanPorVerificar(verificacionCompleta(false), true)).toBe(9);
+    expect(faltanPorVerificar(verificacionCompleta(false), true)).toBe(8);
     expect(faltanPorVerificar(verificacionCompleta(true, false), true)).toBe(0);
     expect(gruposAResponder(false).map((g) => g.id)).not.toContain("petar");
+  });
+
+  it("trae los 16 riesgos críticos, «Pisos sin charcos de agua» y las tres líneas «Otros:» del papel", () => {
+    const grupo = (id: string) => [...GRUPOS_SIEMPRE, GRUPO_PETAR].find((g) => g.id === id)!;
+    expect(grupo("riesgos_criticos").conceptos).toHaveLength(16);
+    expect(grupo("riesgos_criticos").conceptos[0].texto).toBe(
+      "Operación de equipos móviles pesados"
+    );
+    expect(grupo("riesgos_criticos").conceptos[15].texto).toBe(
+      "Falla o colapso de infraestructura"
+    );
+    expect(grupo("orden_limpieza").conceptos.map((c) => c.id)).toContain("pisos_sin_charcos");
+    const abiertos = [...GRUPOS_SIEMPRE, GRUPO_PETAR]
+      .filter((g) => g.conceptos.some((c) => c.abierto))
+      .map((g) => g.id);
+    expect(abiertos).toEqual(["orden_limpieza", "herramientas_equipos", "petar"]);
+  });
+
+  it("«Otros:» es opcional: sin texto no cuenta; con texto pide su Sí/No", () => {
+    const base = verificacionCompleta(false);
+    expect(faltanPorVerificar(base, false, { orden_limpieza: "   " })).toBe(0);
+    expect(faltanPorVerificar(base, false, { orden_limpieza: "Luz del pasadizo" })).toBe(1);
+    expect(totalPorVerificar(false, { orden_limpieza: "Luz del pasadizo" })).toBe(40);
+    const respondido = { ...base, orden_limpieza: { ...base.orden_limpieza, otros: true } };
+    expect(faltanPorVerificar(respondido, false, { orden_limpieza: "Luz del pasadizo" })).toBe(0);
+    // el cliente y el servidor cuentan igual
+    expect(cliente.faltanPorVerificar(base, false, { orden_limpieza: "x" })).toBe(1);
+  });
+
+  it("valida los textos de «Otros:»: solo grupos que los tienen, cortos, y una respuesta exige texto", () => {
+    expect(otrosValidos(undefined, verificacionCompleta(false))).toBe(true);
+    expect(otrosValidos({ petar: "Trabajo en techo" }, undefined)).toBe(true);
+    expect(otrosValidos({ epp: "no existe" }, undefined)).toBe(false);
+    expect(otrosValidos({ inventado: "x" }, undefined)).toBe(false);
+    expect(otrosValidos({ orden_limpieza: "x".repeat(MAX_TEXTO_OTROS + 1) }, undefined)).toBe(
+      false
+    );
+    expect(otrosValidos({ orden_limpieza: "x".repeat(MAX_TEXTO_OTROS) }, undefined)).toBe(true);
+    // un Sí/No a «Otros» sin haber escrito cuál
+    expect(otrosValidos(undefined, { orden_limpieza: { otros: true } })).toBe(false);
+    expect(otrosValidos({ orden_limpieza: "  " }, { orden_limpieza: { otros: false } })).toBe(
+      false
+    );
+    expect(otrosValidos({ orden_limpieza: "Luz" }, { orden_limpieza: { otros: false } })).toBe(
+      true
+    );
   });
 
   it("solo acepta grupos y conceptos del formato, con true o false", () => {
@@ -182,7 +239,50 @@ describe("Formato SIC-013: el servidor", () => {
       "epp",
       "herramientas_equipos",
       "orden_limpieza",
+      "riesgos_criticos",
     ]);
+    expect(g.body.verificacion.riesgos_criticos.rayos).toBe(true);
+    expect(g.body.verificacion_otros).toBeNull();
+  });
+
+  it("guarda lo escrito en «Otros:» con su Sí/No, y descarta una línea en blanco", async () => {
+    const base = verificacionCompleta(false);
+    const r = await llenar({
+      verificacion: {
+        ...base,
+        orden_limpieza: { ...base.orden_limpieza, otros: false },
+        herramientas_equipos: { ...base.herramientas_equipos },
+      },
+      verificacion_otros: {
+        orden_limpieza: "  Luz del pasadizo ",
+        herramientas_equipos: "   ",
+      },
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const g = await conductor.get(`${I}/${r.body.id}`);
+    expect(g.body.verificacion_otros).toEqual({ orden_limpieza: "Luz del pasadizo" });
+    expect(g.body.verificacion.orden_limpieza.otros).toBe(false);
+  });
+
+  it("«Otros:» incoherente se rechaza: texto sin respuesta, respuesta sin texto o un grupo que no lo tiene", async () => {
+    const base = verificacionCompleta(false);
+    // escribió cuál pero no respondió Sí/No: el IPERC del celular no admite huecos
+    const sinRespuesta = await llenar({ verificacion_otros: { orden_limpieza: "Luz" } });
+    expect(sinRespuesta.status, JSON.stringify(sinRespuesta.body)).toBe(400);
+    // respondió Sí/No a «Otros» sin escribir cuál
+    const sinTexto = await llenar({
+      verificacion: { ...base, orden_limpieza: { ...base.orden_limpieza, otros: true } },
+    });
+    expect(sinTexto.status, JSON.stringify(sinTexto.body)).toBe(400);
+    // el EPP no tiene línea «Otros:»
+    const sinLinea = await llenar({ verificacion_otros: { epp: "Rodilleras" } });
+    expect(sinLinea.status, JSON.stringify(sinLinea.body)).toBe(400);
+    // demasiado largo
+    const largo = await llenar({
+      verificacion: { ...base, orden_limpieza: { ...base.orden_limpieza, otros: true } },
+      verificacion_otros: { orden_limpieza: "x".repeat(MAX_TEXTO_OTROS + 1) },
+    });
+    expect(largo.status, JSON.stringify(largo.body)).toBe(400);
   });
 
   it("no acepta un hueco: lugar, clasificación, PETAR sí/no o una verificación sin responder", async () => {
@@ -252,5 +352,17 @@ describe("Formato SIC-013: el servidor", () => {
     const pdf = await conductor.get(`${I}/${r.body.id}/pdf`).buffer(true);
     expect(pdf.status).toBe(200);
     expect(pdf.headers["content-type"]).toMatch(/pdf/);
+  });
+
+  it("el PDF también sale con una línea «Otros:» escrita", async () => {
+    const base = verificacionCompleta(true);
+    const r = await llenar({
+      requiere_petar: true,
+      verificacion: { ...base, petar: { ...base.petar, otros: true } },
+      verificacion_otros: { petar: "Trabajo en techo" },
+    });
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    const pdf = await conductor.get(`${I}/${r.body.id}/pdf`).buffer(true);
+    expect(pdf.status).toBe(200);
   });
 });

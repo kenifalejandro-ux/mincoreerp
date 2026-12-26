@@ -109,19 +109,26 @@ async function llenarHastaRevisar(page: Page) {
   await d.getByRole("button", { name: "Comprendo y cumpliré: Vía resbaladiza" }).click();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
 
-  // Verificaciones (EPP, orden y limpieza, herramientas y equipos): todas responden Sí o No; nada viene premarcado.
+  // Verificaciones (riesgos críticos, EPP, orden y limpieza, herramientas y equipos): todas responden Sí o No; nada viene premarcado.
   await expect(d.getByRole("heading", { name: "Verificaciones" })).toBeVisible();
-  await expect(d.getByText("0 de 22 respondidas")).toBeVisible();
+  await expect(d.getByText("0 de 39 respondidas")).toBeVisible();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
-  await expect(d.getByRole("alert")).toContainText("Faltan 22 verificaciones por responder");
+  await expect(d.getByRole("alert")).toContainText("Faltan 39 verificaciones por responder");
   for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
   // Un No también es una respuesta: queda registrado.
   await d.getByRole("button", { name: "Arnés: No" }).click();
-  await expect(d.getByText("22 de 22 respondidas")).toBeVisible();
+  await expect(d.getByText("39 de 39 respondidas")).toBeVisible();
+  // «Otros:» del papel es opcional: sin escribir cuál no hay Sí/No; al escribirlo, pide su respuesta.
+  await expect(d.getByRole("button", { name: "Otros (Orden y limpieza): Sí" })).toHaveCount(0);
+  await d.getByLabel("Otros (Orden y limpieza): escribe cuál").fill("Luz del pasadizo");
+  await expect(d.getByText("39 de 40 respondidas")).toBeVisible();
+  await d.getByRole("button", { name: "Otros (Orden y limpieza): No" }).click();
+  await expect(d.getByText("40 de 40 respondidas")).toBeVisible();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
   await expect(d.getByRole("heading", { name: "Revisa y envía" })).toBeVisible();
   // El resumen avisa lo que quedó en No.
   await expect(d.getByText("Verificación del EPP: Arnés · No")).toBeVisible();
+  await expect(d.getByText("Orden y limpieza: Otros (Luz del pasadizo) · No")).toBeVisible();
 }
 
 test("el conductor llena su IPERC desde una línea base aprobada, responde cada peligro y firma @celular", async ({
@@ -175,6 +182,12 @@ test("el conductor llena su IPERC desde una línea base aprobada, responde cada 
       requiere_petar: false,
     });
     expect(detalle.verificacion.epp).toMatchObject({ casco: true, arnes: false });
+    expect(Object.keys(detalle.verificacion.riesgos_criticos)).toHaveLength(16);
+    expect(detalle.verificacion.orden_limpieza).toMatchObject({
+      pisos_sin_charcos: true,
+      otros: false,
+    });
+    expect(detalle.verificacion_otros).toEqual({ orden_limpieza: "Luz del pasadizo" });
     expect(Object.keys(detalle.verificacion)).not.toContain("petar");
   } finally {
     await contexto.close();
@@ -288,13 +301,17 @@ test("si la tarea requiere PETAR, la verificación pide también cuáles de los 
     await d.getByRole("button", { name: "Comprendo y cumpliré: Vía resbaladiza" }).click();
     await d.getByRole("button", { name: "Siguiente", exact: true }).click();
 
-    // 22 de siempre + 9 de PETAR
-    await expect(d.getByText("0 de 31 respondidas")).toBeVisible();
+    // 39 de siempre + 8 de PETAR (su «Otros:» es opcional)
+    await expect(d.getByText("0 de 47 respondidas")).toBeVisible();
     await expect(
       d.getByRole("region", { name: "PETAR requerido" }).getByRole("listitem")
     ).toHaveCount(9);
     for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
-    await expect(d.getByText("31 de 31 respondidas")).toBeVisible();
+    await expect(d.getByText("47 de 47 respondidas")).toBeVisible();
+    // El «Otros:» de PETAR también es opcional y se escribe: queda guardado con su texto.
+    await d.getByLabel("Otros (PETAR requerido): escribe cuál").fill("Trabajo en techo");
+    await d.getByRole("button", { name: "Otros (PETAR requerido): Sí" }).click();
+    await expect(d.getByText("48 de 48 respondidas")).toBeVisible();
     await d.getByRole("button", { name: "Siguiente", exact: true }).click();
     await d.getByRole("button", { name: "Enviar IPERC" }).click();
     await expect(d.getByRole("heading", { name: "IPERC enviado" })).toBeVisible({
@@ -306,6 +323,7 @@ test("si la tarea requiere PETAR, la verificación pide también cuáles de los 
     const detalle = await (await page.request.get(`/api/erp/iperc/${fila.id}`)).json();
     expect(detalle).toMatchObject({ clasificacion: "critica", requiere_petar: true });
     expect(Object.keys(detalle.verificacion.petar)).toHaveLength(9);
+    expect(detalle.verificacion_otros).toEqual({ petar: "Trabajo en techo" });
   } finally {
     await contexto.close();
   }

@@ -3,6 +3,8 @@ import {
   CLASIFICACIONES,
   faltanPorVerificar,
   verificacionValida,
+  otrosValidos,
+  MAX_TEXTO_OTROS,
 } from "../../modules/iperc/formatoSic013";
 import { PROBABILIDADES, type Severidad } from "../../modules/iperc/matrizRiesgo";
 
@@ -106,6 +108,8 @@ export const crearIpercSchema = z
     herramientas_usadas: z.string().trim().max(300).optional(),
     materiales_usados: z.string().trim().max(300).optional(),
     verificacion: z.record(z.string(), z.record(z.string(), z.boolean())).optional(),
+    // Lo que se escribió en las líneas «Otros:» (grupo → texto); ver formatoSic013.ts.
+    verificacion_otros: z.record(z.string(), z.string().trim().max(MAX_TEXTO_OTROS)).optional(),
     turno: z.string().trim().max(20).optional(),
     equipo_id: z.number().int().positive().optional(),
     linea_base_id: z.number().int().positive().optional(),
@@ -133,6 +137,11 @@ export const crearIpercSchema = z
     message: "La verificación trae un grupo o concepto que no es del formato",
     path: ["verificacion"],
   })
+  // Los «Otros:» solo donde el papel los tiene, y un Sí/No a «Otros» exige haber escrito cuál.
+  .refine((data) => otrosValidos(data.verificacion_otros, data.verificacion), {
+    message: "Las líneas «Otros» no corresponden al formato: escribe cuál es o quita la respuesta",
+    path: ["verificacion_otros"],
+  })
   // El del celular lleva la cabecera y TODAS las verificaciones respondidas: sin huecos.
   .refine(
     (data) =>
@@ -140,7 +149,7 @@ export const crearIpercSchema = z
       (!!data.lugar?.trim() &&
         data.clasificacion !== undefined &&
         data.requiere_petar !== undefined &&
-        faltanPorVerificar(data.verificacion, data.requiere_petar) === 0),
+        faltanPorVerificar(data.verificacion, data.requiere_petar, data.verificacion_otros) === 0),
     {
       message:
         "El IPERC del celular necesita el lugar, la clasificación, si requiere PETAR y todas las verificaciones respondidas",
