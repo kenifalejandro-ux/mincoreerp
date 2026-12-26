@@ -18,6 +18,7 @@ import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { getTenantId } from "../../server/shared/utils/request";
 import { ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
+import { pdfDeIpercFormato } from "./iperc.formato.pdf";
 import { pdfDeIperc, pdfDeResumenDeIpercs, type IpercParaPdf } from "./iperc.pdf";
 import { IpercService } from "./iperc.service";
 
@@ -58,17 +59,29 @@ router.get(
   "/:id(\\d{1,9})/pdf",
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
-    const { fila, empresa } = await withTenant(tenantId, async (client) => ({
-      fila: await IpercService.getById(
+    const { fila, empresa, firma } = await withTenant(tenantId, async (client) => {
+      const fila = await IpercService.getById(
         client,
         tenantId,
         Number(req.params.id),
         await visibilidadDe(client, tenantId, req.usuario!)
-      ),
-      empresa: await nombreDeEmpresa(client, tenantId),
-    }));
+      );
+      return {
+        fila,
+        empresa: await nombreDeEmpresa(client, tenantId),
+        // La firma de quien lo llenó va en su renglón del formato; solo hace falta si se imprime con él.
+        firma:
+          fila?.formato_version && fila.usuario_id
+            ? await IpercService.firmaDelAutor(client, tenantId, fila.id, fila.usuario_id)
+            : null,
+      };
+    });
     if (!fila) throw new AppError(404, "IPERC no encontrado");
-    enviarPdf(res, await pdfDeIperc(fila as IpercParaPdf, empresa), `iperc-${req.params.id}.pdf`);
+    // Con hoja del formato (los IPERC llenados con el 5×5) se imprime igual que el papel; los anteriores, el resumen.
+    const pdf = fila.formato_version
+      ? await pdfDeIpercFormato(fila as IpercParaPdf, empresa, firma)
+      : await pdfDeIperc(fila as IpercParaPdf, empresa);
+    enviarPdf(res, pdf, `iperc-${req.params.id}.pdf`);
   })
 );
 

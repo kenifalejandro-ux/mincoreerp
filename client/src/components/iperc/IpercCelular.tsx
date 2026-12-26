@@ -3,8 +3,8 @@
 // «IPERC» en el menú del conductor y del líder de mina (#771): es SU llenado, no la pantalla de escritorio. Muestra «Llenar
 // IPERC» y la lista de los suyos con su estado y la firma pendiente. Al abrirse lee las líneas base aprobadas: esa lectura
 // la guarda el teléfono, y es lo que permite llenar sin señal.
-import { ChevronRight } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import { ChevronRight, Eye } from "lucide-react";
+import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 
 import {
   estadoDelIperc,
@@ -18,6 +18,10 @@ import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import FirmaDigital from "../firmas/FirmaDigital";
+import { rutaDelPdfDeIperc } from "../mantenimiento/mantenimientoApi";
+
+// pdf.js pesa: se baja solo al abrir una vista previa.
+const VistaPreviaPdf = lazy(() => import("../comunes/VistaPreviaPdf"));
 
 const COLOR = {
   g: "bg-emerald-100 text-emerald-800",
@@ -42,6 +46,8 @@ export default function IpercCelular() {
   const [error, setError] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [firmando, setFirmando] = useState<number | null>(null);
+  // El IPERC cuyo PDF se está viendo en la vista previa.
+  const [verPdf, setVerPdf] = useState<number | null>(null);
 
   const recargar = useCallback(async () => {
     const [t, m] = await Promise.all([leerTareasParaLlenar(), leerMisIperc()]);
@@ -136,8 +142,8 @@ export default function IpercCelular() {
                       {e.texto}
                     </span>
                   </div>
-                  {falta && puedeFirmar && (
-                    <div className="mt-2">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {falta && puedeFirmar && (
                       <button
                         type="button"
                         aria-expanded={firmando === i.id}
@@ -147,11 +153,20 @@ export default function IpercCelular() {
                         {firmando === i.id ? "Ocultar la firma" : "Firmar"}
                         <ChevronRight size={16} aria-hidden />
                       </button>
-                      {firmando === i.id && (
-                        <div className="mt-2">
-                          <FirmaDigital registroTipo="iperc" registroId={String(i.id)} />
-                        </div>
-                      )}
+                    )}
+                    <button
+                      type="button"
+                      aria-label={`Ver el PDF del IPERC ${i.id}`}
+                      onClick={() => setVerPdf(i.id)}
+                      className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-sm font-semibold"
+                    >
+                      <Eye size={16} aria-hidden />
+                      Ver PDF
+                    </button>
+                  </div>
+                  {falta && puedeFirmar && firmando === i.id && (
+                    <div className="mt-2">
+                      <FirmaDigital registroTipo="iperc" registroId={String(i.id)} />
                     </div>
                   )}
                 </li>
@@ -160,6 +175,17 @@ export default function IpercCelular() {
           </ul>
         )}
       </section>
+
+      {verPdf !== null && (
+        <Suspense fallback={null}>
+          <VistaPreviaPdf
+            ruta={rutaDelPdfDeIperc(verPdf)}
+            nombre={`iperc-${verPdf}.pdf`}
+            titulo={`IPERC #${verPdf}`}
+            onCerrar={() => setVerPdf(null)}
+          />
+        </Suspense>
+      )}
 
       {abierto && tareas && (
         <IpercPorPasos

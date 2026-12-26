@@ -1,6 +1,6 @@
 // client/src/components/iperc/IpercView.tsx
-import { Check, ChevronLeft, ChevronRight, Plus, Trash2, X } from "lucide-react";
-import { useState, useEffect, useCallback } from "react";
+import { Check, ChevronLeft, ChevronRight, Eye, Plus, Trash2, X } from "lucide-react";
+import { Suspense, lazy, useState, useEffect, useCallback } from "react";
 
 import { puedeAprobarIperc } from "./aprobacionIperc";
 import EvaluacionDeRiesgo from "./EvaluacionDeRiesgo";
@@ -16,7 +16,14 @@ import { SelectorBuscable } from "../comunes/SelectorBuscable";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 import BotonPdf from "../mantenimiento/BotonPdf";
 import { hoyLima } from "../mantenimiento/hoyLima";
-import { descargarIpercPdf, descargarResumenDeIpercsPdf } from "../mantenimiento/mantenimientoApi";
+import {
+  descargarIpercPdf,
+  descargarResumenDeIpercsPdf,
+  rutaDelPdfDeIperc,
+} from "../mantenimiento/mantenimientoApi";
+
+// pdf.js pesa: se baja solo al abrir una vista previa.
+const VistaPreviaPdf = lazy(() => import("../comunes/VistaPreviaPdf"));
 
 interface Iperc {
   id: number;
@@ -187,6 +194,8 @@ export default function IpercView() {
 
   const [modalIpercAbierto, setModalIpercAbierto] = useState(false);
   // El resumen que se muestra al terminar el llenado (#756), con su botón de descargar en PDF.
+  // El IPERC cuyo PDF se está viendo en la vista previa (con su ícono para descargarlo).
+  const [verPdf, setVerPdf] = useState<number | null>(null);
   const [registrado, setRegistrado] = useState<{
     id: number;
     tipo: string;
@@ -547,15 +556,12 @@ export default function IpercView() {
                       </td>
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-right space-x-1">
                         <button
-                          onClick={() =>
-                            descargarIpercPdf(i.id).catch(() =>
-                              alert("No se pudo descargar el PDF.")
-                            )
-                          }
-                          aria-label={`Descargar el PDF del IPERC ${i.id}`}
-                          className="px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 rounded-lg"
-                          title="Descargar PDF"
+                          onClick={() => setVerPdf(i.id)}
+                          aria-label={`Ver el PDF del IPERC ${i.id}`}
+                          className="inline-flex items-center gap-1 px-2 py-1 text-xs text-slate-700 hover:bg-slate-100 rounded-lg"
+                          title="Ver PDF"
                         >
+                          <Eye className="w-3.5 h-3.5" aria-hidden />
                           PDF
                         </button>
                         {puedeAprobarIperc(usuario, i, puedeEscribir) && (
@@ -729,6 +735,17 @@ export default function IpercView() {
       )}
 
       {/* Resumen al terminar el llenado (#756) */}
+      {verPdf !== null && (
+        <Suspense fallback={null}>
+          <VistaPreviaPdf
+            ruta={rutaDelPdfDeIperc(verPdf)}
+            nombre={`iperc-${verPdf}.pdf`}
+            titulo={`IPERC #${verPdf}`}
+            onCerrar={() => setVerPdf(null)}
+          />
+        </Suspense>
+      )}
+
       {registrado && (
         <div
           role="dialog"

@@ -32,6 +32,10 @@ export const IpercService = {
     return IpercRepository.findById(client, tenantId, id, visibilidad);
   },
 
+  firmaDelAutor(client: PoolClient, tenantId: string, ipercId: number, usuarioId: string) {
+    return IpercRepository.firmaDelAutor(client, tenantId, ipercId, usuarioId);
+  },
+
   rango(
     client: PoolClient,
     tenantId: string,

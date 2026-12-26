@@ -164,6 +164,82 @@ test("el conductor llena su IPERC desde una línea base aprobada, responde cada 
     await d.getByRole("button", { name: "Terminar" }).click();
 
     await expect(pagina.getByText("Esperando aprobación")).toBeVisible({ timeout: 20_000 });
+
+    // Vista previa del PDF en el celular: las dos hojas del formato, pintadas, y de ahí se descarga el mismo archivo.
+    await pagina.getByRole("button", { name: /Ver el PDF del IPERC/ }).click();
+    const vista = pagina.getByRole("dialog", { name: /Vista previa: IPERC/ });
+    await expect(vista.locator("canvas")).toHaveCount(2, { timeout: 30_000 });
+    // Una hoja pintada trae tinta; en blanco, no. (El formato tiene cabecera naranja y renglones.)
+    await expect
+      .poll(
+        () =>
+          vista
+            .locator("canvas")
+            .first()
+            .evaluate((c: HTMLCanvasElement) => {
+              const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+              let tinta = 0;
+              for (let k = 0; k < d.length; k += 4 * 97) if (d[k] < 200 || d[k + 1] < 200) tinta++;
+              return tinta > 50;
+            }),
+        { timeout: 30_000 }
+      )
+      .toBe(true);
+    // El formato es horizontal: cada hoja es más ancha que alta.
+    expect(
+      await vista
+        .locator("canvas")
+        .first()
+        .evaluate((c: HTMLCanvasElement) => c.width > c.height)
+    ).toBe(true);
+    // No se sale de la pantalla del teléfono: la ventana es de 393 px.
+    expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      393
+    );
+    // El zoom agranda la hoja (para leerla en el teléfono).
+    const antes = await vista
+      .locator("canvas")
+      .first()
+      .evaluate((c) => c.getBoundingClientRect().width);
+    await vista.getByRole("button", { name: "Acercar" }).click();
+    await expect
+      .poll(() =>
+        vista
+          .locator("canvas")
+          .first()
+          .evaluate((c) => c.getBoundingClientRect().width)
+      )
+      .toBeGreaterThan(antes * 1.4);
+    // Girar el teléfono o cambiar el tamaño mientras se está dibujando no rompe la vista previa: pdf.js no deja dibujar
+    // dos veces a la vez en el mismo lienzo, así que cada pasada cancela la anterior (antes salía «No se pudo dibujar
+    // la vista previa»). Con el zoom al máximo cada hoja es grande y tarda en pintarse: el cambio llega a mitad de dibujo.
+    for (let k = 0; k < 3; k++) await vista.getByRole("button", { name: "Acercar" }).click();
+    for (const ancho of [380, 393, 370, 393, 385, 393]) {
+      await pagina.setViewportSize({ width: ancho, height: 852 });
+    }
+    await expect
+      .poll(
+        () =>
+          vista
+            .locator("canvas")
+            .nth(1)
+            .evaluate((c: HTMLCanvasElement) => {
+              const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+              let tinta = 0;
+              for (let k = 0; k < d.length; k += 4 * 97) if (d[k] < 200 || d[k + 1] < 200) tinta++;
+              return tinta > 50;
+            }),
+        { timeout: 30_000 }
+      )
+      .toBe(true);
+    await expect(vista.getByRole("alert")).toHaveCount(0);
+    for (let k = 0; k < 4; k++) await vista.getByRole("button", { name: "Alejar" }).click();
+    const descarga = pagina.waitForEvent("download");
+    await vista.getByRole("button", { name: "Descargar PDF" }).click();
+    expect((await descarga).suggestedFilename()).toMatch(/^iperc-\d+\.pdf$/);
+    await vista.getByRole("button", { name: "Cerrar la vista previa" }).click();
+    await expect(vista).toHaveCount(0);
+
     // En el servidor: de origen «celular», con los textos de la línea base y cada peligro comprendido.
     const lista = await page.request.get("/api/erp/iperc?pageSize=10");
     const fila = ((await lista.json()).data as { id: number; origen: string }[])[0];

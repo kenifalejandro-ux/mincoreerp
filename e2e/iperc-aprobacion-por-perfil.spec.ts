@@ -76,12 +76,17 @@ test("el líder aprueba el IPERC de su unidad y el supervisor SSOMA aprueba cual
     await expect(
       fila(a.pagina, `Frente suyo ${m}`).getByRole("button", { name: "Aprobar" })
     ).toHaveCount(0);
-    // Cada IPERC se baja en PDF desde su fila (#756).
-    const delIperc = a.pagina.waitForEvent("download");
+    // Cada IPERC se ve en una vista previa desde su fila y de ahí se baja en PDF (#756, #771).
     await fila(a.pagina, `Frente suyo ${m}`)
-      .getByRole("button", { name: /Descargar el PDF/ })
+      .getByRole("button", { name: /Ver el PDF/ })
       .click();
+    const vista = a.pagina.getByRole("dialog", { name: /Vista previa: IPERC/ });
+    await expect(vista.locator("canvas")).toHaveCount(2, { timeout: 30_000 });
+    const delIperc = a.pagina.waitForEvent("download");
+    await vista.getByRole("button", { name: "Descargar PDF" }).click();
     expect((await delIperc).suggestedFilename()).toMatch(/^iperc-\d+\.pdf$/);
+    await vista.getByRole("button", { name: "Cerrar la vista previa" }).click();
+    await expect(vista).toHaveCount(0);
   } finally {
     await a.contexto.close();
   }
