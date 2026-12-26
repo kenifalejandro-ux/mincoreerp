@@ -13,7 +13,10 @@ import {
   CLASIFICACIONES,
   NOMBRE_DE_CLASIFICACION,
   faltanPorVerificar,
+  MAX_TEXTO_OTROS,
   gruposAResponder,
+  totalPorVerificar,
+  type OtrosTextos,
   type Verificacion,
 } from "./formatoSic013";
 import {
@@ -59,6 +62,8 @@ export default function IpercPorPasos({
   });
   const [comprendidos, setComprendidos] = useState<Comprendidos>({});
   const [verificacion, setVerificacion] = useState<Verificacion>({});
+  // Lo escrito en las líneas «Otros:» del formato (grupo → texto).
+  const [otros, setOtros] = useState<OtrosTextos>({});
   const [problema, setProblema] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [enviado, setEnviado] = useState<{ id: number | null; enCola: boolean } | null>(null);
@@ -80,6 +85,16 @@ export default function IpercPorPasos({
     setDatos((d) => ({ ...d, [campo]: valor }));
   const responderVerificacion = (grupo: string, concepto: string, sí: boolean) =>
     setVerificacion((v) => ({ ...v, [grupo]: { ...v[grupo], [concepto]: sí } }));
+  // Al borrar lo escrito en «Otros:» se borra también su Sí/No: sin texto no hay qué responder.
+  const escribirOtros = (grupo: string, texto: string) => {
+    setOtros((o) => ({ ...o, [grupo]: texto }));
+    if (texto.trim() === "") {
+      setVerificacion((v) => {
+        const { otros: _quitado, ...resto } = v[grupo] ?? {};
+        return { ...v, [grupo]: resto };
+      });
+    }
+  };
 
   const adelante = () => {
     setProblema(null);
@@ -107,7 +122,7 @@ export default function IpercPorPasos({
       return setPaso("verificacion");
     }
     if (paso === "verificacion") {
-      const faltan = faltanPorVerificar(verificacion, datos.requierePetar);
+      const faltan = faltanPorVerificar(verificacion, datos.requierePetar, otros);
       if (faltan > 0) {
         return setProblema(
           faltan === 1
@@ -128,7 +143,8 @@ export default function IpercPorPasos({
   };
 
   const enviar = async () => {
-    if (guardando || !tarea || !puedeEnviarIperc(tarea, datos, comprendidos, verificacion)) return;
+    if (guardando || !tarea || !puedeEnviarIperc(tarea, datos, comprendidos, verificacion, otros))
+      return;
     setGuardando(true);
     setProblema(null);
     try {
@@ -136,7 +152,7 @@ export default function IpercPorPasos({
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(
-          cuerpoDelIperc(tarea, datos, comprendidos, verificacion, clienteUuid, iniciadoEn)
+          cuerpoDelIperc(tarea, datos, comprendidos, verificacion, clienteUuid, iniciadoEn, otros)
         ),
       });
       if (!res.ok) {
@@ -368,10 +384,9 @@ export default function IpercPorPasos({
         {paso === "verificacion" && (
           <>
             <p className={etiqueta}>
-              {gruposAResponder(datos.requierePetar).reduce((n, g) => n + g.conceptos.length, 0) -
-                faltanPorVerificar(verificacion, datos.requierePetar)}{" "}
-              de {gruposAResponder(datos.requierePetar).reduce((n, g) => n + g.conceptos.length, 0)}{" "}
-              respondidas
+              {totalPorVerificar(datos.requierePetar, otros) -
+                faltanPorVerificar(verificacion, datos.requierePetar, otros)}{" "}
+              de {totalPorVerificar(datos.requierePetar, otros)} respondidas
             </p>
             <h2 className="text-xl font-bold">Verificaciones</h2>
             <p className="text-sm text-slate-600">
@@ -382,27 +397,46 @@ export default function IpercPorPasos({
               <section key={g.id} aria-label={g.titulo} className="space-y-2">
                 <h3 className="text-sm font-bold uppercase text-slate-500">{g.titulo}</h3>
                 <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
-                  {g.conceptos.map((c) => (
-                    <li key={c.id} className="flex items-center gap-3 px-3 py-2">
-                      <span className="flex-1 text-base">{c.texto}</span>
-                      <div className="flex gap-2" role="group" aria-label={c.texto}>
-                        <BotonSiNo
-                          aria={`${c.texto}: Sí`}
-                          marcado={verificacion[g.id]?.[c.id] === true}
-                          onClick={() => responderVerificacion(g.id, c.id, true)}
-                        >
-                          Sí
-                        </BotonSiNo>
-                        <BotonSiNo
-                          aria={`${c.texto}: No`}
-                          marcado={verificacion[g.id]?.[c.id] === false}
-                          onClick={() => responderVerificacion(g.id, c.id, false)}
-                        >
-                          No
-                        </BotonSiNo>
-                      </div>
-                    </li>
-                  ))}
+                  {g.conceptos.map((c) => {
+                    // «Otros:» del papel: se escribe cuál es; sin texto no hay Sí/No (es opcional).
+                    const escrito = c.abierto ? (otros[g.id] ?? "").trim() !== "" : true;
+                    const nombre = c.abierto ? `Otros (${g.titulo})` : c.texto;
+                    return (
+                      <li key={c.id} className="flex items-center gap-3 px-3 py-2">
+                        {c.abierto ? (
+                          <input
+                            type="text"
+                            aria-label={`Otros (${g.titulo}): escribe cuál`}
+                            placeholder="Otros: escribe cuál (opcional)"
+                            maxLength={MAX_TEXTO_OTROS}
+                            className={`${campo} flex-1`}
+                            value={otros[g.id] ?? ""}
+                            onChange={(e) => escribirOtros(g.id, e.target.value)}
+                          />
+                        ) : (
+                          <span className="flex-1 text-base">{c.texto}</span>
+                        )}
+                        {escrito && (
+                          <div className="flex gap-2" role="group" aria-label={nombre}>
+                            <BotonSiNo
+                              aria={`${nombre}: Sí`}
+                              marcado={verificacion[g.id]?.[c.id] === true}
+                              onClick={() => responderVerificacion(g.id, c.id, true)}
+                            >
+                              Sí
+                            </BotonSiNo>
+                            <BotonSiNo
+                              aria={`${nombre}: No`}
+                              marcado={verificacion[g.id]?.[c.id] === false}
+                              onClick={() => responderVerificacion(g.id, c.id, false)}
+                            >
+                              No
+                            </BotonSiNo>
+                          </div>
+                        )}
+                      </li>
+                    );
+                  })}
                 </ul>
               </section>
             ))}
@@ -430,7 +464,8 @@ export default function IpercPorPasos({
                       .filter((c) => verificacion[g.id]?.[c.id] === false)
                       .map((c) => (
                         <p key={`${g.id}-${c.id}`} className="text-sm text-amber-700">
-                          {g.titulo}: {c.texto} · No
+                          {g.titulo}:{" "}
+                          {c.abierto ? `Otros (${(otros[g.id] ?? "").trim()})` : c.texto} · No
                         </p>
                       ))
               )}

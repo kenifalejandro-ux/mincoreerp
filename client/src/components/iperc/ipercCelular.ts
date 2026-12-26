@@ -7,6 +7,7 @@ import {
   faltanPorVerificar,
   gruposAResponder,
   type Clasificacion,
+  type OtrosTextos,
   type Verificacion,
 } from "./formatoSic013";
 import { apiFetch } from "../../services/apiClient";
@@ -104,10 +105,11 @@ export function puedeEnviarIperc(
   tarea: TareaParaLlenar | null,
   datos: DatosDelTrabajo,
   comprendidos: Comprendidos,
-  verificacion: Verificacion
+  verificacion: Verificacion,
+  otros: OtrosTextos = {}
 ): boolean {
   if (!tarea || tarea.items.length === 0 || !datosCompletos(datos)) return false;
-  if (faltanPorVerificar(verificacion, datos.requierePetar) > 0) return false;
+  if (faltanPorVerificar(verificacion, datos.requierePetar, otros) > 0) return false;
   return tarea.items.every((p) => comprendidos[p.id] === true);
 }
 
@@ -122,7 +124,8 @@ export function cuerpoDelIperc(
   comprendidos: Comprendidos,
   verificacion: Verificacion,
   clienteUuid: string,
-  iniciadoEn: string
+  iniciadoEn: string,
+  otros: OtrosTextos = {}
 ) {
   const opcional = (t: string) => (t.trim() === "" ? undefined : t.trim());
   return {
@@ -144,6 +147,12 @@ export function cuerpoDelIperc(
       gruposAResponder(datos.requierePetar)
         .filter((g) => verificacion[g.id])
         .map((g) => [g.id, verificacion[g.id]])
+    ),
+    // Lo escrito en las líneas «Otros:»; solo las que tienen texto y corresponden a un grupo que se respondió.
+    verificacion_otros: Object.fromEntries(
+      gruposAResponder(datos.requierePetar)
+        .filter((g) => (otros[g.id] ?? "").trim() !== "")
+        .map((g) => [g.id, otros[g.id].trim()])
     ),
     linea_base_id: tarea.id,
     iniciado_en: iniciadoEn,
