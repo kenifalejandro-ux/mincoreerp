@@ -83,6 +83,22 @@ async function llenarHastaRevisar(page: Page) {
   await page.getByRole("button", { name: "Llenar IPERC" }).click();
   await d.getByRole("button", { name: /Carguío y transporte/ }).click();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+  // Datos del trabajo (la cabecera del formato): sin clasificación ni PETAR no se avanza, y nada viene premarcado.
+  await expect(d.getByRole("heading", { name: "Datos del trabajo" })).toBeVisible();
+  await expect(d.getByLabel("Lugar o frente de trabajo")).toHaveValue("Cantera");
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("Elige la clasificación");
+  await d.getByRole("button", { name: "No rutinaria" }).click();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("requiere PETAR");
+  await d.getByLabel("PETS (si aplica)").fill("PETS-OP-12");
+  await d
+    .getByRole("group", { name: "¿Requiere PETAR?" })
+    .getByRole("button", { name: "No" })
+    .click();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+
   // Cada peligro muestra su riesgo inicial y residual con la matriz de la mina: B-3 → 9 (MEDIO) y D-4 → 21 (BAJO).
   await expect(d.getByText("Inicial MEDIO · 9")).toBeVisible();
   await expect(d.getByText("Residual BAJO · 21")).toBeVisible();
@@ -92,7 +108,20 @@ async function llenarHastaRevisar(page: Page) {
   await expect(d.getByRole("alert")).toContainText("Falta un peligro por responder");
   await d.getByRole("button", { name: "Comprendo y cumpliré: Vía resbaladiza" }).click();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+  // Verificaciones (EPP, orden y limpieza, herramientas y equipos): todas responden Sí o No; nada viene premarcado.
+  await expect(d.getByRole("heading", { name: "Verificaciones" })).toBeVisible();
+  await expect(d.getByText("0 de 22 respondidas")).toBeVisible();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("Faltan 22 verificaciones por responder");
+  for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
+  // Un No también es una respuesta: queda registrado.
+  await d.getByRole("button", { name: "Arnés: No" }).click();
+  await expect(d.getByText("22 de 22 respondidas")).toBeVisible();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
   await expect(d.getByRole("heading", { name: "Revisa y envía" })).toBeVisible();
+  // El resumen avisa lo que quedó en No.
+  await expect(d.getByText("Verificación del EPP: Arnés · No")).toBeVisible();
 }
 
 test("el conductor llena su IPERC desde una línea base aprobada, responde cada peligro y firma @celular", async ({
@@ -138,6 +167,15 @@ test("el conductor llena su IPERC desde una línea base aprobada, responde cada 
       "Vía resbaladiza",
     ]);
     expect(detalle.items.every((i: { comprendido: boolean }) => i.comprendido)).toBe(true);
+    // La cabecera y las verificaciones del formato llegaron completas.
+    expect(detalle).toMatchObject({
+      lugar: "Cantera",
+      clasificacion: "no_rutinaria",
+      pets: "PETS-OP-12",
+      requiere_petar: false,
+    });
+    expect(detalle.verificacion.epp).toMatchObject({ casco: true, arnes: false });
+    expect(Object.keys(detalle.verificacion)).not.toContain("petar");
   } finally {
     await contexto.close();
   }
@@ -218,6 +256,56 @@ test("el líder tiene su llenado y «Por aprobar» @celular", async ({ page, req
       "true"
     );
     await expect(pagina.getByRole("button", { name: "Llenar IPERC" })).toHaveCount(0);
+  } finally {
+    await contexto.close();
+  }
+});
+
+test("si la tarea requiere PETAR, la verificación pide también cuáles de los 9 tipos @celular", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const empresa = await empresaConTarea(page, request, "ipercpetar");
+  const persona = await crearPersonaDeMina(page, "conductor_mina", "92");
+  const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, persona, {
+    viewport: VIEWPORT,
+  });
+  try {
+    await irAIperc(pagina);
+    const d = dialogo(pagina);
+    await pagina.getByRole("button", { name: "Llenar IPERC" }).click();
+    await d.getByRole("button", { name: /Carguío y transporte/ }).click();
+    await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+    await d.getByRole("button", { name: "Crítica" }).click();
+    await d
+      .getByRole("group", { name: "¿Requiere PETAR?" })
+      .getByRole("button", { name: "Sí" })
+      .click();
+    await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+    await d.getByRole("button", { name: "Comprendo y cumpliré: Caída de rocas" }).click();
+    await d.getByRole("button", { name: "Comprendo y cumpliré: Vía resbaladiza" }).click();
+    await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+    // 22 de siempre + 9 de PETAR
+    await expect(d.getByText("0 de 31 respondidas")).toBeVisible();
+    await expect(
+      d.getByRole("region", { name: "PETAR requerido" }).getByRole("listitem")
+    ).toHaveCount(9);
+    for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
+    await expect(d.getByText("31 de 31 respondidas")).toBeVisible();
+    await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+    await d.getByRole("button", { name: "Enviar IPERC" }).click();
+    await expect(d.getByRole("heading", { name: "IPERC enviado" })).toBeVisible({
+      timeout: 20_000,
+    });
+
+    const lista = await page.request.get("/api/erp/iperc?pageSize=10");
+    const fila = ((await lista.json()).data as { id: number }[])[0];
+    const detalle = await (await page.request.get(`/api/erp/iperc/${fila.id}`)).json();
+    expect(detalle).toMatchObject({ clasificacion: "critica", requiere_petar: true });
+    expect(Object.keys(detalle.verificacion.petar)).toHaveLength(9);
   } finally {
     await contexto.close();
   }

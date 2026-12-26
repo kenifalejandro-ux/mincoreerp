@@ -31,6 +31,7 @@ import { MODULOS } from "../src/modules/registry";
 import { closeDatabase, withTenant } from "../src/server/config/database";
 import { env } from "../src/server/config/env";
 import { app, crearTenantDePrueba, borrarTenantDePrueba, dniUnico } from "./helpers";
+import { cabeceraDelCelular } from "./iperc-cabecera-fixture";
 
 const BEARER = `Bearer ${env.platformAdminToken}`;
 const PASSWORD = "ClaveDePrueba123";
@@ -324,6 +325,7 @@ describe("Matriz 5×5 en el servidor", () => {
     const r = await conductor.post(I).send({
       origen: "celular",
       area_frente: "Cantera",
+      ...cabeceraDelCelular(),
       linea_base_id: baseViejaId,
       items: itemViejoIds.map((id) => ({
         linea_base_item_id: id,

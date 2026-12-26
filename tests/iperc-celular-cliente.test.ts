@@ -1,7 +1,9 @@
 // El IPERC del celular (#771), la parte sin pantalla: cuándo se puede enviar y qué se manda.
 import { describe, it, expect } from "vitest";
 
+import { GRUPO_PETAR, gruposAResponder } from "../client/src/components/iperc/formatoSic013";
 import {
+  DATOS_VACIOS,
   cuerpoDelIperc,
   estadoDelIperc,
   faltanPorResponder,
@@ -39,14 +41,51 @@ const tarea: TareaParaLlenar = {
   ],
 };
 
+const DATOS = {
+  ...DATOS_VACIOS,
+  lugar: "Cantera",
+  clasificacion: "rutinaria" as const,
+  requierePetar: false,
+};
+
+/** Todas las verificaciones que siempre se responden, en Sí. */
+const TODO_SI = Object.fromEntries(
+  gruposAResponder(false).map((g) => [
+    g.id,
+    Object.fromEntries(g.conceptos.map((c) => [c.id, true])),
+  ])
+);
+
 describe("puedeEnviarIperc", () => {
-  it("solo con tarea, lugar y TODOS los peligros respondidos: sin huecos", () => {
-    expect(puedeEnviarIperc(tarea, "Cantera", { 1: true, 2: true })).toBe(true);
-    expect(puedeEnviarIperc(tarea, "Cantera", { 1: true })).toBe(false);
-    expect(puedeEnviarIperc(tarea, "Cantera", { 1: true, 2: false })).toBe(false);
-    expect(puedeEnviarIperc(tarea, "  ", { 1: true, 2: true })).toBe(false);
-    expect(puedeEnviarIperc(null, "Cantera", {})).toBe(false);
-    expect(puedeEnviarIperc({ ...tarea, items: [] }, "Cantera", {})).toBe(false);
+  it("solo con tarea, cabecera, TODOS los peligros y TODAS las verificaciones: sin huecos", () => {
+    const ok = { 1: true, 2: true };
+    expect(puedeEnviarIperc(tarea, DATOS, ok, TODO_SI)).toBe(true);
+    expect(puedeEnviarIperc(tarea, DATOS, { 1: true }, TODO_SI)).toBe(false);
+    expect(puedeEnviarIperc(tarea, DATOS, { 1: true, 2: false }, TODO_SI)).toBe(false);
+    expect(puedeEnviarIperc(tarea, { ...DATOS, lugar: "  " }, ok, TODO_SI)).toBe(false);
+    expect(puedeEnviarIperc(tarea, { ...DATOS, clasificacion: "" }, ok, TODO_SI)).toBe(false);
+    expect(puedeEnviarIperc(tarea, { ...DATOS, requierePetar: null }, ok, TODO_SI)).toBe(false);
+    expect(puedeEnviarIperc(null, DATOS, {}, TODO_SI)).toBe(false);
+    expect(puedeEnviarIperc({ ...tarea, items: [] }, DATOS, {}, TODO_SI)).toBe(false);
+  });
+
+  it("una verificación sin responder apaga el envío; un No es una respuesta", () => {
+    const ok = { 1: true, 2: true };
+    expect(puedeEnviarIperc(tarea, DATOS, ok, {})).toBe(false);
+    expect(
+      puedeEnviarIperc(tarea, DATOS, ok, { ...TODO_SI, epp: { ...TODO_SI.epp, casco: false } })
+    ).toBe(true);
+    const sinCasco = { ...TODO_SI, epp: { ...TODO_SI.epp } };
+    delete sinCasco.epp.casco;
+    expect(puedeEnviarIperc(tarea, DATOS, ok, sinCasco)).toBe(false);
+  });
+
+  it("si requiere PETAR, también hay que responder cuáles", () => {
+    const ok = { 1: true, 2: true };
+    const conPetar = { ...DATOS, requierePetar: true };
+    expect(puedeEnviarIperc(tarea, conPetar, ok, TODO_SI)).toBe(false);
+    const petar = Object.fromEntries(GRUPO_PETAR.conceptos.map((c) => [c.id, false]));
+    expect(puedeEnviarIperc(tarea, conPetar, ok, { ...TODO_SI, petar })).toBe(true);
   });
 
   it("cuenta los peligros que faltan", () => {
@@ -60,8 +99,9 @@ describe("cuerpoDelIperc", () => {
   it("manda ids y respuestas, no los textos: el servidor copia los de la línea base", () => {
     const c = cuerpoDelIperc(
       tarea,
-      " Cantera Norte ",
+      { ...DATOS, lugar: " Cantera Norte ", pets: " PETS-12 ", equipos: "" },
       { 1: true, 2: true },
+      TODO_SI,
       "uuid-1",
       "2026-12-24T12:00:00.000Z"
     );
@@ -69,7 +109,17 @@ describe("cuerpoDelIperc", () => {
       cliente_uuid: "uuid-1",
       origen: "celular",
       tipo: "continuo",
-      area_frente: "Cantera Norte",
+      // el ÁREA sale de la línea base; el LUGAR es lo que escribió la persona
+      area_frente: "Cantera",
+      lugar: "Cantera Norte",
+      clasificacion: "rutinaria",
+      pets: "PETS-12",
+      requiere_petar: false,
+      orden_trabajo: undefined,
+      equipos_usados: undefined,
+      herramientas_usadas: undefined,
+      materiales_usados: undefined,
+      verificacion: TODO_SI,
       linea_base_id: 7,
       iniciado_en: "2026-12-24T12:00:00.000Z",
       items: [
@@ -79,8 +129,32 @@ describe("cuerpoDelIperc", () => {
     });
   });
 
+  it("si no lleva PETAR, las respuestas de ese grupo no viajan aunque se hayan tocado", () => {
+    const c = cuerpoDelIperc(
+      tarea,
+      DATOS,
+      { 1: true, 2: true },
+      { ...TODO_SI, petar: { altura: true } },
+      "u",
+      "2026-12-24T12:00:00.000Z"
+    );
+    expect(Object.keys(c.verificacion)).not.toContain("petar");
+  });
+
+  it("sin área en la línea base, el lugar hace de área", () => {
+    const c = cuerpoDelIperc(
+      { ...tarea, area_frente: null },
+      DATOS,
+      { 1: true },
+      TODO_SI,
+      "u",
+      "2026-12-24T12:00:00.000Z"
+    );
+    expect(c.area_frente).toBe("Cantera");
+  });
+
   it("un peligro sin marcar viaja como no comprendido (el servidor lo rechaza)", () => {
-    const c = cuerpoDelIperc(tarea, "X", { 1: true }, "u", "2026-12-24T12:00:00.000Z");
+    const c = cuerpoDelIperc(tarea, DATOS, { 1: true }, TODO_SI, "u", "2026-12-24T12:00:00.000Z");
     expect(c.items[1].comprendido).toBe(false);
   });
 });

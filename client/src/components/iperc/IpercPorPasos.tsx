@@ -10,10 +10,19 @@ import { useState } from "react";
 
 import { RiesgoInicialYResidual } from "./EvaluacionDeRiesgo";
 import {
+  CLASIFICACIONES,
+  NOMBRE_DE_CLASIFICACION,
+  faltanPorVerificar,
+  gruposAResponder,
+  type Verificacion,
+} from "./formatoSic013";
+import {
+  DATOS_VACIOS,
   cuerpoDelIperc,
   faltanPorResponder,
   puedeEnviarIperc,
   type Comprendidos,
+  type DatosDelTrabajo,
   type TareaParaLlenar,
 } from "./ipercCelular";
 import { useAuth } from "../../context/AuthContext";
@@ -21,8 +30,8 @@ import { tieneModulo } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import FirmaDigital from "../firmas/FirmaDigital";
 
-type Paso = "tarea" | "peligros" | "revisar" | "enviado";
-const ORDEN: Paso[] = ["tarea", "peligros", "revisar", "enviado"];
+type Paso = "tarea" | "datos" | "peligros" | "verificacion" | "revisar" | "enviado";
+const ORDEN: Paso[] = ["tarea", "datos", "peligros", "verificacion", "revisar", "enviado"];
 
 const campo =
   "w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-base outline-none focus:ring-2 focus:ring-slate-900";
@@ -44,8 +53,12 @@ export default function IpercPorPasos({
   const puedeFirmar = tieneModulo(usuario, "firmas");
   const [paso, setPaso] = useState<Paso>("tarea");
   const [tareaId, setTareaId] = useState<number | null>(tareas.length === 1 ? tareas[0].id : null);
-  const [lugar, setLugar] = useState(tareas.length === 1 ? (tareas[0].area_frente ?? "") : "");
+  const [datos, setDatos] = useState<DatosDelTrabajo>({
+    ...DATOS_VACIOS,
+    lugar: tareas.length === 1 ? (tareas[0].area_frente ?? "") : "",
+  });
   const [comprendidos, setComprendidos] = useState<Comprendidos>({});
+  const [verificacion, setVerificacion] = useState<Verificacion>({});
   const [problema, setProblema] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [enviado, setEnviado] = useState<{ id: number | null; enCola: boolean } | null>(null);
@@ -60,15 +73,26 @@ export default function IpercPorPasos({
   const elegirTarea = (id: number) => {
     const t = tareas.find((x) => x.id === id);
     setTareaId(id);
-    setLugar(t?.area_frente ?? "");
+    setDatos((d) => ({ ...d, lugar: t?.area_frente ?? "" }));
     setComprendidos({});
   };
+  const poner = (campo: keyof DatosDelTrabajo, valor: string | boolean | null) =>
+    setDatos((d) => ({ ...d, [campo]: valor }));
+  const responderVerificacion = (grupo: string, concepto: string, sí: boolean) =>
+    setVerificacion((v) => ({ ...v, [grupo]: { ...v[grupo], [concepto]: sí } }));
 
   const adelante = () => {
     setProblema(null);
     if (paso === "tarea") {
       if (!tarea) return setProblema("Elige la tarea que vas a hacer.");
-      if (!lugar.trim()) return setProblema("Escribe el lugar o frente.");
+      return setPaso("datos");
+    }
+    if (paso === "datos") {
+      if (!datos.lugar.trim()) return setProblema("Escribe el lugar o frente.");
+      if (datos.clasificacion === "") return setProblema("Elige la clasificación de la tarea.");
+      if (datos.requierePetar === null) {
+        return setProblema("Responde si además del PETS requiere PETAR.");
+      }
       return setPaso("peligros");
     }
     if (paso === "peligros") {
@@ -80,25 +104,40 @@ export default function IpercPorPasos({
             : `Faltan ${faltan} peligros por responder.`
         );
       }
+      return setPaso("verificacion");
+    }
+    if (paso === "verificacion") {
+      const faltan = faltanPorVerificar(verificacion, datos.requierePetar);
+      if (faltan > 0) {
+        return setProblema(
+          faltan === 1
+            ? "Falta una verificación por responder."
+            : `Faltan ${faltan} verificaciones por responder.`
+        );
+      }
       return setPaso("revisar");
     }
   };
 
   const atras = () => {
     setProblema(null);
-    if (paso === "revisar") setPaso("peligros");
-    else if (paso === "peligros") setPaso("tarea");
+    if (paso === "revisar") setPaso("verificacion");
+    else if (paso === "verificacion") setPaso("peligros");
+    else if (paso === "peligros") setPaso("datos");
+    else if (paso === "datos") setPaso("tarea");
   };
 
   const enviar = async () => {
-    if (guardando || !tarea || !puedeEnviarIperc(tarea, lugar, comprendidos)) return;
+    if (guardando || !tarea || !puedeEnviarIperc(tarea, datos, comprendidos, verificacion)) return;
     setGuardando(true);
     setProblema(null);
     try {
       const res = await apiFetch("/api/erp/iperc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(cuerpoDelIperc(tarea, lugar, comprendidos, clienteUuid, iniciadoEn)),
+        body: JSON.stringify(
+          cuerpoDelIperc(tarea, datos, comprendidos, verificacion, clienteUuid, iniciadoEn)
+        ),
       });
       if (!res.ok) {
         const error = await res.json().catch(() => ({}));
@@ -125,7 +164,7 @@ export default function IpercPorPasos({
       className="fixed inset-0 z-50 flex flex-col bg-white text-slate-900"
     >
       <header className="flex items-center gap-3 border-b border-slate-200 px-4 py-3">
-        {paso === "peligros" || paso === "revisar" ? (
+        {paso !== "tarea" && paso !== "enviado" ? (
           <button
             type="button"
             onClick={atras}
@@ -184,21 +223,102 @@ export default function IpercPorPasos({
                 </button>
               ))}
             </div>
-            {tarea && (
-              <div className="space-y-1">
-                <label htmlFor="iperc-lugar" className={etiqueta}>
-                  Lugar o frente de trabajo
-                </label>
-                <input
-                  id="iperc-lugar"
-                  type="text"
-                  maxLength={200}
-                  className={campo}
-                  value={lugar}
-                  onChange={(e) => setLugar(e.target.value)}
-                />
+          </>
+        )}
+
+        {paso === "datos" && tarea && (
+          <>
+            <p className={etiqueta}>{tarea.proceso_actividad}</p>
+            <h2 className="text-xl font-bold">Datos del trabajo</h2>
+            <div className="space-y-1">
+              <label htmlFor="iperc-lugar" className={etiqueta}>
+                Lugar o frente de trabajo
+              </label>
+              <input
+                id="iperc-lugar"
+                type="text"
+                maxLength={200}
+                className={campo}
+                value={datos.lugar}
+                onChange={(e) => poner("lugar", e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <p className={etiqueta}>Clasificación de la tarea</p>
+              <div
+                className="grid grid-cols-3 gap-2"
+                role="group"
+                aria-label="Clasificación de la tarea"
+              >
+                {CLASIFICACIONES.map((c) => (
+                  <BotonDeOpcion
+                    key={c}
+                    marcado={datos.clasificacion === c}
+                    onClick={() => poner("clasificacion", c)}
+                  >
+                    {NOMBRE_DE_CLASIFICACION[c]}
+                  </BotonDeOpcion>
+                ))}
               </div>
-            )}
+            </div>
+            <div className="space-y-1">
+              <label htmlFor="iperc-pets" className={etiqueta}>
+                PETS (si aplica)
+              </label>
+              <input
+                id="iperc-pets"
+                type="text"
+                maxLength={200}
+                className={campo}
+                value={datos.pets}
+                onChange={(e) => poner("pets", e.target.value)}
+              />
+            </div>
+            <div className="space-y-1">
+              <p className={etiqueta}>Además del PETS, ¿requiere PETAR?</p>
+              <div className="grid grid-cols-2 gap-2" role="group" aria-label="¿Requiere PETAR?">
+                <BotonDeOpcion
+                  marcado={datos.requierePetar === true}
+                  onClick={() => poner("requierePetar", true)}
+                >
+                  Sí
+                </BotonDeOpcion>
+                <BotonDeOpcion
+                  marcado={datos.requierePetar === false}
+                  onClick={() => poner("requierePetar", false)}
+                >
+                  No
+                </BotonDeOpcion>
+              </div>
+            </div>
+            <CampoOpcional
+              id="iperc-ot"
+              titulo="Orden de trabajo (si aplica)"
+              valor={datos.ordenTrabajo}
+              max={100}
+              onChange={(v) => poner("ordenTrabajo", v)}
+            />
+            <CampoOpcional
+              id="iperc-equipos"
+              titulo="Equipos (si aplica)"
+              valor={datos.equipos}
+              max={300}
+              onChange={(v) => poner("equipos", v)}
+            />
+            <CampoOpcional
+              id="iperc-herramientas"
+              titulo="Herramientas manuales o eléctricas (si aplica)"
+              valor={datos.herramientas}
+              max={300}
+              onChange={(v) => poner("herramientas", v)}
+            />
+            <CampoOpcional
+              id="iperc-materiales"
+              titulo="Materiales o productos químicos (si aplica)"
+              valor={datos.materiales}
+              max={300}
+              onChange={(v) => poner("materiales", v)}
+            />
           </>
         )}
 
@@ -245,16 +365,75 @@ export default function IpercPorPasos({
           </>
         )}
 
+        {paso === "verificacion" && (
+          <>
+            <p className={etiqueta}>
+              {gruposAResponder(datos.requierePetar).reduce((n, g) => n + g.conceptos.length, 0) -
+                faltanPorVerificar(verificacion, datos.requierePetar)}{" "}
+              de {gruposAResponder(datos.requierePetar).reduce((n, g) => n + g.conceptos.length, 0)}{" "}
+              respondidas
+            </p>
+            <h2 className="text-xl font-bold">Verificaciones</h2>
+            <p className="text-sm text-slate-600">
+              Responde Sí o No en cada una. Si algo no está en regla, marca No: así queda
+              registrado.
+            </p>
+            {gruposAResponder(datos.requierePetar).map((g) => (
+              <section key={g.id} aria-label={g.titulo} className="space-y-2">
+                <h3 className="text-sm font-bold uppercase text-slate-500">{g.titulo}</h3>
+                <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
+                  {g.conceptos.map((c) => (
+                    <li key={c.id} className="flex items-center gap-3 px-3 py-2">
+                      <span className="flex-1 text-base">{c.texto}</span>
+                      <div className="flex gap-2" role="group" aria-label={c.texto}>
+                        <BotonSiNo
+                          aria={`${c.texto}: Sí`}
+                          marcado={verificacion[g.id]?.[c.id] === true}
+                          onClick={() => responderVerificacion(g.id, c.id, true)}
+                        >
+                          Sí
+                        </BotonSiNo>
+                        <BotonSiNo
+                          aria={`${c.texto}: No`}
+                          marcado={verificacion[g.id]?.[c.id] === false}
+                          onClick={() => responderVerificacion(g.id, c.id, false)}
+                        >
+                          No
+                        </BotonSiNo>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </>
+        )}
+
         {paso === "revisar" && tarea && (
           <>
             <h2 className="text-xl font-bold">Revisa y envía</h2>
             <div className="rounded-xl border border-slate-200 p-4">
               <b className="block">{tarea.proceso_actividad}</b>
-              <span className="text-sm text-slate-600">{lugar.trim()}</span>
+              <span className="text-sm text-slate-600">
+                {datos.lugar.trim()} ·{" "}
+                {datos.clasificacion ? NOMBRE_DE_CLASIFICACION[datos.clasificacion] : ""}
+                {datos.requierePetar ? " · requiere PETAR" : ""}
+              </span>
               <p className="mt-2 text-sm text-emerald-700">
                 {tarea.items.length}{" "}
                 {tarea.items.length === 1 ? "peligro comprendido" : "peligros comprendidos"}
               </p>
+              {gruposAResponder(datos.requierePetar).flatMap((g) =>
+                g.id === "petar"
+                  ? []
+                  : g.conceptos
+                      .filter((c) => verificacion[g.id]?.[c.id] === false)
+                      .map((c) => (
+                        <p key={`${g.id}-${c.id}`} className="text-sm text-amber-700">
+                          {g.titulo}: {c.texto} · No
+                        </p>
+                      ))
+              )}
             </div>
             <p className="text-sm text-slate-600">
               Al enviar declaras que comprendes los peligros y las medidas de control, y que eres
@@ -295,7 +474,10 @@ export default function IpercPorPasos({
       </div>
 
       <footer className="flex gap-3 border-t border-slate-200 px-4 py-3">
-        {(paso === "tarea" || paso === "peligros") && (
+        {(paso === "tarea" ||
+          paso === "datos" ||
+          paso === "peligros" ||
+          paso === "verificacion") && (
           <button type="button" onClick={adelante} className={boton}>
             Siguiente
           </button>
@@ -316,6 +498,89 @@ export default function IpercPorPasos({
           </button>
         )}
       </footer>
+    </div>
+  );
+}
+
+function BotonDeOpcion({
+  marcado,
+  onClick,
+  children,
+}: {
+  marcado: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={marcado}
+      onClick={onClick}
+      className={`min-h-[52px] rounded-xl border-2 px-2 text-base font-bold ${
+        marcado
+          ? "border-[#BADC1E] bg-[#BADC1E] text-[#0A1014]"
+          : "border-slate-300 bg-white text-slate-700"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function BotonSiNo({
+  aria,
+  marcado,
+  onClick,
+  children,
+}: {
+  aria: string;
+  marcado: boolean;
+  onClick: () => void;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={aria}
+      aria-pressed={marcado}
+      onClick={onClick}
+      className={`min-h-[44px] min-w-[56px] rounded-xl border-2 text-base font-bold ${
+        marcado
+          ? "border-[#BADC1E] bg-[#BADC1E] text-[#0A1014]"
+          : "border-slate-300 bg-white text-slate-700"
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function CampoOpcional({
+  id,
+  titulo,
+  valor,
+  max,
+  onChange,
+}: {
+  id: string;
+  titulo: string;
+  valor: string;
+  max: number;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <div className="space-y-1">
+      <label htmlFor={id} className={etiqueta}>
+        {titulo}
+      </label>
+      <input
+        id={id}
+        type="text"
+        maxLength={max}
+        className={campo}
+        value={valor}
+        onChange={(e) => onChange(e.target.value)}
+      />
     </div>
   );
 }

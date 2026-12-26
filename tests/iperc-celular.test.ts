@@ -10,6 +10,7 @@ import request from "supertest";
 import { describe, it, expect, afterAll, beforeAll } from "vitest";
 
 import { app, crearTenantDePrueba, borrarTenantDePrueba, dniUnico } from "./helpers";
+import { cabeceraDelCelular } from "./iperc-cabecera-fixture";
 import { MODULOS } from "../src/modules/registry";
 import { closeDatabase } from "../src/server/config/database";
 import { env } from "../src/server/config/env";
@@ -85,6 +86,7 @@ describe("IPERC en el celular", () => {
     quien.post(I).send({
       origen: "celular",
       area_frente: "Cantera",
+      ...cabeceraDelCelular(),
       linea_base_id: baseId,
       items: itemIds.map((id) => ({ linea_base_item_id: id, comprendido: true })),
       ...extra,
