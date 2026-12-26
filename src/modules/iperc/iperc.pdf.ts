@@ -41,6 +41,10 @@ export interface IpercParaPdf {
   verificacion?: Verificacion | null;
   verificacion_otros?: OtrosTextos | null;
   linea_base_id?: number | null;
+  /** El proceso/actividad de la línea base de la que sale: es «el nombre de la tarea» del formato. */
+  linea_base_proceso?: string | null;
+  /** Con qué hoja del formato se llenó (ej. «FOR-SIG-SIC-013 v2.0»); null = anterior al formato de dos caras. */
+  formato_version?: string | null;
   usuario_nombre: string;
   estado: string;
   aprobado_por_nombre?: string | null;

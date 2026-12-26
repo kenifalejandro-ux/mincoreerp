@@ -23,6 +23,12 @@ function manualChunks(id) {
     return;
   }
 
+  // pdf.js (la vista previa de los PDF) pesa más de 1 MB: solo se importa dinámicamente al abrir una vista previa. Fuera
+  // de vendor-misc, que viaja en la carga inicial.
+  if (id.includes("/pdfjs-dist/")) {
+    return;
+  }
+
   return "vendor-misc";
 }
 
@@ -60,6 +66,9 @@ export default defineConfig({
         ],
       },
       workbox: {
+        // La vista previa de PDF baja pdf.js solo al usarla (y necesita red para traer el PDF de todos modos): no se
+        // precarga en cada instalación del celular, que serían más de 1 MB de datos de la mina.
+        globIgnores: ["**/pdf-*.js", "**/pdf.worker*"],
         // navigateFallback es lo único que podría interceptar una URL no
         // precacheada al navegar offline, así que se excluye /api
         // explícitamente aunque Workbox solo lo aplica a navegaciones de

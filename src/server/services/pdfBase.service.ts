@@ -6,9 +6,22 @@
 import type { PoolClient } from "pg";
 import PDFDocument from "pdfkit";
 
-export function armarPdf(dibujar: (doc: PDFKit.PDFDocument) => void): Promise<Buffer> {
+export interface OpcionesDePdf {
+  /** El formato impreso de la mina es A4 horizontal; el resto de los resúmenes, vertical. */
+  horizontal?: boolean;
+  margen?: number;
+}
+
+export function armarPdf(
+  dibujar: (doc: PDFKit.PDFDocument) => void,
+  opciones: OpcionesDePdf = {}
+): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margin: 50 });
+    const doc = new PDFDocument({
+      size: "A4",
+      layout: opciones.horizontal ? "landscape" : "portrait",
+      margin: opciones.margen ?? 50,
+    });
     const partes: Buffer[] = [];
     doc.on("data", (p: Buffer) => partes.push(p));
     doc.on("end", () => resolve(Buffer.concat(partes)));

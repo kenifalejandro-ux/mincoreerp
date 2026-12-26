@@ -712,6 +712,8 @@ export const descargarResumenDeChecklistsPdf = (desde: string, hasta: string) =>
   );
 
 // ── IPERC: resúmenes en PDF (#756) ─────────────────────────────────────
+/** Dónde está el PDF de un IPERC en el servidor (la vista previa lo pide aquí). */
+export const rutaDelPdfDeIperc = (id: number) => `/api/erp/iperc/${id}/pdf`;
 export const descargarIpercPdf = (id: number) =>
   bajarPdf(`/api/erp/iperc/${id}/pdf`, `iperc-${id}.pdf`);
 export const descargarResumenDeIpercsPdf = (desde: string, hasta: string) =>

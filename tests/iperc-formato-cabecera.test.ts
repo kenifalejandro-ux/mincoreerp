@@ -22,7 +22,7 @@ import {
   MAX_TEXTO_OTROS,
 } from "../src/modules/iperc/formatoSic013";
 import { MODULOS } from "../src/modules/registry";
-import { closeDatabase } from "../src/server/config/database";
+import { closeDatabase, withTenant } from "../src/server/config/database";
 import { env } from "../src/server/config/env";
 import { app, crearTenantDePrueba, borrarTenantDePrueba, dniUnico } from "./helpers";
 import { cabeceraDelCelular, verificacionCompleta } from "./iperc-cabecera-fixture";
@@ -352,6 +352,41 @@ describe("Formato SIC-013: el servidor", () => {
     const pdf = await conductor.get(`${I}/${r.body.id}/pdf`).buffer(true);
     expect(pdf.status).toBe(200);
     expect(pdf.headers["content-type"]).toMatch(/pdf/);
+    // Se imprime con el formato de la mina: dos hojas A4 horizontales (cara 1 y cara 2).
+    const texto = pdf.body.toString("latin1");
+    expect((texto.match(/\/Type \/Page\b(?!s)/g) ?? []).length).toBe(2);
+    expect(texto).toContain("/MediaBox [0 0 841.89 595.28]");
+  });
+
+  it("cada IPERC guarda con qué hoja del formato se llenó, y se reimprime con esa", async () => {
+    const r = await llenar();
+    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.body.formato_version).toBe("FOR-SIG-SIC-013 v2.0");
+    const g = await conductor.get(`${I}/${r.body.id}`);
+    expect(g.body.formato_version).toBe("FOR-SIG-SIC-013 v2.0");
+    // el nombre de la tarea del formato es el de la línea base de la que sale
+    expect(g.body.linea_base_proceso).toBe("Carguío");
+    // el cliente no manda la versión: no se puede falsear
+    const falsa = await llenar({ formato_version: "FOR-SIG-SIC-013 v9.9" });
+    expect(falsa.status).toBe(201);
+    expect(falsa.body.formato_version).toBe("FOR-SIG-SIC-013 v2.0");
+  });
+
+  it("un IPERC anterior al formato (sin versión) sigue saliendo con el resumen de siempre", async () => {
+    const r = await llenar();
+    expect(r.status).toBe(201);
+    await withTenant(tenantId, (c) =>
+      c.query("UPDATE ipercs SET formato_version = NULL WHERE id = $1 AND tenant_id = $2", [
+        r.body.id,
+        tenantId,
+      ])
+    );
+    const pdf = await conductor.get(`${I}/${r.body.id}/pdf`).buffer(true);
+    expect(pdf.status).toBe(200);
+    const texto = pdf.body.toString("latin1");
+    // el resumen es vertical (A4 595 × 842), no el apaisado del formato
+    expect(texto).toContain("/MediaBox [0 0 595.28 841.89]");
+    expect(texto).not.toContain("/MediaBox [0 0 841.89 595.28]");
   });
 
   it("el PDF también sale con una línea «Otros:» escrita", async () => {
