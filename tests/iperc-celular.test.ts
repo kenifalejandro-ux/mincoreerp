@@ -260,6 +260,12 @@ describe("IPERC en el celular", () => {
       .patch(`${I}/${id}/estado`)
       .send({ estado: "aprobado" });
     expect(sinAlcance.status).toBe(404);
+    // Quien autoriza la tarea también firma: sin su firma el IPERC no se aprueba.
+    const sinFirmaDelLider = await lider.patch(`${I}/${id}/estado`).send({ estado: "aprobado" });
+    expect(sinFirmaDelLider.status, JSON.stringify(sinFirmaDelLider.body)).toBe(409);
+    expect(sinFirmaDelLider.body.message).toContain("Firma el IPERC antes de aprobarlo");
+    const firmaDelLider = await firmar(lider, id);
+    expect(firmaDelLider.status, JSON.stringify(firmaDelLider.body)).toBeLessThan(300);
     const ok = await lider.patch(`${I}/${id}/estado`).send({ estado: "aprobado" });
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
   });
@@ -271,6 +277,8 @@ describe("IPERC en el celular", () => {
     expect(propio.status).toBe(403);
     const firma = await firmar(lider, mio.body.id);
     expect(firma.status, JSON.stringify(firma.body)).toBeLessThan(300);
+    const firmaDeSsoma = await firmar(ssoma, mio.body.id);
+    expect(firmaDeSsoma.status, JSON.stringify(firmaDeSsoma.body)).toBeLessThan(300);
     const ok = await ssoma.patch(`${I}/${mio.body.id}/estado`).send({ estado: "aprobado" });
     expect(ok.status, JSON.stringify(ok.body)).toBe(200);
   });

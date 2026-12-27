@@ -161,6 +161,10 @@ export type CrearIpercInput = z.infer<typeof crearIpercSchema>;
 
 export const cambiarEstadoIpercSchema = z.object({
   estado: z.enum(["aprobado", "rechazado"]),
+  // Lo que escribe quien APRUEBA (opcional): se imprimen en «Observación o recomendación» y «Medida correctiva» del
+  // formato. Un rechazo no las guarda.
+  observacion: z.string().trim().max(500).optional(),
+  medida_correctiva: z.string().trim().max(500).optional(),
 });
 
 export type CambiarEstadoIpercInput = z.infer<typeof cambiarEstadoIpercSchema>;

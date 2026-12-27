@@ -212,6 +212,24 @@ export function pngSeDibuja(png: Buffer): boolean {
   }
 }
 
+/** La firma de una persona dentro de una caja: su imagen si la dibujó, o la leyenda si firmó con huella o la imagen no sirve. */
+function dibujarFirma(doc: Doc, firma: FirmaParaPdf, x: number, y: number, w: number, h: number) {
+  if (!firma.firma_png) {
+    texto(doc, "Firma digital (huella)", x, y, w, h, { size: 7, align: "center" });
+    return;
+  }
+  const png = Buffer.from(firma.firma_png.replace(/^data:image\/png;base64,/, ""), "base64");
+  if (pngSeDibuja(png)) {
+    doc.image(png, (x + 3) * K, (y + 1) * K, {
+      fit: [(w - 6) * K, (h - 2) * K],
+      align: "center",
+      valign: "center",
+    });
+  } else {
+    texto(doc, "Firma digital", x, y, w, h, { size: 7, align: "center" });
+  }
+}
+
 const dd = (n: number) => String(n).padStart(2, "0");
 function partesDeFechaLima(v: Date | string) {
   const f = new Date(new Date(v).toLocaleString("en-US", { timeZone: "America/Lima" }));
@@ -283,6 +301,7 @@ function cara1(
   i: IpercParaPdf,
   formato: (typeof FORMATOS)[string],
   empresa: string,
+  firmaSupervisor: FirmaParaPdf | null,
   items: Item[],
   primero: number,
   pagina: number,
@@ -340,8 +359,14 @@ function cara1(
     size: 9,
     align: "center",
   });
-  celda(doc, "", 656, 88, 444, 14);
+  // Lo que escribió quien autorizó (opcional) y su firma.
+  celda(doc, i.estado === "aprobado" ? (i.observacion_supervisor ?? "") : "", 656, 88, 444, 14, {
+    size: 6,
+    pad: 2,
+  });
   celda(doc, "", 1100, 88, 162, 14);
+  if (i.estado === "aprobado" && firmaSupervisor)
+    dibujarFirma(doc, firmaSupervisor, 1100, 88, 162, 14);
 
   // Lugar, área, fecha, clasificación, PETS y PETAR.
   celda(doc, "LUGAR:", 24, 102, 156, 33, { bold: true, size: 9, align: "center" });
@@ -672,6 +697,7 @@ function cara2(
   doc: Doc,
   i: IpercParaPdf,
   firma: FirmaParaPdf | null,
+  firmaSupervisor: FirmaParaPdf | null,
   pagina: number,
   paginas: number
 ) {
@@ -902,27 +928,14 @@ function cara2(
   }
   if (firma) {
     const y = 572;
-    if (firma.firma_png) {
-      const png = Buffer.from(firma.firma_png.replace(/^data:image\/png;base64,/, ""), "base64");
-      if (pngSeDibuja(png)) {
-        doc.image(png, 470 * K, (y + 1) * K, {
-          fit: [125 * K, (hr - 2) * K],
-          align: "center",
-          valign: "center",
-        });
-      } else {
-        texto(doc, "Firma digital", 467, y, 131, hr, { size: 7, align: "center" });
-      }
-    } else {
-      texto(doc, "Firma digital (huella)", 467, y, 131, hr, { size: 7, align: "center" });
-    }
+    dibujarFirma(doc, firma, 467, y, 131, hr);
     texto(doc, partesDeFechaLima(firma.firmado_en).hora, 598, y, 88, hr, {
       size: 8,
       align: "center",
     });
   }
 
-  // Supervisores: quien aprobó, con la hora; la medida correctiva y su firma llegan con la firma del líder (PR 3).
+  // Supervisores: quien aprobó, con la hora, su medida correctiva (si escribió una) y su firma.
   celda(doc, "Datos de los Supervisores", 75, 773, 1155, 20, {
     fill: AMARILLO,
     bold: true,
@@ -957,8 +970,13 @@ function cara2(
     celda(doc, k === 0 && aprobado ? (i.aprobado_por_nombre ?? "") : "", 243, y, 480, 22, {
       size: 8,
     });
-    celda(doc, "", 723, y, 345, 22);
+    celda(doc, k === 0 && aprobado ? (i.medida_correctiva ?? "") : "", 723, y, 345, 22, {
+      size: 7,
+      pad: 3,
+    });
     celda(doc, "", 1068, y, 162, 22);
+    if (k === 0 && aprobado && firmaSupervisor)
+      dibujarFirma(doc, firmaSupervisor, 1068, y, 162, 22);
   }
 }
 
@@ -966,7 +984,9 @@ function cara2(
 export function pdfDeIpercFormato(
   i: IpercParaPdf,
   empresa: string,
-  firma: FirmaParaPdf | null
+  firma: FirmaParaPdf | null,
+  /** La firma de quien aprobó: se imprime en «Supervisor que autoriza» y en la tabla de supervisores. */
+  firmaSupervisor: FirmaParaPdf | null = null
 ): Promise<Buffer> {
   const formato = FORMATOS[i.formato_version ?? ""];
   if (!formato) {
@@ -981,11 +1001,11 @@ export function pdfDeIpercFormato(
       let impresos = 0;
       hojas.forEach((items, k) => {
         if (k > 0) doc.addPage();
-        cara1(doc, i, formato, empresa, items, impresos, k + 1, paginas);
+        cara1(doc, i, formato, empresa, firmaSupervisor, items, impresos, k + 1, paginas);
         impresos += items.length;
       });
       doc.addPage();
-      cara2(doc, i, firma, paginas, paginas);
+      cara2(doc, i, firma, firmaSupervisor, paginas, paginas);
     },
     { horizontal: true, margen: 0 }
   );

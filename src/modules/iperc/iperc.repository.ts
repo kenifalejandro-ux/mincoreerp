@@ -168,6 +168,7 @@ export const IpercRepository = {
          i.lugar, i.clasificacion, i.pets, i.requiere_petar, i.orden_trabajo, i.equipos_usados,
          i.herramientas_usadas, i.materiales_usados, i.verificacion, i.verificacion_otros,
          i.formato_version, lb.proceso_actividad AS linea_base_proceso,
+         i.observacion_supervisor, i.medida_correctiva,
          (SELECT f.firmado_en FROM firmas_registros f
           WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
             AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id
@@ -337,17 +338,28 @@ export const IpercRepository = {
     tenantId: string,
     id: number,
     estado: "aprobado" | "rechazado",
-    aprobadoPor: string
+    aprobadoPor: string,
+    /** Lo que escribió quien aprueba; un rechazo no lo guarda. */
+    escrito: { observacion?: string; medida_correctiva?: string } = {}
   ): Promise<ResultadoCambiarEstado> {
+    const aprobando = estado === "aprobado";
     const result = await client.query<FilaEstadoCambiado>(
-      `UPDATE ipercs SET estado = $1, aprobado_por = $2, aprobado_en = now()
+      `UPDATE ipercs SET estado = $1, aprobado_por = $2, aprobado_en = now(),
+              observacion_supervisor = $5, medida_correctiva = $6
        WHERE id = $3 AND tenant_id = $4 AND estado = 'borrador'
        -- usuario_id (quién lo redactó) viaja de vuelta para poder marcar la
        -- AUTOAPROBACIÓN: que el mismo que evaluó el riesgo sea el que lo
        -- aprueba no se bloquea --en una operación chica puede no haber otro--
        -- pero tiene que quedar dicho, que es de lo que se trata el control.
        RETURNING id, estado, aprobado_por, aprobado_en, usuario_id`,
-      [estado, aprobadoPor, id, tenantId]
+      [
+        estado,
+        aprobadoPor,
+        id,
+        tenantId,
+        (aprobando && escrito.observacion) || null,
+        (aprobando && escrito.medida_correctiva) || null,
+      ]
     );
     if (result.rows[0]) return { ok: true, fila: result.rows[0] };
 
