@@ -44,6 +44,19 @@ export interface IpercDeLaPersona {
   linea_base_id: number | null;
 }
 
+/** Lo que cambia la lista de IPERC o las tareas para llenar: la pantalla los escucha en vivo (ver useEnVivo). */
+export const EVENTOS_DE_IPERC = [
+  "iperc.creado",
+  "iperc.estado_cambiado",
+  "iperc.eliminado",
+] as const;
+export const EVENTOS_DE_LINEA_BASE = [
+  "iperc.linea_base_creada",
+  "iperc.linea_base_reevaluada",
+  "iperc.linea_base_estado_cambiado",
+  "iperc.linea_base_eliminada",
+] as const;
+
 /** Las líneas base aprobadas con sus peligros. null = no se pudo leer (sin señal y sin copia guardada). */
 export async function leerTareasParaLlenar(): Promise<TareaParaLlenar[] | null> {
   try {
@@ -173,4 +186,95 @@ export function estadoDelIperc(i: Pick<IpercDeLaPersona, "estado" | "firmada_en"
   return i.firmada_en
     ? { texto: "Esperando aprobación", color: "a" }
     : { texto: "Falta tu firma", color: "a" };
+}
+
+// ── Firma de los compañeros (#771, PR 3b) ────────────────────────────────────────────────────────────────────────
+// Quien llenó el IPERC elige de la lista a los compañeros que deben firmarlo (hasta 19: los renglones 2 a 20 del
+// formato). Cada uno lo ve en «Por firmar» y firma con SU cuenta desde su celular.
+
+/** El máximo de compañeros que se pueden pedir: el formato trae 20 renglones y el 1 es de quien lo llenó. */
+export const MAX_FIRMANTES = 19;
+
+/** Un IPERC donde piden la firma de la persona y todavía no firmó. */
+export interface IpercPorFirmar {
+  id: number;
+  area_frente: string;
+  creado_en: string;
+  autor_nombre: string;
+}
+
+/** Un compañero al que se le puede pedir la firma. */
+export interface Companero {
+  id: string;
+  nombre: string;
+  rol: string;
+}
+
+/** A quién se le pidió la firma de un IPERC y si ya firmó. */
+export interface FirmanteDelIperc {
+  usuario_id: string;
+  nombre: string;
+  firmada_en: string | null;
+}
+
+const ROTULO_DE_ROL: Record<string, string> = {
+  conductor_mina: "Conductor",
+  leader_mina: "Líder de mina",
+  leader_mina2: "Líder de mina",
+};
+export const rotuloDeRol = (rol: string) => ROTULO_DE_ROL[rol] ?? rol;
+
+/** Los IPERC que esperan la firma de la persona. null = no se pudo leer. */
+export async function leerPorFirmar(): Promise<IpercPorFirmar[] | null> {
+  try {
+    const res = await apiFetch("/api/erp/iperc/por-firmar");
+    if (!res.ok) return null;
+    const cuerpo = await res.json();
+    return Array.isArray(cuerpo.data) ? cuerpo.data : [];
+  } catch {
+    return null;
+  }
+}
+
+/** Los compañeros entre los que se elige. null = no se pudo leer. */
+export async function leerCompaneros(): Promise<Companero[] | null> {
+  try {
+    const res = await apiFetch("/api/erp/iperc/firmantes-posibles");
+    if (!res.ok) return null;
+    const cuerpo = await res.json();
+    return Array.isArray(cuerpo.data) ? cuerpo.data : [];
+  } catch {
+    return null;
+  }
+}
+
+/** A quiénes se les pidió ya la firma de este IPERC. null = no se pudo leer. */
+export async function leerFirmantesDe(ipercId: number): Promise<FirmanteDelIperc[] | null> {
+  try {
+    const res = await apiFetch(`/api/erp/iperc/${ipercId}`);
+    if (!res.ok) return null;
+    const cuerpo = await res.json();
+    return Array.isArray(cuerpo.firmantes) ? cuerpo.firmantes : [];
+  } catch {
+    return null;
+  }
+}
+
+/** Deja la lista de quiénes firman. Devuelve el mensaje del servidor si no se pudo. */
+export async function guardarFirmantes(
+  ipercId: number,
+  usuarioIds: string[]
+): Promise<{ ok: true; firmantes: FirmanteDelIperc[] } | { ok: false; mensaje: string }> {
+  try {
+    const res = await apiFetch(`/api/erp/iperc/${ipercId}/firmantes`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ usuario_ids: usuarioIds }),
+    });
+    const cuerpo = await res.json().catch(() => ({}));
+    if (res.ok) return { ok: true, firmantes: cuerpo.data ?? [] };
+    return { ok: false, mensaje: cuerpo.message || "No se pudo guardar quiénes firman." };
+  } catch {
+    return { ok: false, mensaje: "No se pudo guardar. Revisa tu conexión." };
+  }
 }

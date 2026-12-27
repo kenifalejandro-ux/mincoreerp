@@ -6,14 +6,17 @@ import { useState } from "react";
 export default function BotonPdf({
   etiqueta,
   onClick,
+  enFila = false,
 }: {
   etiqueta: string;
   onClick: () => Promise<void>;
+  /** Al lado de otros controles: sin el margen de arriba, para que quede a su misma altura. */
+  enFila?: boolean;
 }) {
   const [bajando, setBajando] = useState(false);
   const [problema, setProblema] = useState<string | null>(null);
   return (
-    <span className="mt-3 inline-flex flex-col gap-1">
+    <span className={`inline-flex flex-col gap-1 ${enFila ? "" : "mt-3"}`}>
       <button
         type="button"
         disabled={bajando}

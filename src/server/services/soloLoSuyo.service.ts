@@ -20,6 +20,8 @@ import { esLider } from "../shared/utils/rolesDeLider";
 export interface Visibilidad {
   /** Las personas cuyos registros se ven (siempre incluye a quien consulta). */
   usuarioIds: string[];
+  /** Quien consulta (solo en los perfiles que tienen «lo suyo»): el IPERC lo deja abrir también a quien debe firmarlo. */
+  yoId?: string;
   /** Las unidades cuyos registros se ven, aunque los haya hecho otra persona. */
   equipoIds: number[];
   /** En las órdenes cuenta solo a quién están asignadas, no quién las abrió. */
@@ -47,12 +49,18 @@ export async function visibilidadDe(
   usuario: { id: string; rol: string }
 ): Promise<Visibilidad | null> {
   if (usuario.rol === "mecanico") {
-    return { usuarioIds: [usuario.id], equipoIds: [], soloAsignadas: true };
+    return { usuarioIds: [usuario.id], equipoIds: [], soloAsignadas: true, yoId: usuario.id };
   }
-  if (usuario.rol === "conductor_mina") return { usuarioIds: [usuario.id], equipoIds: [] };
+  if (usuario.rol === "conductor_mina") {
+    return { usuarioIds: [usuario.id], equipoIds: [], yoId: usuario.id };
+  }
   if (esLider(usuario.rol)) {
     const alcance = await alcanceDelLider(client, tenantId, usuario.id);
-    return { usuarioIds: [usuario.id, ...alcance.personas], equipoIds: alcance.equipos };
+    return {
+      usuarioIds: [usuario.id, ...alcance.personas],
+      equipoIds: alcance.equipos,
+      yoId: usuario.id,
+    };
   }
   return null;
 }

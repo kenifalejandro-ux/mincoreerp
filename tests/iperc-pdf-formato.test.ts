@@ -161,6 +161,30 @@ describe("PDF del IPERC con el formato de la mina", () => {
     expect(hojasDe(conSupervisor)).toBe(2);
   });
 
+  it("imprime a los compañeros que firmaron en los renglones 2 a 20, y no más de 19", async () => {
+    const png = dataUrl(pngValido());
+    const autor = { metodo: "dibujada" as const, firmado_en: new Date(), firma_png: png };
+    const compas = (n: number) =>
+      Array.from({ length: n }, (_, k) => ({
+        nombre: `Compañero ${k + 1}`,
+        metodo: "dibujada" as const,
+        firmado_en: new Date(),
+        firma_png: png,
+      }));
+    const imagenes = (b: Buffer) => (b.toString("latin1").match(/\/Subtype \/Image/g) ?? []).length;
+    const solo = await pdfDeIpercFormato(iperc(1), "E", autor);
+    const porFirma = imagenes(solo);
+    const con3 = await pdfDeIpercFormato(iperc(1), "E", autor, null, compas(3));
+    expect(imagenes(con3)).toBe(porFirma * 4);
+    // Con la fila de la derecha también (renglones 11 a 20): 19 compañeros llenan los 20 renglones.
+    const con19 = await pdfDeIpercFormato(iperc(1), "E", autor, null, compas(19));
+    expect(imagenes(con19)).toBe(porFirma * 20);
+    // Sobran: el formato no tiene más renglones, se imprimen 19 y no se desborda a otra hoja.
+    const con25 = await pdfDeIpercFormato(iperc(1), "E", autor, null, compas(25));
+    expect(imagenes(con25)).toBe(porFirma * 20);
+    expect(hojasDe(con25)).toBe(2);
+  });
+
   it("si no está aprobado, no imprime la firma ni lo que escribió el supervisor", async () => {
     const png = dataUrl(pngValido());
     const pdf = await pdfDeIpercFormato(

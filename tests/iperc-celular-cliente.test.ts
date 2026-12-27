@@ -1,7 +1,12 @@
 // El IPERC del celular (#771), la parte sin pantalla: cuándo se puede enviar y qué se manda.
 import { describe, it, expect } from "vitest";
 
-import { GRUPO_PETAR, gruposAResponder } from "../client/src/components/iperc/formatoSic013";
+import {
+  GRUPO_PETAR,
+  GRUPOS_SIEMPRE,
+  gruposAResponder,
+  type Verificacion,
+} from "../client/src/components/iperc/formatoSic013";
 import {
   DATOS_VACIOS,
   cuerpoDelIperc,
@@ -10,6 +15,13 @@ import {
   puedeEnviarIperc,
   type TareaParaLlenar,
 } from "../client/src/components/iperc/ipercCelular";
+import {
+  confirmarLosDemas,
+  grupoConfirmado,
+  grupoSinConfirmar,
+  losQueAplican,
+  tocarConcepto,
+} from "../client/src/components/iperc/llenadoConductor";
 
 const tarea: TareaParaLlenar = {
   id: 7,
@@ -197,5 +209,46 @@ describe("estadoDelIperc", () => {
       color: "g",
     });
     expect(estadoDelIperc({ estado: "rechazado", firmada_en: null }).color).toBe("r");
+  });
+});
+
+describe("el llenado corto del conductor de mina", () => {
+  const grupo = (id: string) => GRUPOS_SIEMPRE.find((g) => g.id === id)!;
+  const riesgos = grupo("riesgos_criticos");
+  const epp = grupo("epp");
+  const SI_NO = {
+    orden_limpieza: TODO_SI.orden_limpieza,
+    herramientas_equipos: TODO_SI.herramientas_equipos,
+  };
+
+  it("tocar no responde por él lo que no tocó: hasta confirmar no se puede enviar", () => {
+    let v: Verificacion = tocarConcepto(SI_NO, riesgos, "equipos_moviles_pesados");
+    v = confirmarLosDemas(tocarConcepto(v, epp, "casco"), epp);
+    expect(v.riesgos_criticos).toEqual({ equipos_moviles_pesados: true });
+    expect(grupoSinConfirmar(v)?.id).toBe("riesgos_criticos");
+    expect(puedeEnviarIperc(tarea, DATOS, { 1: true, 2: true }, v)).toBe(false);
+
+    v = confirmarLosDemas(v, riesgos);
+    expect(grupoSinConfirmar(v)).toBeUndefined();
+    expect(puedeEnviarIperc(tarea, DATOS, { 1: true, 2: true }, v)).toBe(true);
+  });
+
+  it("al confirmar, cada concepto del formato queda con su Sí o su No", () => {
+    const v = confirmarLosDemas(tocarConcepto({}, epp, "guantes"), epp);
+    expect(Object.keys(v.epp)).toHaveLength(15);
+    expect(Object.entries(v.epp).filter(([, sí]) => sí)).toEqual([["guantes", true]]);
+    expect(losQueAplican(v, epp).map((c) => c.texto)).toEqual(["Guantes"]);
+  });
+
+  it("desmarcar antes de confirmar vuelve a «sin responder»; después de confirmar es un No", () => {
+    const antes = tocarConcepto(tocarConcepto({}, epp, "casco"), epp, "casco");
+    expect(antes.epp).toEqual({});
+    const despues = tocarConcepto(
+      confirmarLosDemas(tocarConcepto({}, epp, "casco"), epp),
+      epp,
+      "casco"
+    );
+    expect(despues.epp.casco).toBe(false);
+    expect(grupoConfirmado(despues, epp)).toBe(true);
   });
 });

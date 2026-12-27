@@ -66,7 +66,7 @@ describe("Unidad asignada en Mi jornada", () => {
       .send({
         configuraciones: MODULOS.map((m) => ({
           modulo: m.id,
-          estado: ["checklists", "fatiga", "mantenimiento"].includes(m.id)
+          estado: ["checklists", "fatiga", "iperc", "mantenimiento"].includes(m.id)
             ? "habilitado"
             : "deshabilitado",
         })),
@@ -115,6 +115,15 @@ describe("Unidad asignada en Mi jornada", () => {
     expect(con.status).toBe(200);
     expect(con.body.data).toEqual({ equipo_id: propia, placa_codigo: "AKM-739" });
     const sin = await sinAsignada.get("/api/erp/checklists/mi-unidad");
+    expect(sin.status).toBe(200);
+    expect(sin.body.data).toBeNull();
+  });
+
+  it("el IPERC tiene su propia ruta para la unidad asignada: no depende de Checklists (#771)", async () => {
+    const con = await conAsignada.get("/api/erp/iperc/mi-unidad");
+    expect(con.status, JSON.stringify(con.body)).toBe(200);
+    expect(con.body.data).toEqual({ equipo_id: propia, placa_codigo: "AKM-739" });
+    const sin = await sinAsignada.get("/api/erp/iperc/mi-unidad");
     expect(sin.status).toBe(200);
     expect(sin.body.data).toBeNull();
   });

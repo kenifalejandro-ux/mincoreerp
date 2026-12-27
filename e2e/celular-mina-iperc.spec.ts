@@ -1,10 +1,10 @@
 /** e2e/celular-mina-iperc.spec.ts
  *
  * El IPERC en el celular del conductor y del líder de mina (#771, 393 px), en una empresa con IPERC, Checklists y Firmas:
- *  1. El conductor entra por «IPERC» (su llenado), elige la tarea de una línea base aprobada, responde cada peligro, envía
- *     y firma. No se envía con un peligro sin responder.
+ *  1. El conductor entra por «IPERC» (su llenado corto: solo lo que le corresponde, con lugar y unidad puestos), elige la
+ *     tarea de una línea base aprobada, responde cada peligro, envía y firma. No se envía con algo sin responder.
  *  2. Sin señal: el IPERC queda en el teléfono, se envía al volver la red y la firma queda pendiente en «Mis IPERC».
- *  3. El líder tiene su llenado («Mi IPERC») y «Por aprobar» con la pantalla de siempre.
+ *  3. El líder tiene su llenado («Mi IPERC», el completo) y «Por aprobar» con la pantalla de siempre.
  */
 import { test, expect, type Page } from "@playwright/test";
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
@@ -27,9 +27,14 @@ async function dibujarFirma(page: Page) {
 async function empresaConTarea(
   page: Page,
   request: Parameters<typeof crearEmpresaSola>[0],
-  etiqueta: string
+  etiqueta: string,
+  otrosModulos: string[] = []
 ) {
-  const empresa = await crearEmpresaSola(request, ["iperc", "checklists", "firmas"], etiqueta);
+  const empresa = await crearEmpresaSola(
+    request,
+    ["iperc", "checklists", "firmas", ...otrosModulos],
+    etiqueta
+  );
   await entrarPorPrimeraVez(page, empresa, page.getByRole("button", { name: "IPERC" }).first());
   const base = await page.request.post("/api/erp/iperc/lineas-base", {
     data: {
@@ -78,7 +83,8 @@ async function irAIperc(page: Page) {
 
 const dialogo = (page: Page) => page.getByRole("dialog", { name: "IPERC continuo" });
 
-async function llenarHastaRevisar(page: Page) {
+/** El llenado completo: el del líder. */
+async function llenarComoLider(page: Page) {
   const d = dialogo(page);
   await page.getByRole("button", { name: "Llenar IPERC" }).click();
   await d.getByRole("button", { name: /Carguío y transporte/ }).click();
@@ -131,14 +137,86 @@ async function llenarHastaRevisar(page: Page) {
   await expect(d.getByText("Orden y limpieza: Otros (Luz del pasadizo) · No")).toBeVisible();
 }
 
+/** El llenado corto: el conductor de mina llena solo lo que le corresponde. */
+async function llenarComoConductor(page: Page, unidad = "") {
+  const d = dialogo(page);
+  await page.getByRole("button", { name: "Llenar IPERC" }).click();
+  await d.getByRole("button", { name: /Carguío y transporte/ }).click();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+  // Lugar y unidad salen puestos y se pueden cambiar; PETS, orden de trabajo, herramientas y materiales no son suyos.
+  await expect(d.getByRole("heading", { name: "Datos del trabajo" })).toBeVisible();
+  await expect(d.getByLabel("Lugar", { exact: true })).toHaveValue("Cantera");
+  await expect(d.getByLabel("Unidad", { exact: true })).toHaveValue(unidad);
+  await expect(d.getByRole("textbox")).toHaveCount(2);
+  await d.getByLabel("Lugar", { exact: true }).fill("Cantera Norte");
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("Elige la clasificación");
+  await d.getByRole("button", { name: "Rutinaria", exact: true }).click();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("requiere PETAR");
+  await d
+    .getByRole("group", { name: "¿Requiere PETAR?" })
+    .getByRole("button", { name: "No" })
+    .click();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+  // Los peligros se responden siempre, uno por uno.
+  await d.getByRole("button", { name: "Comprendo y cumpliré: Caída de rocas" }).click();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("Falta un peligro por responder");
+  await d.getByRole("button", { name: "Comprendo y cumpliré: Vía resbaladiza" }).click();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+  // Riesgos críticos y EPP: toca los que aplican y confirma los demás. Sin confirmar no se avanza.
+  await expect(d.getByRole("heading", { name: "Verificaciones" })).toBeVisible();
+  const riesgos = d.getByRole("region", { name: "Riesgos críticos" });
+  const epp = d.getByRole("region", { name: "Verificación del EPP" });
+  await expect(d.getByRole("button", { pressed: true })).toHaveCount(0);
+  await riesgos.getByRole("button", { name: "Operación de equipos móviles pesados" }).click();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("Riesgos críticos");
+  await riesgos.getByRole("button", { name: /Los demás no aplican/ }).click();
+  await epp.getByRole("button", { name: "Casco" }).click();
+  await epp.getByRole("button", { name: "Lentes de seguridad" }).click();
+  await epp.getByRole("button", { name: /Los demás no aplican/ }).click();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
+
+  // Orden y limpieza, herramientas y equipos: Sí o No, como están hoy.
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("Faltan 8 verificaciones por responder");
+  for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
+  await d.getByRole("button", { name: "Tachos de basura: No" }).click();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+  await expect(d.getByRole("heading", { name: "Revisa y envía" })).toBeVisible();
+  await expect(d.getByText("Verificación del EPP: Casco, Lentes de seguridad")).toBeVisible();
+  await expect(d.getByText("Orden y limpieza: Tachos de basura · No")).toBeVisible();
+}
+
+/** Registra en Flota una unidad a nombre de la persona (solo ahí se asigna conductor): es la que le sale puesta. */
+async function asignarUnidad(page: Page, persona: { dni: string; nombre: string }, placa: string) {
+  const r = await page.request.post("/api/erp/equipos", {
+    data: {
+      placa_codigo: placa,
+      tipo: "VOLQUETE",
+      tipo_medidor: "horometro",
+      conductor_nombre: persona.nombre,
+      conductor_dni: persona.dni,
+    },
+  });
+  expect(r.status(), await r.text()).toBe(201);
+}
+
 test("el conductor llena su IPERC desde una línea base aprobada, responde cada peligro y firma @celular", async ({
   page,
   request,
   browser,
 }) => {
   test.setTimeout(240_000);
-  const empresa = await empresaConTarea(page, request, "ipercel");
+  const empresa = await empresaConTarea(page, request, "ipercel", ["flota"]);
   const persona = await crearPersonaDeMina(page, "conductor_mina", "91");
+  await asignarUnidad(page, persona, "VQ-901");
   const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, persona, {
     viewport: VIEWPORT,
   });
@@ -149,12 +227,19 @@ test("el conductor llena su IPERC desde una línea base aprobada, responde cada 
     // No es la pantalla de escritorio: no hay líneas base ni aprobación.
     await expect(pagina.getByText("Línea Base")).toHaveCount(0);
 
-    await llenarHastaRevisar(pagina);
+    // En la oficina, la lista de IPERC está abierta desde antes y todavía vacía.
+    await page.getByRole("button", { name: "IPERC" }).first().click();
+    await expect(page.getByRole("button", { name: "Nuevo IPERC" })).toBeVisible();
+    await expect(page.getByText("Cantera")).toHaveCount(0);
+
+    await llenarComoConductor(pagina, "VQ-901");
     const d = dialogo(pagina);
     await d.getByRole("button", { name: "Enviar IPERC" }).click();
     await expect(d.getByRole("heading", { name: "IPERC enviado" })).toBeVisible({
       timeout: 20_000,
     });
+    // En vivo: aparece en la oficina sin recargar (15 s: antes del repaso de cada minuto).
+    await expect(page.getByText("Cantera").first()).toBeVisible({ timeout: 15_000 });
     await dibujarFirma(pagina);
     await d.getByRole("button", { name: "Guardar firma dibujada" }).click();
     await expect(d.getByText("La firma quedó guardada.")).toBeVisible({ timeout: 20_000 });
@@ -164,6 +249,8 @@ test("el conductor llena su IPERC desde una línea base aprobada, responde cada 
     await d.getByRole("button", { name: "Terminar" }).click();
 
     await expect(pagina.getByText("Esperando aprobación")).toBeVisible({ timeout: 20_000 });
+    // Cada conductor llena y firma el suyo: no elige a nadie más.
+    await expect(pagina.getByRole("button", { name: /¿Quién firma\?/ })).toHaveCount(0);
 
     // Vista previa del PDF en el celular: las dos hojas del formato, pintadas, y de ahí se descarga el mismo archivo.
     await pagina.getByRole("button", { name: /Ver el PDF del IPERC/ }).click();
@@ -252,19 +339,29 @@ test("el conductor llena su IPERC desde una línea base aprobada, responde cada 
     expect(detalle.items.every((i: { comprendido: boolean }) => i.comprendido)).toBe(true);
     // La cabecera y las verificaciones del formato llegaron completas.
     expect(detalle).toMatchObject({
-      lugar: "Cantera",
-      clasificacion: "no_rutinaria",
-      pets: "PETS-OP-12",
+      lugar: "Cantera Norte",
+      clasificacion: "rutinaria",
+      equipos_usados: "VQ-901",
+      pets: null,
+      orden_trabajo: null,
       requiere_petar: false,
     });
-    expect(detalle.verificacion.epp).toMatchObject({ casco: true, arnes: false });
+    expect(detalle.verificacion.epp).toMatchObject({ casco: true, lentes: true, arnes: false });
+    expect(Object.keys(detalle.verificacion.epp)).toHaveLength(15);
     expect(Object.keys(detalle.verificacion.riesgos_criticos)).toHaveLength(16);
     expect(detalle.verificacion.orden_limpieza).toMatchObject({
       pisos_sin_charcos: true,
-      otros: false,
+      tachos_basura: false,
     });
-    expect(detalle.verificacion_otros).toEqual({ orden_limpieza: "Luz del pasadizo" });
     expect(Object.keys(detalle.verificacion)).not.toContain("petar");
+
+    // En vivo: lo rechazan y el conductor lo ve en su lista sin recargar la página.
+    const rechazo = await page.request.patch(`/api/erp/iperc/${fila.id}/estado`, {
+      data: { estado: "rechazado" },
+    });
+    expect(rechazo.status(), await rechazo.text()).toBe(200);
+    await expect(pagina.getByText("Rechazado")).toBeVisible({ timeout: 15_000 });
+    await expect(pagina.getByText("Esperando aprobación")).toHaveCount(0);
   } finally {
     await contexto.close();
   }
@@ -276,8 +373,9 @@ test("sin señal el IPERC queda en el teléfono, llega al volver la red y la fir
   browser,
 }) => {
   test.setTimeout(300_000);
-  const empresa = await empresaConTarea(page, request, "ipercof");
+  const empresa = await empresaConTarea(page, request, "ipercof", ["flota"]);
   const persona = await crearPersonaDeMina(page, "conductor_mina", "90");
+  await asignarUnidad(page, persona, "VQ-900");
   const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, persona, {
     viewport: VIEWPORT,
   });
@@ -288,7 +386,7 @@ test("sin señal el IPERC queda en el teléfono, llega al volver la red y la fir
       timeout: 20_000,
     });
     await contexto.setOffline(true);
-    await llenarHastaRevisar(pagina);
+    await llenarComoConductor(pagina, "VQ-900");
     const d = dialogo(pagina);
     await d.getByRole("button", { name: "Enviar IPERC" }).click();
     await expect(d.getByRole("heading", { name: "Guardado en tu teléfono" })).toBeVisible({
@@ -312,7 +410,9 @@ test("sin señal el IPERC queda en el teléfono, llega al volver la red y la fir
     await pagina.getByRole("button", { name: "Firmar" }).click();
     await dibujarFirma(pagina);
     await pagina.getByRole("button", { name: "Guardar firma dibujada" }).click();
-    await expect(pagina.getByText("La firma quedó guardada.")).toBeVisible({ timeout: 20_000 });
+    // Al firmar, el estado cambia solo.
+    await expect(pagina.getByText("Esperando aprobación")).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByText("Falta tu firma")).toHaveCount(0);
   } finally {
     await contexto.close();
   }
@@ -332,12 +432,17 @@ test("el líder tiene su llenado y «Por aprobar» @celular", async ({ page, req
       "true"
     );
     await expect(pagina.getByRole("button", { name: "Llenar IPERC" })).toBeVisible();
-    await llenarHastaRevisar(pagina);
+    await llenarComoLider(pagina);
     await dialogo(pagina).getByRole("button", { name: "Enviar IPERC" }).click();
     await expect(dialogo(pagina).getByRole("heading", { name: "IPERC enviado" })).toBeVisible({
       timeout: 20_000,
     });
     await dialogo(pagina).getByRole("button", { name: "Terminar" }).click();
+    const lista = await page.request.get("/api/erp/iperc?pageSize=10");
+    const fila = ((await lista.json()).data as { id: number }[])[0];
+    const detalle = await (await page.request.get(`/api/erp/iperc/${fila.id}`)).json();
+    expect(detalle).toMatchObject({ clasificacion: "no_rutinaria", pets: "PETS-OP-12" });
+    expect(detalle.verificacion_otros).toEqual({ orden_limpieza: "Luz del pasadizo" });
 
     await pagina.getByRole("tab", { name: "Por aprobar" }).click();
     await expect(pagina.getByRole("tab", { name: "Por aprobar" })).toHaveAttribute(
@@ -377,17 +482,18 @@ test("si la tarea requiere PETAR, la verificación pide también cuáles de los 
     await d.getByRole("button", { name: "Comprendo y cumpliré: Vía resbaladiza" }).click();
     await d.getByRole("button", { name: "Siguiente", exact: true }).click();
 
-    // 39 de siempre + 8 de PETAR (su «Otros:» es opcional)
-    await expect(d.getByText("0 de 47 respondidas")).toBeVisible();
+    await d.getByRole("button", { name: "Ninguno aplica: Riesgos críticos" }).click();
+    await d.getByRole("button", { name: "Ninguno aplica: Verificación del EPP" }).click();
+    await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+    // 8 de siempre + 8 de PETAR (su «Otros:» es opcional)
+    await expect(d.getByRole("alert")).toContainText("Faltan 16 verificaciones por responder");
     await expect(
       d.getByRole("region", { name: "PETAR requerido" }).getByRole("listitem")
     ).toHaveCount(9);
     for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
-    await expect(d.getByText("47 de 47 respondidas")).toBeVisible();
     // El «Otros:» de PETAR también es opcional y se escribe: queda guardado con su texto.
     await d.getByLabel("Otros (PETAR requerido): escribe cuál").fill("Trabajo en techo");
     await d.getByRole("button", { name: "Otros (PETAR requerido): Sí" }).click();
-    await expect(d.getByText("48 de 48 respondidas")).toBeVisible();
     await d.getByRole("button", { name: "Siguiente", exact: true }).click();
     await d.getByRole("button", { name: "Enviar IPERC" }).click();
     await expect(d.getByRole("heading", { name: "IPERC enviado" })).toBeVisible({
@@ -402,5 +508,98 @@ test("si la tarea requiere PETAR, la verificación pide también cuáles de los 
     expect(detalle.verificacion_otros).toEqual({ petar: "Trabajo en techo" });
   } finally {
     await contexto.close();
+  }
+});
+
+test("el líder que llenó el IPERC elige quién firma y el compañero lo firma desde su celular @celular", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const empresa = await empresaConTarea(page, request, "ipercfi");
+  const autor = await crearPersonaDeMina(page, "leader_mina", "93");
+  const companero = await crearPersonaDeMina(page, "conductor_mina", "94");
+  const ventanaAutor = await entrarEnVentanaAparte(browser, empresa.tenantSlug, autor, {
+    viewport: VIEWPORT,
+  });
+  const ventanaCompanero = await entrarEnVentanaAparte(browser, empresa.tenantSlug, companero, {
+    viewport: VIEWPORT,
+  });
+  const a = ventanaAutor.pagina;
+  const c = ventanaCompanero.pagina;
+  try {
+    // El compañero todavía no tiene nada por firmar.
+    await irAIperc(c);
+    await expect(c.getByRole("heading", { name: "IPERC", exact: true })).toBeVisible();
+    await expect(c.getByRole("heading", { name: "Por firmar" })).toHaveCount(0);
+
+    // El autor llena, envía y firma el suyo.
+    await irAIperc(a);
+    await llenarComoLider(a);
+    const d = dialogo(a);
+    await d.getByRole("button", { name: "Enviar IPERC" }).click();
+    await expect(d.getByRole("heading", { name: "IPERC enviado" })).toBeVisible({
+      timeout: 20_000,
+    });
+    await dibujarFirma(a);
+    await d.getByRole("button", { name: "Guardar firma dibujada" }).click();
+    await expect(d.getByText("La firma quedó guardada.")).toBeVisible({ timeout: 20_000 });
+    await d.getByRole("button", { name: "Terminar" }).click();
+    await expect(a.getByText("Esperando aprobación")).toBeVisible({ timeout: 20_000 });
+
+    // Elige a su compañero (no se ofrece a sí mismo).
+    await a.getByRole("button", { name: /¿Quién firma\?/ }).click();
+    const eleccion = a.getByRole("dialog", { name: "¿Quién firma el IPERC?" });
+    await expect(eleccion.getByRole("checkbox", { name: companero.nombre })).toBeVisible({
+      timeout: 20_000,
+    });
+    await expect(eleccion.getByRole("checkbox", { name: autor.nombre })).toHaveCount(0);
+    await eleccion.getByRole("checkbox", { name: companero.nombre }).click();
+    await expect(eleccion.getByRole("checkbox", { name: companero.nombre })).toHaveAttribute(
+      "aria-checked",
+      "true"
+    );
+    await expect(eleccion.getByText("1 de 19 elegidos")).toBeVisible();
+    expect(await a.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
+    await eleccion.getByRole("button", { name: "Guardar" }).click();
+    await expect(eleccion).toHaveCount(0);
+
+    // El compañero lo ve en «Por firmar» (al entrar de nuevo, la lista se lee otra vez).
+    await c.reload();
+    await irAIperc(c);
+    await expect(c.getByRole("heading", { name: "Por firmar" })).toBeVisible({ timeout: 30_000 });
+    await expect(c.getByText(new RegExp(`Lo llenó ${autor.nombre}`))).toBeVisible();
+    expect(await c.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
+
+    // Antes de firmar, abre el PDF del IPERC (aunque no sea suyo): las dos hojas del formato.
+    await c.getByRole("button", { name: /Ver el PDF del IPERC/ }).click();
+    const vista = c.getByRole("dialog", { name: /Vista previa: IPERC/ });
+    await expect(vista.locator("canvas")).toHaveCount(2, { timeout: 30_000 });
+    await vista.getByRole("button", { name: "Cerrar la vista previa" }).click();
+
+    // Firma con su propia cuenta: ya no le queda nada por firmar.
+    await c.getByRole("button", { name: /^Firmar/ }).click();
+    await dibujarFirma(c);
+    await c.getByRole("button", { name: "Guardar firma dibujada" }).click();
+    await expect(c.getByRole("heading", { name: "Por firmar" })).toHaveCount(0, {
+      timeout: 20_000,
+    });
+
+    // El autor ve quién firmó: al abrir la lista, su compañero aparece con «Ya firmó».
+    await a.reload();
+    await irAIperc(a);
+    await a.getByRole("button", { name: /¿Quién firma\?/ }).click();
+    await expect(
+      a
+        .getByRole("dialog", { name: "¿Quién firma el IPERC?" })
+        .getByRole("checkbox", { name: companero.nombre })
+    ).toBeDisabled({ timeout: 20_000 });
+    await expect(
+      a.getByRole("dialog", { name: "¿Quién firma el IPERC?" }).getByText("Ya firmó")
+    ).toBeVisible();
+  } finally {
+    await ventanaAutor.contexto.close();
+    await ventanaCompanero.contexto.close();
   }
 });

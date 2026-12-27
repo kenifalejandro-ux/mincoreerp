@@ -16,6 +16,7 @@ import type {
   CrearIpercInput,
   CambiarEstadoIpercInput,
   CrearLineaBaseInput,
+  ElegirFirmantesInput,
   ReevaluarLineaBaseInput,
 } from "../../server/schemas/iperc.schema";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
@@ -61,10 +62,50 @@ export const IpercController = {
         res.status(404).json({ message: "IPERC no encontrado" });
         return;
       }
-      res.json(iperc);
+      // A quiénes se les pidió firmar y quiénes ya firmaron (quien lo llenó los ve para saber a quién falta).
+      const firmantes = await withTenant(tenantId, (client) =>
+        IpercService.firmantesDe(client, tenantId, iperc.id)
+      );
+      res.json({ ...iperc, firmantes });
     } catch {
       res.status(500).json({ message: "Error al obtener IPERC" });
     }
+  },
+
+  /** Los compañeros a quienes se les puede pedir la firma (la lista que elige quien llena el IPERC). */
+  async firmantesPosibles(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const data = await withTenant(tenantId, (client) =>
+      IpercService.firmantesPosibles(client, tenantId, req.usuario!.id)
+    );
+    res.json({ data });
+  },
+
+  /** Los IPERC donde piden la firma de quien consulta y todavía no firmó («Por firmar» del celular). */
+  async porFirmar(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const data = await withTenant(tenantId, (client) =>
+      IpercService.porFirmar(client, tenantId, req.usuario!.id)
+    );
+    res.json({ data });
+  },
+
+  /** Quien llenó el IPERC elige quiénes lo firman (hasta 19, renglones 2 a 20 del formato). */
+  async elegirFirmantes(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const id = Number(req.params.id);
+    const { usuario_ids } = req.validatedBody as ElegirFirmantesInput;
+    const data = await withTenant(tenantId, (client) =>
+      IpercService.elegirFirmantes(client, tenantId, req.usuario!, id, usuario_ids)
+    );
+    await registrarAuditoria({
+      accion: "iperc.elegir_firmantes",
+      tenantId,
+      usuarioId: req.usuario!.id,
+      detalle: { ipercId: id, firmantes: usuario_ids.length },
+      contexto: contextoAuditoriaModulo(req),
+    });
+    res.json({ data });
   },
 
   async crear(req: Request, res: Response) {

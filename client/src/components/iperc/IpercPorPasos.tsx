@@ -5,6 +5,7 @@
 // Los peligros y controles salen de la línea base que el supervisor aprobó: la persona no los escribe ni se le marcan.
 // Se llena también SIN señal: la línea base viaja guardada en el teléfono, el `cliente_uuid` se fija al abrir y el POST
 // entra a la cola (apiFetch responde 202). La firma se pide al enviar; sin señal queda pendiente en «Mis IPERC».
+// Cada perfil llena lo suyo: el conductor de mina tiene un llenado corto (ver llenadoConductor.ts); el líder, el completo.
 import { ArrowLeft, Check, X } from "lucide-react";
 import { useState } from "react";
 
@@ -28,10 +29,21 @@ import {
   type DatosDelTrabajo,
   type TareaParaLlenar,
 } from "./ipercCelular";
+import {
+  confirmarLosDemas,
+  grupoSinConfirmar,
+  indicacionDelGrupo,
+  llenadoCortoEsNuevo,
+  losQueAplican,
+  marcarLlenadoCortoVisto,
+  tocarConcepto,
+} from "./llenadoConductor";
+import TocarLosQueAplican from "./TocarLosQueAplican";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import FirmaDigital from "../firmas/FirmaDigital";
+import { unidadAsignadaGuardada } from "../jornada/unidadAsignada";
 
 type Paso = "tarea" | "datos" | "peligros" | "verificacion" | "revisar" | "enviado";
 const ORDEN: Paso[] = ["tarea", "datos", "peligros", "verificacion", "revisar", "enviado"];
@@ -41,6 +53,9 @@ const campo =
 const etiqueta = "text-xs font-bold uppercase text-slate-500";
 const boton =
   "min-h-[52px] flex-1 rounded-2xl bg-[#BADC1E] text-base font-bold text-[#0A1014] disabled:opacity-50";
+
+const INDICACION_SI_NO =
+  "Responde Sí o No en cada una. Si algo no está en regla, marca No: así queda registrado.";
 
 export default function IpercPorPasos({
   tareas,
@@ -54,12 +69,16 @@ export default function IpercPorPasos({
 }) {
   const { usuario } = useAuth();
   const puedeFirmar = tieneModulo(usuario, "firmas");
+  const esConductor = usuario?.rol === "conductor_mina";
+  const [esNuevo] = useState(llenadoCortoEsNuevo);
   const [paso, setPaso] = useState<Paso>("tarea");
   const [tareaId, setTareaId] = useState<number | null>(tareas.length === 1 ? tareas[0].id : null);
-  const [datos, setDatos] = useState<DatosDelTrabajo>({
+  const [datos, setDatos] = useState<DatosDelTrabajo>(() => ({
     ...DATOS_VACIOS,
     lugar: tareas.length === 1 ? (tareas[0].area_frente ?? "") : "",
-  });
+    // El equipo del conductor es su unidad: sale puesta la que tiene asignada y la puede cambiar.
+    equipos: esConductor ? (unidadAsignadaGuardada(usuario?.id)?.placa_codigo ?? "") : "",
+  }));
   const [comprendidos, setComprendidos] = useState<Comprendidos>({});
   const [verificacion, setVerificacion] = useState<Verificacion>({});
   // Lo escrito en las líneas «Otros:» del formato (grupo → texto).
@@ -74,6 +93,10 @@ export default function IpercPorPasos({
 
   const tarea = tareas.find((t) => t.id === tareaId) ?? null;
   const progreso = ORDEN.indexOf(paso);
+  // Los grupos que se responden Sí o No uno por uno: para el conductor, los que no son de «tocar los que aplican».
+  const gruposSiNo = gruposAResponder(datos.requierePetar).filter(
+    (g) => !esConductor || !indicacionDelGrupo(g.id)
+  );
 
   const elegirTarea = (id: number) => {
     const t = tareas.find((x) => x.id === id);
@@ -103,10 +126,16 @@ export default function IpercPorPasos({
       return setPaso("datos");
     }
     if (paso === "datos") {
-      if (!datos.lugar.trim()) return setProblema("Escribe el lugar o frente.");
+      if (!datos.lugar.trim()) {
+        return setProblema(esConductor ? "Escribe el lugar." : "Escribe el lugar o frente.");
+      }
       if (datos.clasificacion === "") return setProblema("Elige la clasificación de la tarea.");
       if (datos.requierePetar === null) {
-        return setProblema("Responde si además del PETS requiere PETAR.");
+        return setProblema(
+          esConductor
+            ? "Responde si tu tarea requiere PETAR."
+            : "Responde si además del PETS requiere PETAR."
+        );
       }
       return setPaso("peligros");
     }
@@ -122,6 +151,12 @@ export default function IpercPorPasos({
       return setPaso("verificacion");
     }
     if (paso === "verificacion") {
+      const sinConfirmar = esConductor ? grupoSinConfirmar(verificacion) : undefined;
+      if (sinConfirmar) {
+        return setProblema(
+          `En «${sinConfirmar.titulo}», toca los que aplican y confirma los demás.`
+        );
+      }
       const faltan = faltanPorVerificar(verificacion, datos.requierePetar, otros);
       if (faltan > 0) {
         return setProblema(
@@ -248,7 +283,7 @@ export default function IpercPorPasos({
             <h2 className="text-xl font-bold">Datos del trabajo</h2>
             <div className="space-y-1">
               <label htmlFor="iperc-lugar" className={etiqueta}>
-                Lugar o frente de trabajo
+                {esConductor ? "Lugar" : "Lugar o frente de trabajo"}
               </label>
               <input
                 id="iperc-lugar"
@@ -259,6 +294,15 @@ export default function IpercPorPasos({
                 onChange={(e) => poner("lugar", e.target.value)}
               />
             </div>
+            {esConductor && (
+              <CampoOpcional
+                id="iperc-unidad"
+                titulo="Unidad"
+                valor={datos.equipos}
+                max={300}
+                onChange={(v) => poner("equipos", v)}
+              />
+            )}
             <div className="space-y-1">
               <p className={etiqueta}>Clasificación de la tarea</p>
               <div
@@ -277,21 +321,19 @@ export default function IpercPorPasos({
                 ))}
               </div>
             </div>
-            <div className="space-y-1">
-              <label htmlFor="iperc-pets" className={etiqueta}>
-                PETS (si aplica)
-              </label>
-              <input
+            {!esConductor && (
+              <CampoOpcional
                 id="iperc-pets"
-                type="text"
-                maxLength={200}
-                className={campo}
-                value={datos.pets}
-                onChange={(e) => poner("pets", e.target.value)}
+                titulo="PETS (si aplica)"
+                valor={datos.pets}
+                max={200}
+                onChange={(v) => poner("pets", v)}
               />
-            </div>
+            )}
             <div className="space-y-1">
-              <p className={etiqueta}>Además del PETS, ¿requiere PETAR?</p>
+              <p className={etiqueta}>
+                {esConductor ? "¿Tu tarea requiere PETAR?" : "Además del PETS, ¿requiere PETAR?"}
+              </p>
               <div className="grid grid-cols-2 gap-2" role="group" aria-label="¿Requiere PETAR?">
                 <BotonDeOpcion
                   marcado={datos.requierePetar === true}
@@ -307,34 +349,38 @@ export default function IpercPorPasos({
                 </BotonDeOpcion>
               </div>
             </div>
-            <CampoOpcional
-              id="iperc-ot"
-              titulo="Orden de trabajo (si aplica)"
-              valor={datos.ordenTrabajo}
-              max={100}
-              onChange={(v) => poner("ordenTrabajo", v)}
-            />
-            <CampoOpcional
-              id="iperc-equipos"
-              titulo="Equipos (si aplica)"
-              valor={datos.equipos}
-              max={300}
-              onChange={(v) => poner("equipos", v)}
-            />
-            <CampoOpcional
-              id="iperc-herramientas"
-              titulo="Herramientas manuales o eléctricas (si aplica)"
-              valor={datos.herramientas}
-              max={300}
-              onChange={(v) => poner("herramientas", v)}
-            />
-            <CampoOpcional
-              id="iperc-materiales"
-              titulo="Materiales o productos químicos (si aplica)"
-              valor={datos.materiales}
-              max={300}
-              onChange={(v) => poner("materiales", v)}
-            />
+            {!esConductor && (
+              <>
+                <CampoOpcional
+                  id="iperc-ot"
+                  titulo="Orden de trabajo (si aplica)"
+                  valor={datos.ordenTrabajo}
+                  max={100}
+                  onChange={(v) => poner("ordenTrabajo", v)}
+                />
+                <CampoOpcional
+                  id="iperc-equipos"
+                  titulo="Equipos (si aplica)"
+                  valor={datos.equipos}
+                  max={300}
+                  onChange={(v) => poner("equipos", v)}
+                />
+                <CampoOpcional
+                  id="iperc-herramientas"
+                  titulo="Herramientas manuales o eléctricas (si aplica)"
+                  valor={datos.herramientas}
+                  max={300}
+                  onChange={(v) => poner("herramientas", v)}
+                />
+                <CampoOpcional
+                  id="iperc-materiales"
+                  titulo="Materiales o productos químicos (si aplica)"
+                  valor={datos.materiales}
+                  max={300}
+                  onChange={(v) => poner("materiales", v)}
+                />
+              </>
+            )}
           </>
         )}
 
@@ -383,17 +429,39 @@ export default function IpercPorPasos({
 
         {paso === "verificacion" && (
           <>
-            <p className={etiqueta}>
-              {totalPorVerificar(datos.requierePetar, otros) -
-                faltanPorVerificar(verificacion, datos.requierePetar, otros)}{" "}
-              de {totalPorVerificar(datos.requierePetar, otros)} respondidas
-            </p>
-            <h2 className="text-xl font-bold">Verificaciones</h2>
-            <p className="text-sm text-slate-600">
-              Responde Sí o No en cada una. Si algo no está en regla, marca No: así queda
-              registrado.
-            </p>
-            {gruposAResponder(datos.requierePetar).map((g) => (
+            {!esConductor && (
+              <p className={etiqueta}>
+                {totalPorVerificar(datos.requierePetar, otros) -
+                  faltanPorVerificar(verificacion, datos.requierePetar, otros)}{" "}
+                de {totalPorVerificar(datos.requierePetar, otros)} respondidas
+              </p>
+            )}
+            <h2 className="flex items-center text-xl font-bold">
+              Verificaciones
+              {esConductor && esNuevo && (
+                <span className="ml-1.5 rounded-full bg-sky-500 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                  Nuevo
+                </span>
+              )}
+            </h2>
+            {!esConductor && <p className="text-sm text-slate-600">{INDICACION_SI_NO}</p>}
+            {esConductor &&
+              gruposAResponder(datos.requierePetar)
+                .filter((g) => indicacionDelGrupo(g.id))
+                .map((g) => (
+                  <TocarLosQueAplican
+                    key={g.id}
+                    grupo={g}
+                    verificacion={verificacion}
+                    onTocar={(id) => setVerificacion((v) => tocarConcepto(v, g, id))}
+                    onConfirmar={() => {
+                      marcarLlenadoCortoVisto();
+                      setVerificacion((v) => confirmarLosDemas(v, g));
+                    }}
+                  />
+                ))}
+            {esConductor && <p className="text-sm text-slate-600">{INDICACION_SI_NO}</p>}
+            {gruposSiNo.map((g) => (
               <section key={g.id} aria-label={g.titulo} className="space-y-2">
                 <h3 className="text-sm font-bold uppercase text-slate-500">{g.titulo}</h3>
                 <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
@@ -457,7 +525,21 @@ export default function IpercPorPasos({
                 {tarea.items.length}{" "}
                 {tarea.items.length === 1 ? "peligro comprendido" : "peligros comprendidos"}
               </p>
-              {gruposAResponder(datos.requierePetar).flatMap((g) =>
+              {esConductor && datos.equipos.trim() && (
+                <p className="text-sm text-slate-600">Unidad: {datos.equipos.trim()}</p>
+              )}
+              {esConductor &&
+                gruposAResponder(datos.requierePetar)
+                  .filter((g) => indicacionDelGrupo(g.id))
+                  .map((g) => (
+                    <p key={g.id} className="text-sm text-slate-600">
+                      {g.titulo}:{" "}
+                      {losQueAplican(verificacion, g)
+                        .map((c) => c.texto)
+                        .join(", ") || "ninguno aplica"}
+                    </p>
+                  ))}
+              {gruposSiNo.flatMap((g) =>
                 g.id === "petar"
                   ? []
                   : g.conceptos
