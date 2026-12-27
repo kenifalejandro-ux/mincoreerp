@@ -143,6 +143,35 @@ describe("PDF del IPERC con el formato de la mina", () => {
     expect(con.toString("latin1")).toContain("/Subtype /Image");
   });
 
+  it("imprime la firma, la observación y la medida correctiva de quien aprobó", async () => {
+    const png = dataUrl(pngValido());
+    const autor = { metodo: "dibujada" as const, firmado_en: new Date(), firma_png: png };
+    const sinSupervisor = await pdfDeIpercFormato(iperc(1), "E", autor);
+    const conSupervisor = await pdfDeIpercFormato(
+      iperc(1, { observacion_supervisor: "Revisar el talud", medida_correctiva: "Colocar cinta" }),
+      "E",
+      autor,
+      { metodo: "dibujada", firmado_en: new Date(), firma_png: png }
+    );
+    const imagenes = (b: Buffer) => (b.toString("latin1").match(/\/Subtype \/Image/g) ?? []).length;
+    // La firma del supervisor va en DOS sitios: «Supervisor que autoriza» (cara 1) y la tabla de supervisores (cara 2).
+    // (una firma con transparencia ocupa dos objetos de imagen: la imagen y su máscara; con una sola firma, `porFirma`)
+    const porFirma = imagenes(sinSupervisor);
+    expect(imagenes(conSupervisor)).toBe(porFirma * 3);
+    expect(hojasDe(conSupervisor)).toBe(2);
+  });
+
+  it("si no está aprobado, no imprime la firma ni lo que escribió el supervisor", async () => {
+    const png = dataUrl(pngValido());
+    const pdf = await pdfDeIpercFormato(
+      iperc(1, { estado: "borrador", observacion_supervisor: "No debe salir" }),
+      "E",
+      null,
+      { metodo: "dibujada", firmado_en: new Date(), firma_png: png }
+    );
+    expect(pdf.toString("latin1")).not.toContain("/Subtype /Image");
+  });
+
   it("una firma corrupta no cuelga la descarga: en su lugar va el texto", async () => {
     const buena = pngValido();
     // la cabecera es válida (es lo único que se mira al guardarla) pero el contenido está cortado

@@ -59,7 +59,7 @@ router.get(
   "/:id(\\d{1,9})/pdf",
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
-    const { fila, empresa, firma } = await withTenant(tenantId, async (client) => {
+    const { fila, empresa, firma, firmaSupervisor } = await withTenant(tenantId, async (client) => {
       const fila = await IpercService.getById(
         client,
         tenantId,
@@ -74,12 +74,17 @@ router.get(
           fila?.formato_version && fila.usuario_id
             ? await IpercService.firmaDelAutor(client, tenantId, fila.id, fila.usuario_id)
             : null,
+        // La de quien aprobó: va junto a su nombre en «Supervisor que autoriza».
+        firmaSupervisor:
+          fila?.formato_version && fila.estado === "aprobado" && fila.aprobado_por
+            ? await IpercService.firmaDelAutor(client, tenantId, fila.id, fila.aprobado_por)
+            : null,
       };
     });
     if (!fila) throw new AppError(404, "IPERC no encontrado");
     // Con hoja del formato (los IPERC llenados con el 5×5) se imprime igual que el papel; los anteriores, el resumen.
     const pdf = fila.formato_version
-      ? await pdfDeIpercFormato(fila as IpercParaPdf, empresa, firma)
+      ? await pdfDeIpercFormato(fila as IpercParaPdf, empresa, firma, firmaSupervisor)
       : await pdfDeIperc(fila as IpercParaPdf, empresa);
     enviarPdf(res, pdf, `iperc-${req.params.id}.pdf`);
   })

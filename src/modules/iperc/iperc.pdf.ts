@@ -45,6 +45,9 @@ export interface IpercParaPdf {
   linea_base_proceso?: string | null;
   /** Con qué hoja del formato se llenó (ej. «FOR-SIG-SIC-013 v2.0»); null = anterior al formato de dos caras. */
   formato_version?: string | null;
+  /** Lo que escribió quien aprobó (opcional). */
+  observacion_supervisor?: string | null;
+  medida_correctiva?: string | null;
   usuario_nombre: string;
   estado: string;
   aprobado_por_nombre?: string | null;

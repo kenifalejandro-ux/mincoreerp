@@ -3,12 +3,13 @@ import { Check, ChevronLeft, ChevronRight, Eye, Plus, Trash2, X } from "lucide-r
 import { Suspense, lazy, useState, useEffect, useCallback } from "react";
 
 import { puedeAprobarIperc } from "./aprobacionIperc";
+import AprobarIperc from "./AprobarIperc";
 import EvaluacionDeRiesgo from "./EvaluacionDeRiesgo";
 import { EVALUACION_VACIA, type EvaluacionMarcada } from "./evaluacionMarcada";
 import ReevaluarLineaBase from "./ReevaluarLineaBase";
 import { useAuth } from "../../context/AuthContext";
 import { esLider } from "../../modules/rolesDeLider";
-import { tieneUnidades } from "../../modules/tieneModulo";
+import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
 import { opcionesDeUnidad } from "../comunes/opcionesDeUnidad";
@@ -196,6 +197,8 @@ export default function IpercView() {
   // El resumen que se muestra al terminar el llenado (#756), con su botón de descargar en PDF.
   // El IPERC cuyo PDF se está viendo en la vista previa (con su ícono para descargarlo).
   const [verPdf, setVerPdf] = useState<number | null>(null);
+  // El IPERC que se está aprobando: quien aprueba firma y puede dejar una observación (#771).
+  const [aprobando, setAprobando] = useState<Iperc | null>(null);
   const [registrado, setRegistrado] = useState<{
     id: number;
     tipo: string;
@@ -567,7 +570,7 @@ export default function IpercView() {
                         {puedeAprobarIperc(usuario, i, puedeEscribir) && (
                           <>
                             <button
-                              onClick={() => handleCambiarEstadoIperc(i.id, "aprobado")}
+                              onClick={() => setAprobando(i)}
                               className="flex items-center gap-1 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50 rounded-lg"
                               title="Aprobar"
                             >
@@ -735,6 +738,18 @@ export default function IpercView() {
       )}
 
       {/* Resumen al terminar el llenado (#756) */}
+      {aprobando && (
+        <AprobarIperc
+          iperc={aprobando}
+          conFirma={tieneModulo(usuario, "firmas")}
+          onCerrar={() => setAprobando(null)}
+          onAprobado={() => {
+            setAprobando(null);
+            cargarIpercs(cursorIpercs);
+          }}
+        />
+      )}
+
       {verPdf !== null && (
         <Suspense fallback={null}>
           <VistaPreviaPdf

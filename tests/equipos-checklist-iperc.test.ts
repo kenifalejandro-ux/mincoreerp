@@ -123,6 +123,20 @@ describe("equipos + checklist de pre-uso + IPERC continuo", () => {
       .send({ estado: "aprobado" });
     expect(intentoOperador.status).toBe(403);
 
+    // Quien aprueba firma (la empresa tiene firmas): sin su firma, no.
+    const sinFirma = await agentAdmin
+      .patch(`/api/erp/iperc/${ipercId}/estado`)
+      .send({ estado: "aprobado" });
+    expect(sinFirma.status).toBe(409);
+    const firma = await agentAdmin
+      .post(`/api/erp/firmas/registros/iperc/${ipercId}/dibujada`)
+      .set("Origin", "http://localhost:5173")
+      .send({
+        firmaPng:
+          "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jEA0AAAAASUVORK5CYII=",
+      });
+    expect(firma.status, JSON.stringify(firma.body)).toBeLessThan(300);
+
     const aprobacionAdmin = await agentAdmin
       .patch(`/api/erp/iperc/${ipercId}/estado`)
       .send({ estado: "aprobado" });

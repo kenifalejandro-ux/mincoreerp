@@ -34,13 +34,42 @@ async function crearIperc(page: Page, area: string, equipoId: number) {
 
 const fila = (page: Page, texto: string) => page.getByRole("row").filter({ hasText: texto });
 
+async function dibujarFirma(page: Page) {
+  const lienzo = page.locator("canvas#firma-dibujada");
+  await lienzo.scrollIntoViewIfNeeded();
+  const caja = await lienzo.boundingBox();
+  if (!caja) throw new Error("No se ve el área de la firma");
+  await page.mouse.move(caja.x + caja.width * 0.2, caja.y + caja.height * 0.5);
+  await page.mouse.down();
+  await page.mouse.move(caja.x + caja.width * 0.5, caja.y + caja.height * 0.2, { steps: 6 });
+  await page.mouse.move(caja.x + caja.width * 0.8, caja.y + caja.height * 0.7, { steps: 6 });
+  await page.mouse.up();
+}
+
+/** «Aprobar» abre «Aprobar y firmar»: se firma (si la empresa tiene firmas), se puede escribir y se aprueba. */
+async function aprobarFirmando(page: Page, texto: string, observacion?: string) {
+  await fila(page, texto).getByRole("button", { name: "Aprobar" }).click();
+  const d = page.getByRole("dialog", { name: "Aprobar y firmar el IPERC" });
+  await expect(d).toBeVisible();
+  if (observacion) await d.getByLabel(/Observación o recomendación/).fill(observacion);
+  await dibujarFirma(page);
+  await d.getByRole("button", { name: "Guardar firma dibujada" }).click();
+  await expect(d.getByText("La firma quedó guardada.")).toBeVisible({ timeout: 20_000 });
+  await d.getByRole("button", { name: /Aprobar$/ }).click();
+  await expect(d).toHaveCount(0, { timeout: 20_000 });
+}
+
 test("el líder aprueba el IPERC de su unidad y el supervisor SSOMA aprueba cualquiera", async ({
   page,
   request,
   browser,
 }) => {
   test.setTimeout(240_000);
-  const empresa = await crearEmpresaSola(request, ["iperc", "mantenimiento"], "iperc-aprueba");
+  const empresa = await crearEmpresaSola(
+    request,
+    ["iperc", "mantenimiento", "firmas"],
+    "iperc-aprueba"
+  );
   await entrarPorPrimeraVez(page, empresa, page.getByRole("button", { name: "IPERC" }).first());
 
   const m = marca();
@@ -69,7 +98,7 @@ test("el líder aprueba el IPERC de su unidad y el supervisor SSOMA aprueba cual
     await expect(fila(a.pagina, `Frente suyo ${m}`)).toBeVisible({ timeout: 20_000 });
     await expect(fila(a.pagina, `Frente ajeno ${m}`)).toHaveCount(0);
     await expect(a.pagina.getByRole("button", { name: "Nuevo IPERC" })).toHaveCount(0);
-    await fila(a.pagina, `Frente suyo ${m}`).getByRole("button", { name: "Aprobar" }).click();
+    await aprobarFirmando(a.pagina, `Frente suyo ${m}`, "Revisar el talud antes de iniciar");
     await expect(fila(a.pagina, `Frente suyo ${m}`).getByText("aprobado")).toBeVisible({
       timeout: 20_000,
     });
@@ -98,7 +127,7 @@ test("el líder aprueba el IPERC de su unidad y el supervisor SSOMA aprueba cual
     await expect(fila(b.pagina, `Frente suyo ${m}`)).toBeVisible({ timeout: 20_000 });
     await expect(fila(b.pagina, `Frente ajeno ${m}`)).toBeVisible();
     await expect(b.pagina.getByRole("button", { name: "Nuevo IPERC" })).toHaveCount(0);
-    await fila(b.pagina, `Frente ajeno ${m}`).getByRole("button", { name: "Aprobar" }).click();
+    await aprobarFirmando(b.pagina, `Frente ajeno ${m}`);
     await expect(fila(b.pagina, `Frente ajeno ${m}`).getByText("aprobado")).toBeVisible({
       timeout: 20_000,
     });

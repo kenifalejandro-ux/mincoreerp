@@ -74,3 +74,26 @@ export async function veredictoDeAprobacion(
   if (esDeSuGente || esDeSusUnidades) return { permitido: true };
   return { permitido: false, estado: 404, mensaje: "IPERC no encontrado" };
 }
+
+/**
+ * ¿Falta la firma de quien va a APROBAR? Quien autoriza la tarea firma el IPERC: su firma queda impresa junto a su
+ * nombre en el formato. Solo se exige si la empresa tiene el módulo de firmas (sin él nadie puede firmar, y el IPERC
+ * se aprueba como siempre). Rechazar no pide firma.
+ */
+export async function faltaLaFirmaDelAprobador(
+  client: PoolClient,
+  tenantId: string,
+  usuarioId: string,
+  ipercId: number
+): Promise<boolean> {
+  const { rows } = await client.query<{ falta: boolean }>(
+    `SELECT (EXISTS (SELECT 1 FROM ipercs i WHERE i.tenant_id = $1 AND i.id = $3)
+             AND EXISTS (SELECT 1 FROM tenant_modulos tm
+                      WHERE tm.tenant_id = $1 AND tm.modulo = 'firmas' AND tm.estado <> 'deshabilitado')
+             AND NOT EXISTS (SELECT 1 FROM firmas_registros f
+                              WHERE f.tenant_id = $1 AND f.registro_tipo = 'iperc'
+                                AND f.registro_id = $3::text AND f.usuario_id = $2)) AS falta`,
+    [tenantId, usuarioId, ipercId]
+  );
+  return rows[0]?.falta === true;
+}

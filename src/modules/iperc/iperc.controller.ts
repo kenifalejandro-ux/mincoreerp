@@ -20,7 +20,7 @@ import type {
 } from "../../server/schemas/iperc.schema";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { esLider } from "../../server/shared/utils/rolesDeLider";
-import { veredictoDeAprobacion } from "./iperc.aprobacion";
+import { faltaLaFirmaDelAprobador, veredictoDeAprobacion } from "./iperc.aprobacion";
 import { IpercService } from "./iperc.service";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { aniosDeRetencion } from "../../server/services/retencionRegistros.service";
@@ -122,11 +122,27 @@ export const IpercController = {
     try {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
-      const { estado } = req.validatedBody as CambiarEstadoIpercInput;
+      const { estado, observacion, medida_correctiva } =
+        req.validatedBody as CambiarEstadoIpercInput;
       const resultado = await withTenant(tenantId, async (client) => {
         const veredicto = await veredictoDeAprobacion(client, tenantId, req.usuario!, id);
         if (!veredicto.permitido) return veredicto;
-        return IpercService.cambiarEstado(client, tenantId, id, estado, req.usuario!.id);
+        // Quien autoriza la tarea firma el IPERC antes de aprobarlo (si la empresa tiene firmas). El IPERC que no existe
+        // sigue el flujo de siempre (404 más abajo).
+        if (
+          estado === "aprobado" &&
+          (await faltaLaFirmaDelAprobador(client, tenantId, req.usuario!.id, id))
+        ) {
+          return {
+            permitido: false as const,
+            estado: 409 as const,
+            mensaje: "Firma el IPERC antes de aprobarlo: tu firma es la que autoriza la tarea.",
+          };
+        }
+        return IpercService.cambiarEstado(client, tenantId, id, estado, req.usuario!.id, {
+          observacion,
+          medida_correctiva,
+        });
       });
       if ("permitido" in resultado) {
         res.status(resultado.estado).json({ message: resultado.mensaje });

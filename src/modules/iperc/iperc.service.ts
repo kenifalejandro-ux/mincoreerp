@@ -85,9 +85,10 @@ export const IpercService = {
     tenantId: string,
     id: number,
     estado: "aprobado" | "rechazado",
-    aprobadoPor: string
+    aprobadoPor: string,
+    escrito: { observacion?: string; medida_correctiva?: string } = {}
   ) {
-    return IpercRepository.cambiarEstado(client, tenantId, id, estado, aprobadoPor);
+    return IpercRepository.cambiarEstado(client, tenantId, id, estado, aprobadoPor, escrito);
   },
 
   eliminar(client: PoolClient, tenantId: string, id: number) {
