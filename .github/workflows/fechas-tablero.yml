@@ -1,0 +1,72 @@
+name: Fechas del tablero
+
+# Al cerrar un issue como completado, llena «Start date» y «Target date» si están vacías.
+on:
+  issues:
+    types: [closed]
+
+permissions: {}
+
+jobs:
+  fechas:
+    if: github.event.issue.state_reason != 'not_planned'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Poner las fechas que falten
+        env:
+          # Token clásico con el único permiso «project» (el token del repo no llega a tableros personales).
+          GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
+          REPO_OWNER: ${{ github.repository_owner }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          NUMERO: ${{ github.event.issue.number }}
+          CERRADO: ${{ github.event.issue.closed_at }}
+          TABLERO: "3"
+        run: |
+          set -euo pipefail
+          fecha=$(TZ=America/Lima date -d "$CERRADO" +%F)
+
+          item=$(gh api graphql -F owner="$REPO_OWNER" -F repo="$REPO_NAME" -F numero="$NUMERO" -f query='
+            query($owner: String!, $repo: String!, $numero: Int!) {
+              repository(owner: $owner, name: $repo) {
+                issue(number: $numero) {
+                  projectItems(first: 20) {
+                    nodes {
+                      id
+                      project {
+                        id
+                        number
+                        inicio: field(name: "Start date") { ... on ProjectV2Field { id } }
+                        fin: field(name: "Target date") { ... on ProjectV2Field { id } }
+                      }
+                      inicio: fieldValueByName(name: "Start date") { ... on ProjectV2ItemFieldDateValue { date } }
+                      fin: fieldValueByName(name: "Target date") { ... on ProjectV2ItemFieldDateValue { date } }
+                    }
+                  }
+                }
+              }
+            }' | jq -c --argjson n "$TABLERO" '.data.repository.issue.projectItems.nodes[] | select(.project.number == $n)')
+
+          if [ -z "$item" ]; then
+            echo "El issue #$NUMERO no está en el tablero $TABLERO."
+            exit 0
+          fi
+
+          for campo in inicio fin; do
+            if [ -n "$(jq -r ".$campo.date // empty" <<<"$item")" ]; then
+              echo "$campo: ya tenía fecha, no se cambia."
+              continue
+            fi
+            gh api graphql \
+              -f proyecto="$(jq -r .project.id <<<"$item")" \
+              -f item="$(jq -r .id <<<"$item")" \
+              -f campo="$(jq -r ".project.$campo.id" <<<"$item")" \
+              -f fecha="$fecha" \
+              -f query='
+                mutation($proyecto: ID!, $item: ID!, $campo: ID!, $fecha: Date!) {
+                  updateProjectV2ItemFieldValue(input: {projectId: $proyecto, itemId: $item, fieldId: $campo, value: {date: $fecha}}) {
+                    projectV2Item { id }
+                  }
+                }' >/dev/null
+            echo "$campo: $fecha"
+          done
