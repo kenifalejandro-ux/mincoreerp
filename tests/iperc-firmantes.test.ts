@@ -13,7 +13,7 @@ import { describe, it, expect, afterAll, beforeAll } from "vitest";
 import { app, crearTenantDePrueba, borrarTenantDePrueba, dniUnico } from "./helpers";
 import { cabeceraDelCelular } from "./iperc-cabecera-fixture";
 import { MODULOS } from "../src/modules/registry";
-import { closeDatabase } from "../src/server/config/database";
+import { closeDatabase, withTenant } from "../src/server/config/database";
 import { env } from "../src/server/config/env";
 
 const BEARER = `Bearer ${env.platformAdminToken}`;
@@ -284,5 +284,42 @@ describe("Los compañeros firman el IPERC", () => {
     expect((await elegir(autor.ag, id, [c2.id])).status).toBe(200);
     expect((await admin.delete(`${I}/${id}`)).status).toBe(200);
     expect(await porFirmar(c2.ag)).not.toContain(id);
+  });
+
+  // Va al final: restaurar reemplaza los datos de la otra empresa.
+  it("al clonar el respaldo, los firmantes apuntan al IPERC y a las personas copiadas", async () => {
+    const id = await llenar(autor.ag);
+    expect((await elegir(autor.ag, id, [c2.id, c3.id])).status).toBe(200);
+    const firmantes = async (empresa: string) => {
+      const r = await withTenant(empresa, (c) =>
+        c.query<{ iperc_id: number; nombre: string }>(
+          `SELECT fm.iperc_id, u.nombre FROM iperc_firmantes fm
+             JOIN ipercs i ON i.id = fm.iperc_id AND i.tenant_id = fm.tenant_id
+             JOIN usuarios u ON u.id = fm.usuario_id AND u.tenant_id = fm.tenant_id
+            WHERE fm.tenant_id = $1 ORDER BY fm.iperc_id, u.nombre`,
+          [empresa]
+        )
+      );
+      return r.rows;
+    };
+    const originales = await firmantes(tenantId);
+    expect(originales.filter((f) => f.iperc_id === id).map((f) => f.nombre)).toEqual([
+      "Conductor Dos",
+      "Conductor Tres",
+    ]);
+
+    const backup = await request(app)
+      .post(`/api/platform/tenants/${tenantId}/backups`)
+      .set("Authorization", BEARER);
+    expect(backup.status, JSON.stringify(backup.body)).toBe(201);
+    const restaurado = await request(app)
+      .post(`/api/platform/backups/${backup.body.backup.id}/restaurar`)
+      .set("Authorization", BEARER)
+      .send({ targetTenantId: otraEmpresaId, confirmar: true });
+    expect(restaurado.status, JSON.stringify(restaurado.body)).toBe(200);
+
+    const copiados = await firmantes(otraEmpresaId);
+    expect(copiados.map((f) => f.nombre).sort()).toEqual(originales.map((f) => f.nombre).sort());
+    expect(copiados.map((f) => f.iperc_id)).not.toContain(id);
   });
 });

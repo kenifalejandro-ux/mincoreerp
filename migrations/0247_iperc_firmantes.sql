@@ -8,13 +8,15 @@
 -- Esta tabla guarda solo A QUIÉN SE PIDIÓ la firma. Quién firmó ya y cuándo se lee de `firmas_registros`.
 -- Sin clave foránea a `ipercs`: está particionada y su clave es (id, creado_en); `firmas_registros` tampoco la usa.
 CREATE TABLE IF NOT EXISTS iperc_firmantes (
+  -- El respaldo de una empresa restaura cada tabla por su `id` (platformBackup.service.ts).
+  id           SERIAL PRIMARY KEY,
   tenant_id    UUID NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
   iperc_id     INTEGER NOT NULL,
   usuario_id   UUID NOT NULL REFERENCES usuarios(id) ON DELETE CASCADE,
   -- Quién lo agregó a la lista (quien llenó el IPERC, o el administrador).
   agregado_por UUID REFERENCES usuarios(id) ON DELETE SET NULL,
   creado_en    TIMESTAMPTZ NOT NULL DEFAULT now(),
-  PRIMARY KEY (tenant_id, iperc_id, usuario_id)
+  CONSTRAINT iperc_firmantes_una_vez UNIQUE (tenant_id, iperc_id, usuario_id)
 );
 
 -- «Por firmar» de cada persona.
