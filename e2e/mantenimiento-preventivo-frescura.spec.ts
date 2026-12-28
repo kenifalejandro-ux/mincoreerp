@@ -80,12 +80,17 @@ test("«Hoy» pasa solo al día siguiente pasada la medianoche de Lima y se pide
 
   await page.clock.fastForward("05:00");
   await expect(celda(page, dia(1))).toContainText("Hoy");
+  // De domingo a lunes el calendario pasa a la semana nueva y el domingo deja de verse: se vuelve atrás para mirarlo.
+  const domingo = new Date(`${dia()}T00:00:00Z`).getUTCDay() === 0;
+  if (domingo) {
+    await expect(celda(page, dia())).toHaveCount(0);
+    await page.getByRole("button", { name: "Semanas anteriores" }).click();
+  }
   await expect(celda(page, dia())).not.toContainText("Hoy");
   // Los días «pasados» se corren con él.
   await expect(celda(page, dia())).toHaveClass(/slate-50/);
   // Y lo que el servidor calcula contando desde hoy (vencidos, fechas estimadas) se pide otra vez. Si el cambio de día
   // cruza de semana el rango ya cambia por sí solo (domingo → lunes), y eso no prueba nada.
-  const domingo = new Date(`${dia()}T00:00:00Z`).getUTCDay() === 0;
   if (!domingo) {
     await expect
       .configure({ soft: true })
