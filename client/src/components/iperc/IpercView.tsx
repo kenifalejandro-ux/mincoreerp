@@ -6,6 +6,7 @@ import { puedeAprobarIperc } from "./aprobacionIperc";
 import AprobarIperc from "./AprobarIperc";
 import EvaluacionDeRiesgo from "./EvaluacionDeRiesgo";
 import { EVALUACION_VACIA, type EvaluacionMarcada } from "./evaluacionMarcada";
+import { EVENTOS_DE_IPERC, EVENTOS_DE_LINEA_BASE } from "./ipercCelular";
 import ReevaluarLineaBase from "./ReevaluarLineaBase";
 import { useAuth } from "../../context/AuthContext";
 import { esLider } from "../../modules/rolesDeLider";
@@ -14,6 +15,7 @@ import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
 import { opcionesDeUnidad } from "../comunes/opcionesDeUnidad";
 import { SelectorBuscable } from "../comunes/SelectorBuscable";
+import { useEnVivo } from "../comunes/useEnVivo";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 import BotonPdf from "../mantenimiento/BotonPdf";
 import { hoyLima } from "../mantenimiento/hoyLima";
@@ -242,6 +244,7 @@ export default function IpercView() {
     const params = new URLSearchParams({ pageSize: "50" });
     if (cursor !== null) params.set("cursor", String(cursor));
     const res = await apiFetch(`/api/erp/iperc?${params}`);
+    if (!res.ok) return;
     const body = await res.json();
     setIpercs(Array.isArray(body.data) ? body.data : []);
     setCursorIpercs(cursor);
@@ -266,6 +269,7 @@ export default function IpercView() {
 
   const cargarLineasBase = async () => {
     const res = await apiFetch("/api/erp/iperc/lineas-base?page=1&pageSize=50");
+    if (!res.ok) return;
     const body = await res.json();
     setLineasBase(Array.isArray(body.data) ? body.data : []);
   };
@@ -305,6 +309,10 @@ export default function IpercView() {
       }
     });
   }, []);
+
+  // Lo que otra persona llena, aprueba, rechaza o borra se ve sin recargar, en la página en la que está.
+  useEnVivo(EVENTOS_DE_IPERC, () => cargarIpercs(cursorIpercs));
+  useEnVivo(EVENTOS_DE_LINEA_BASE, cargarLineasBase);
 
   // ── IPERC ─────────────────────────────────────────────────────────────
   const handleCrearIperc = async (e: React.FormEvent) => {
@@ -494,6 +502,7 @@ export default function IpercView() {
                   onChange={(e) => e.target.value && setHasta(e.target.value)}
                 />
                 <BotonPdf
+                  enFila
                   etiqueta="Resumen en PDF"
                   onClick={() => descargarResumenDeIpercsPdf(desde, hasta)}
                 />

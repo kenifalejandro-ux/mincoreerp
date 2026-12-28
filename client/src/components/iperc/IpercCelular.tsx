@@ -3,25 +3,40 @@
 // «IPERC» en el menú del conductor y del líder de mina (#771): es SU llenado, no la pantalla de escritorio. Muestra «Llenar
 // IPERC» y la lista de los suyos con su estado y la firma pendiente. Al abrirse lee las líneas base aprobadas: esa lectura
 // la guarda el teléfono, y es lo que permite llenar sin señal.
-import { ChevronRight, Eye } from "lucide-react";
+import { ChevronRight, Eye, Users } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 
+import ElegirFirmantes from "./ElegirFirmantes";
 import {
+  EVENTOS_DE_IPERC,
+  EVENTOS_DE_LINEA_BASE,
   estadoDelIperc,
   leerMisIperc,
+  leerPorFirmar,
   leerTareasParaLlenar,
   type IpercDeLaPersona,
+  type IpercPorFirmar,
   type TareaParaLlenar,
 } from "./ipercCelular";
 import IpercPorPasos from "./IpercPorPasos";
+import { firmantesEsNuevo, marcarFirmantesVistos } from "./novedadFirmantes";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
+import { useEnVivo } from "../comunes/useEnVivo";
 import FirmaDigital from "../firmas/FirmaDigital";
+import { leerUnidadAsignada } from "../jornada/unidadAsignada";
 import { rutaDelPdfDeIperc } from "../mantenimiento/mantenimientoApi";
 
 // pdf.js pesa: se baja solo al abrir una vista previa.
 const VistaPreviaPdf = lazy(() => import("../comunes/VistaPreviaPdf"));
+
+/** La etiqueta celeste «Nuevo» (la misma del ícono de TV). */
+const Nuevo = () => (
+  <span className="ml-1.5 rounded-full bg-sky-500 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+    Nuevo
+  </span>
+);
 
 const COLOR = {
   g: "bg-emerald-100 text-emerald-800",
@@ -38,11 +53,21 @@ const fecha = (iso: string) =>
     minute: "2-digit",
   });
 
+const EVENTOS = [...EVENTOS_DE_IPERC, ...EVENTOS_DE_LINEA_BASE];
+
 export default function IpercCelular() {
   const { usuario } = useAuth();
   const puedeFirmar = tieneModulo(usuario, "firmas");
+  const rol = usuario?.rol;
+  const usuarioId = usuario?.id;
   const [tareas, setTareas] = useState<TareaParaLlenar[] | null>(null);
   const [mis, setMis] = useState<IpercDeLaPersona[] | null>(null);
+  // Los IPERC de los compañeros que esperan MI firma.
+  const [porFirmar, setPorFirmar] = useState<IpercPorFirmar[]>([]);
+  const [firmandoAjeno, setFirmandoAjeno] = useState<number | null>(null);
+  // El IPERC cuyos firmantes se están eligiendo.
+  const [eligiendo, setEligiendo] = useState<IpercDeLaPersona | null>(null);
+  const [esNuevo, setEsNuevo] = useState(firmantesEsNuevo);
   const [error, setError] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [firmando, setFirmando] = useState<number | null>(null);
@@ -50,11 +75,18 @@ export default function IpercCelular() {
   const [verPdf, setVerPdf] = useState<number | null>(null);
 
   const recargar = useCallback(async () => {
-    const [t, m] = await Promise.all([leerTareasParaLlenar(), leerMisIperc()]);
+    const [t, m, p] = await Promise.all([
+      leerTareasParaLlenar(),
+      leerMisIperc(),
+      puedeFirmar ? leerPorFirmar() : Promise.resolve(null),
+      // Queda guardada en el teléfono: el llenado del conductor la propone, también sin señal.
+      rol === "conductor_mina" ? leerUnidadAsignada(usuarioId, "/api/erp/iperc/mi-unidad") : null,
+    ]);
     setTareas(t);
     if (m) setMis(m);
+    if (p) setPorFirmar(p);
     setError(t === null);
-  }, []);
+  }, [puedeFirmar, rol, usuarioId]);
 
   useEffect(() => {
     // Patrón estándar de carga al montar: ver MiJornada.tsx.
@@ -70,6 +102,22 @@ export default function IpercCelular() {
       }),
     [recargar]
   );
+
+  // Si lo aprueban, lo rechazan o cambian las tareas, se ve sin recargar. Mientras está llenando, las tareas no se tocan:
+  // los peligros que ya respondió no pueden cambiar debajo de sus dedos.
+  useEnVivo(EVENTOS, async () => {
+    const [t, m, p] = await Promise.all([
+      abierto ? null : leerTareasParaLlenar(),
+      leerMisIperc(),
+      puedeFirmar ? leerPorFirmar() : null,
+    ]);
+    if (t) {
+      setTareas(t);
+      setError(false);
+    }
+    if (m) setMis(m);
+    if (p) setPorFirmar(p);
+  });
 
   const sinTareas = tareas !== null && tareas.length === 0;
 
@@ -113,6 +161,60 @@ export default function IpercCelular() {
         Llenar IPERC
       </button>
 
+      {porFirmar.length > 0 && (
+        <section aria-labelledby="por-firmar">
+          <h2
+            id="por-firmar"
+            className="mb-2 flex items-center text-xs font-semibold uppercase tracking-widest text-slate-500"
+          >
+            Por firmar
+            {esNuevo && <Nuevo />}
+          </h2>
+          <ul className="divide-y divide-slate-200 overflow-hidden rounded-2xl border border-amber-300 bg-white shadow-sm">
+            {porFirmar.map((p) => (
+              <li key={p.id} className="px-4 py-3 text-sm">
+                <b className="block truncate text-slate-900">{p.area_frente}</b>
+                <span className="text-xs text-slate-500">
+                  Lo llenó {p.autor_nombre} · {fecha(p.creado_en)}
+                </span>
+                <div className="mt-2 flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    aria-label={`Ver el PDF del IPERC ${p.id}`}
+                    onClick={() => setVerPdf(p.id)}
+                    className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-sm font-semibold"
+                  >
+                    <Eye size={16} aria-hidden />
+                    Ver PDF
+                  </button>
+                  <button
+                    type="button"
+                    aria-expanded={firmandoAjeno === p.id}
+                    onClick={() => setFirmandoAjeno(firmandoAjeno === p.id ? null : p.id)}
+                    className="flex min-h-[44px] items-center gap-1 rounded-xl bg-[#BADC1E] px-3 text-sm font-bold text-[#0A1014]"
+                  >
+                    {firmandoAjeno === p.id ? "Ocultar la firma" : "Firmar"}
+                    <ChevronRight size={16} aria-hidden />
+                  </button>
+                </div>
+                {firmandoAjeno === p.id && (
+                  <div className="mt-2">
+                    <FirmaDigital
+                      registroTipo="iperc"
+                      registroId={String(p.id)}
+                      onFirmado={() => {
+                        setFirmandoAjeno(null);
+                        void recargar();
+                      }}
+                    />
+                  </div>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
       <section aria-labelledby="mis-iperc">
         <h2
           id="mis-iperc"
@@ -154,6 +256,22 @@ export default function IpercCelular() {
                         <ChevronRight size={16} aria-hidden />
                       </button>
                     )}
+                    {/* Cada conductor llena el suyo: elegir quién más firma es del líder, que tiene gente a cargo. */}
+                    {puedeFirmar && rol !== "conductor_mina" && i.estado === "borrador" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          marcarFirmantesVistos();
+                          setEsNuevo(false);
+                          setEligiendo(i);
+                        }}
+                        className="flex min-h-[44px] items-center gap-1.5 rounded-xl border border-slate-300 px-3 text-sm font-semibold"
+                      >
+                        <Users size={16} aria-hidden />
+                        ¿Quién firma?
+                        {esNuevo && <Nuevo />}
+                      </button>
+                    )}
                     <button
                       type="button"
                       aria-label={`Ver el PDF del IPERC ${i.id}`}
@@ -166,7 +284,14 @@ export default function IpercCelular() {
                   </div>
                   {falta && puedeFirmar && firmando === i.id && (
                     <div className="mt-2">
-                      <FirmaDigital registroTipo="iperc" registroId={String(i.id)} />
+                      <FirmaDigital
+                        registroTipo="iperc"
+                        registroId={String(i.id)}
+                        onFirmado={() => {
+                          setFirmando(null);
+                          void recargar();
+                        }}
+                      />
                     </div>
                   )}
                 </li>
@@ -186,6 +311,8 @@ export default function IpercCelular() {
           />
         </Suspense>
       )}
+
+      {eligiendo && <ElegirFirmantes iperc={eligiendo} onCerrar={() => setEligiendo(null)} />}
 
       {abierto && tareas && (
         <IpercPorPasos

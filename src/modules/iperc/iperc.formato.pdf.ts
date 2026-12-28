@@ -48,6 +48,14 @@ export interface FirmaParaPdf {
   firma_png: string | null;
 }
 
+/** Un compañero que firmó el IPERC desde su propio celular: va en los renglones 2 a 20 de «Trabajadores». */
+export interface FirmanteParaPdf extends FirmaParaPdf {
+  nombre: string;
+}
+
+/** Los renglones de los trabajadores: del 1 al 20; el 1 es de quien llenó el IPERC. */
+const RENGLONES_DE_TRABAJADORES = 20;
+
 // ─── Colores del Excel ───────────────────────────────────────────────────────
 const NARANJA = "#FFC000";
 const AMARILLO = "#FFFF33";
@@ -375,13 +383,7 @@ function cara1(
   celda(doc, i.area_frente ?? "", 475, 102, 315, 33, { size: 9, unaLinea: true });
   const f = partesDeFechaLima(i.creado_en);
   celda(doc, "FECHA:", 24, 135, 156, 17, { bold: true, size: 8.5, align: "center" });
-  celda(doc, "", 180, 135, 610, 17);
-  lado(`${f.d}`, 540, 135, 90, 17, { size: 9, align: "center" });
-  lado("/", 632, 135, 10, 17, { size: 9 });
-  lado(`${f.m}`, 645, 135, 30, 17, { size: 9, align: "center" });
-  lado("/", 677, 135, 10, 17, { size: 9 });
-  lado(`${f.a}`, 690, 135, 60, 17, { size: 9, align: "center" });
-  lado("dd / mm / aaaa", 180, 135, 120, 17, { size: 8, color: "#555" });
+  celda(doc, `${f.d} / ${f.m} / ${f.a}`, 180, 135, 610, 17, { size: 9 });
 
   const c = i.clasificacion;
   caja(doc, 790, 102, 472, 18);
@@ -698,6 +700,7 @@ function cara2(
   i: IpercParaPdf,
   firma: FirmaParaPdf | null,
   firmaSupervisor: FirmaParaPdf | null,
+  firmantes: FirmanteParaPdf[],
   pagina: number,
   paginas: number
 ) {
@@ -934,6 +937,21 @@ function cara2(
       align: "center",
     });
   }
+  // Los compañeros que firmaron desde su celular, del renglón 2 al 20 (10 a la izquierda, 10 a la derecha).
+  firmantes.slice(0, RENGLONES_DE_TRABAJADORES - 1).forEach((f, n) => {
+    const renglon = n + 1;
+    const derecha = renglon >= 10;
+    const y = 572 + (derecha ? renglon - 10 : renglon) * hr;
+    const [xNombre, wNombre, xFirma, wFirma, xHora, wHora] = derecha
+      ? [708, 255, 1059, 81, 1140, 90]
+      : [91, 260, 467, 131, 598, 88];
+    texto(doc, f.nombre, xNombre, y, wNombre, hr, { size: 8, pad: 4 });
+    dibujarFirma(doc, f, xFirma, y, wFirma, hr);
+    texto(doc, partesDeFechaLima(f.firmado_en).hora, xHora, y, wHora, hr, {
+      size: 8,
+      align: "center",
+    });
+  });
 
   // Supervisores: quien aprobó, con la hora, su medida correctiva (si escribió una) y su firma.
   celda(doc, "Datos de los Supervisores", 75, 773, 1155, 20, {
@@ -986,7 +1004,9 @@ export function pdfDeIpercFormato(
   empresa: string,
   firma: FirmaParaPdf | null,
   /** La firma de quien aprobó: se imprime en «Supervisor que autoriza» y en la tabla de supervisores. */
-  firmaSupervisor: FirmaParaPdf | null = null
+  firmaSupervisor: FirmaParaPdf | null = null,
+  /** Los compañeros que ya firmaron, en el orden en que se les pidió. */
+  firmantes: FirmanteParaPdf[] = []
 ): Promise<Buffer> {
   const formato = FORMATOS[i.formato_version ?? ""];
   if (!formato) {
@@ -1005,7 +1025,7 @@ export function pdfDeIpercFormato(
         impresos += items.length;
       });
       doc.addPage();
-      cara2(doc, i, firma, firmaSupervisor, paginas, paginas);
+      cara2(doc, i, firma, firmaSupervisor, firmantes, paginas, paginas);
     },
     { horizontal: true, margen: 0 }
   );

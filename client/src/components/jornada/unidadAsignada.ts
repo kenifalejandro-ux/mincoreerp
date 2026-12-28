@@ -32,13 +32,14 @@ function guardar(usuarioId: string, unidad: UnidadAsignada | null) {
   }
 }
 
-/** Lee la unidad asignada. `undefined` = no se pudo leer (sin señal): se queda lo que había. `null` = no tiene. */
+/** Lee la unidad asignada, por la ruta del módulo que la pide. `undefined` = no se pudo leer (sin señal): se queda lo que había. `null` = no tiene. */
 export async function leerUnidadAsignada(
-  usuarioId: string | undefined
+  usuarioId: string | undefined,
+  ruta = "/api/erp/checklists/mi-unidad"
 ): Promise<UnidadAsignada | null | undefined> {
   if (!usuarioId) return undefined;
   try {
-    const res = await apiFetch("/api/erp/checklists/mi-unidad");
+    const res = await apiFetch(ruta);
     if (!res.ok) return undefined;
     const cuerpo = await res.json();
     const d = cuerpo?.data;

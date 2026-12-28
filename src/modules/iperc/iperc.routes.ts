@@ -9,11 +9,12 @@ import {
   crearIpercSchema,
   cambiarEstadoIpercSchema,
   crearLineaBaseSchema,
+  elegirFirmantesSchema,
   reevaluarLineaBaseSchema,
 } from "../../server/schemas/iperc.schema";
 import { IpercController } from "./iperc.controller";
 import pdfRouter from "./iperc.pdf.routes";
-import { listarUnidadesParaElegir } from "../equipos/unidadesParaElegir";
+import { listarUnidadesParaElegir, miUnidadAsignada } from "../equipos/unidadesParaElegir";
 
 const router = Router();
 
@@ -51,6 +52,22 @@ router.get("/para-llenar", asyncHandler(IpercController.paraLlenar));
 // Las unidades para elegir en el formulario: vienen del maestro (Flota o Mantenimiento), no de
 // `/api/erp/equipos`. ANTES de "/:id" para que "unidades" no se tome por un id.
 router.get("/unidades", asyncHandler(listarUnidadesParaElegir));
+// La unidad asignada a quien llena: sale puesta en el IPERC del conductor de mina (#771). ANTES de "/:id".
+router.get("/mi-unidad", asyncHandler(miUnidadAsignada));
+
+// Firma de los compañeros (#771, PR 3b). ANTES de "/:id".
+// «Por firmar»: los IPERC donde piden SU firma; lo ve quien trabaja en campo.
+router.get(
+  "/por-firmar",
+  requireRole("conductor_mina", ...ROLES_DE_LIDER),
+  asyncHandler(IpercController.porFirmar)
+);
+// La lista de compañeros entre los que elige quien llena el IPERC.
+router.get(
+  "/firmantes-posibles",
+  requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
+  asyncHandler(IpercController.firmantesPosibles)
+);
 
 // Resúmenes en PDF (#756). ANTES de "/:id".
 router.use(pdfRouter);
@@ -65,6 +82,14 @@ router.post(
   requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
   validate(crearIpercSchema),
   asyncHandler(IpercController.crear)
+);
+
+// Quien llenó el IPERC (o el administrador) elige quiénes deben firmarlo; el servicio comprueba que sea suyo.
+router.put(
+  "/:id/firmantes",
+  requireRole("admin", "conductor_mina", ...ROLES_DE_LIDER),
+  validate(elegirFirmantesSchema),
+  asyncHandler(IpercController.elegirFirmantes)
 );
 
 // Aprobar/rechazar (#728): el administrador, los líderes de mina (solo lo de su alcance y nunca lo suyo) y el

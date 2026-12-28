@@ -1015,9 +1015,15 @@ export const MODULOS: ModuloDefinicion[] = [
         columnasExcluidasAlRestaurar: ["nivel_riesgo"],
         fks: { iperc_id: "ipercs", linea_base_item_id: "iperc_linea_base_items" },
       },
+      {
+        // Sin FK a `ipercs` en la base (está particionada); el respaldo sí la remapea.
+        nombre: "iperc_firmantes",
+        pk: "serial",
+        fks: { iperc_id: "ipercs", usuario_id: "usuarios", agregado_por: "usuarios" },
+      },
     ],
-    // iperc_linea_base_items e iperc_items cascadean desde su padre.
-    raices: ["iperc_lineas_base", "ipercs"],
+    // iperc_linea_base_items e iperc_items cascadean desde su padre; iperc_firmantes no, por eso va aquí.
+    raices: ["iperc_lineas_base", "ipercs", "iperc_firmantes"],
     // Ídem: se cuentan los IPERC, no las líneas base (que son el catálogo
     // de riesgos aprobado, deliberadamente acotado).
     cuota: { tabla: "ipercs", porDefecto: 200_000 },

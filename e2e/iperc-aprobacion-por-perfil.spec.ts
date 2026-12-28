@@ -131,6 +131,12 @@ test("el líder aprueba el IPERC de su unidad y el supervisor SSOMA aprueba cual
     await expect(fila(b.pagina, `Frente ajeno ${m}`).getByText("aprobado")).toBeVisible({
       timeout: 20_000,
     });
+    // El botón del resumen queda a la misma altura que las fechas.
+    const cajaDeFecha = await b.pagina.getByLabel("Resumen hasta").boundingBox();
+    const cajaDelBoton = await b.pagina
+      .getByRole("button", { name: "Resumen en PDF" })
+      .boundingBox();
+    expect(Math.abs(cajaDelBoton!.y - cajaDeFecha!.y)).toBeLessThanOrEqual(1);
     // SSOMA baja el resumen del día (#756).
     const delDia = b.pagina.waitForEvent("download");
     await b.pagina.getByRole("button", { name: "Resumen en PDF" }).click();

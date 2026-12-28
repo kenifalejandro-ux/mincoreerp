@@ -168,3 +168,11 @@ export const cambiarEstadoIpercSchema = z.object({
 });
 
 export type CambiarEstadoIpercInput = z.infer<typeof cambiarEstadoIpercSchema>;
+
+// Los compañeros que deben firmar el IPERC (renglones 2 a 20 del formato; el 1 es quien lo llenó).
+export const MAX_FIRMANTES = 19;
+export const elegirFirmantesSchema = z.object({
+  usuario_ids: z.array(z.string().uuid()).max(MAX_FIRMANTES, `Máximo ${MAX_FIRMANTES} firmantes`),
+});
+
+export type ElegirFirmantesInput = z.infer<typeof elegirFirmantesSchema>;

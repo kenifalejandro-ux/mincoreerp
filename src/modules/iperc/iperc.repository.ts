@@ -10,6 +10,7 @@ import type {
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { columnaVencido, condicionVencido } from "../../server/services/retencionRegistros.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
+import { ROLES_DE_LIDER_SQL } from "../../server/shared/utils/rolesDeLider";
 import { gruposAResponder, type OtrosTextos, type Verificacion } from "./formatoSic013";
 import { VERSION_DE_LA_MATRIZ } from "./matrizRiesgo";
 import { calcularEvaluacion, type Evaluacion5x5 } from "./matrizRiesgo";
@@ -158,7 +159,19 @@ export const IpercRepository = {
     visibilidad: Visibilidad | null = null
   ) {
     const params: (string | number | string[] | number[])[] = [id, tenantId];
-    const suyo = visibilidad ? ` AND ${condicionDeVisibilidad(params, visibilidad)}` : "";
+    let suyo = "";
+    if (visibilidad) {
+      const condicion = condicionDeVisibilidad(params, visibilidad);
+      // Quien debe firmarlo también lo abre (para ver qué firma y descargar el PDF), aunque no sea de su gente.
+      let comoFirmante = "";
+      if (visibilidad.yoId) {
+        params.push(visibilidad.yoId);
+        comoFirmante = ` OR EXISTS (SELECT 1 FROM iperc_firmantes fm
+                          WHERE fm.tenant_id = i.tenant_id AND fm.iperc_id = i.id
+                            AND fm.usuario_id = $${params.length}::uuid)`;
+      }
+      suyo = ` AND (${condicion}${comoFirmante})`;
+    }
     const iperc = await client.query(
       `SELECT i.id, i.tipo, i.fecha, i.turno, i.area_frente, i.equipo_id, e.placa_codigo,
          i.linea_base_id, i.tarea_especifica,
@@ -210,6 +223,113 @@ export const IpercRepository = {
       [tenantId, String(ipercId), usuarioId]
     );
     return r.rows[0] ?? null;
+  },
+
+  /** Los compañeros a quienes se les puede pedir la firma: el personal de campo de la empresa, sin quien consulta. */
+  async firmantesPosibles(client: PoolClient, tenantId: string, yoId: string) {
+    const r = await client.query<{ id: string; nombre: string; rol: string }>(
+      `SELECT id, nombre, rol FROM usuarios
+        WHERE tenant_id = $1 AND activo AND id <> $2 AND rol IN ('conductor_mina', ${ROLES_DE_LIDER_SQL})
+        ORDER BY nombre
+        LIMIT 500`,
+      [tenantId, yoId]
+    );
+    return r.rows;
+  },
+
+  /** A quiénes se les pidió la firma de este IPERC y si ya firmaron. */
+  async firmantesDe(client: PoolClient, tenantId: string, ipercId: number) {
+    const r = await client.query<{ usuario_id: string; nombre: string; firmada_en: Date | null }>(
+      `SELECT fm.usuario_id, u.nombre,
+              (SELECT f.firmado_en FROM firmas_registros f
+                WHERE f.tenant_id = fm.tenant_id AND f.registro_tipo = 'iperc'
+                  AND f.registro_id = fm.iperc_id::text AND f.usuario_id = fm.usuario_id
+                LIMIT 1) AS firmada_en
+         FROM iperc_firmantes fm JOIN usuarios u ON u.id = fm.usuario_id
+        WHERE fm.tenant_id = $1 AND fm.iperc_id = $2
+        ORDER BY fm.creado_en, u.nombre`,
+      [tenantId, ipercId]
+    );
+    return r.rows;
+  },
+
+  /** Los que ya firmaron, con su firma, en el orden en que se pidió: es lo que se imprime en los renglones 2 a 20. */
+  async firmantesParaPdf(client: PoolClient, tenantId: string, ipercId: number) {
+    const r = await client.query<{
+      usuario_id: string;
+      nombre: string;
+      metodo: "webauthn" | "dibujada";
+      firmado_en: Date;
+      firma_png: string | null;
+    }>(
+      `SELECT fm.usuario_id, u.nombre, f.metodo, f.firmado_en, f.evidencia->>'firmaPng' AS firma_png
+         FROM iperc_firmantes fm
+         JOIN usuarios u ON u.id = fm.usuario_id
+         JOIN firmas_registros f ON f.tenant_id = fm.tenant_id AND f.registro_tipo = 'iperc'
+                                AND f.registro_id = fm.iperc_id::text AND f.usuario_id = fm.usuario_id
+        WHERE fm.tenant_id = $1 AND fm.iperc_id = $2
+        ORDER BY fm.creado_en, u.nombre`,
+      [tenantId, ipercId]
+    );
+    return r.rows;
+  },
+
+  /**
+   * Deja la lista de firmantes como la pidió quien llenó el IPERC. Quien ya firmó no se quita (su firma queda en el
+   * registro); los demás sí. Si alguno de los ids no es personal de campo activo de la empresa, no toca nada.
+   */
+  async guardarFirmantes(
+    client: PoolClient,
+    tenantId: string,
+    ipercId: number,
+    autorId: string | null,
+    quienLoPide: string,
+    ids: string[]
+  ): Promise<{ ok: true } | { ok: false; invalidos: string[] }> {
+    const unicos = [...new Set(ids)].filter((id) => id !== autorId);
+    const validos = await client.query<{ id: string }>(
+      `SELECT id FROM usuarios
+        WHERE tenant_id = $1 AND activo AND id = ANY($2::uuid[])
+          AND rol IN ('conductor_mina', ${ROLES_DE_LIDER_SQL})`,
+      [tenantId, unicos]
+    );
+    const bien = new Set(validos.rows.map((v) => v.id));
+    const invalidos = unicos.filter((id) => !bien.has(id));
+    if (invalidos.length > 0) return { ok: false, invalidos };
+
+    await client.query(
+      `DELETE FROM iperc_firmantes fm
+        WHERE fm.tenant_id = $1 AND fm.iperc_id = $2 AND NOT (fm.usuario_id = ANY($3::uuid[]))
+          AND NOT EXISTS (SELECT 1 FROM firmas_registros f
+                           WHERE f.tenant_id = fm.tenant_id AND f.registro_tipo = 'iperc'
+                             AND f.registro_id = fm.iperc_id::text AND f.usuario_id = fm.usuario_id)`,
+      [tenantId, ipercId, unicos]
+    );
+    await client.query(
+      `INSERT INTO iperc_firmantes (tenant_id, iperc_id, usuario_id, agregado_por)
+       SELECT $1, $2, x, $4 FROM unnest($3::uuid[]) AS x
+       ON CONFLICT DO NOTHING`,
+      [tenantId, ipercId, unicos, quienLoPide]
+    );
+    return { ok: true };
+  },
+
+  /** Los IPERC en borrador donde piden SU firma y todavía no firmó. */
+  async porFirmar(client: PoolClient, tenantId: string, usuarioId: string) {
+    const r = await client.query(
+      `SELECT i.id, i.area_frente, i.creado_en, u.nombre AS autor_nombre
+         FROM iperc_firmantes fm
+         JOIN ipercs i ON i.id = fm.iperc_id AND i.tenant_id = fm.tenant_id
+         JOIN usuarios u ON u.id = i.usuario_id
+        WHERE fm.tenant_id = $1 AND fm.usuario_id = $2 AND i.estado = 'borrador'
+          AND NOT EXISTS (SELECT 1 FROM firmas_registros f
+                           WHERE f.tenant_id = fm.tenant_id AND f.registro_tipo = 'iperc'
+                             AND f.registro_id = fm.iperc_id::text AND f.usuario_id = fm.usuario_id)
+        ORDER BY i.creado_en DESC
+        LIMIT 50`,
+      [tenantId, usuarioId]
+    );
+    return r.rows;
   },
 
   async crear(client: PoolClient, tenantId: string, usuarioId: string, data: CrearIpercInput) {
@@ -396,7 +516,14 @@ export const IpercRepository = {
                  usuario_id, estado, creado_en`,
       [id, tenantId]
     );
-    if (result.rows[0]) return { ok: true, fila: result.rows[0] };
+    if (result.rows[0]) {
+      // Sin clave foránea (ipercs está particionada): la lista de firmantes se va con el IPERC.
+      await client.query(`DELETE FROM iperc_firmantes WHERE tenant_id = $1 AND iperc_id = $2`, [
+        tenantId,
+        id,
+      ]);
+      return { ok: true, fila: result.rows[0] };
+    }
 
     const actual = await client.query<{ estado: string }>(
       `SELECT estado FROM ipercs WHERE id = $1 AND tenant_id = $2`,

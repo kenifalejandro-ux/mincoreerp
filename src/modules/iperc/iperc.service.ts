@@ -36,6 +36,59 @@ export const IpercService = {
     return IpercRepository.firmaDelAutor(client, tenantId, ipercId, usuarioId);
   },
 
+  firmantesPosibles(client: PoolClient, tenantId: string, yoId: string) {
+    return IpercRepository.firmantesPosibles(client, tenantId, yoId);
+  },
+
+  firmantesDe(client: PoolClient, tenantId: string, ipercId: number) {
+    return IpercRepository.firmantesDe(client, tenantId, ipercId);
+  },
+
+  firmantesParaPdf(client: PoolClient, tenantId: string, ipercId: number) {
+    return IpercRepository.firmantesParaPdf(client, tenantId, ipercId);
+  },
+
+  porFirmar(client: PoolClient, tenantId: string, usuarioId: string) {
+    return IpercRepository.porFirmar(client, tenantId, usuarioId);
+  },
+
+  /**
+   * Quien llenó el IPERC (o el administrador) elige a los compañeros que deben firmarlo. Solo mientras está en
+   * borrador: «la firma lo cierra», un IPERC aprobado o rechazado no cambia.
+   */
+  async elegirFirmantes(
+    client: PoolClient,
+    tenantId: string,
+    usuario: { id: string; rol: string },
+    ipercId: number,
+    ids: string[]
+  ) {
+    const { rows } = await client.query<{ usuario_id: string | null; estado: string }>(
+      `SELECT usuario_id, estado FROM ipercs WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, ipercId]
+    );
+    const iperc = rows[0];
+    // Si no es suyo, para él no existe (no se revela que el IPERC está).
+    if (!iperc || (usuario.rol !== "admin" && iperc.usuario_id !== usuario.id)) {
+      throw new AppError(404, "IPERC no encontrado");
+    }
+    if (iperc.estado !== "borrador") {
+      throw new AppError(409, "El IPERC ya fue procesado: no se puede cambiar quién lo firma.");
+    }
+    const r = await IpercRepository.guardarFirmantes(
+      client,
+      tenantId,
+      ipercId,
+      iperc.usuario_id,
+      usuario.id,
+      ids
+    );
+    if (!r.ok) {
+      throw new AppError(400, "Alguna de las personas elegidas no puede firmar este IPERC.");
+    }
+    return IpercRepository.firmantesDe(client, tenantId, ipercId);
+  },
+
   rango(
     client: PoolClient,
     tenantId: string,
