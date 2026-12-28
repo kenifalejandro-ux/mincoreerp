@@ -75,6 +75,20 @@ export async function veredictoDeAprobacion(
   return { permitido: false, estado: 404, mensaje: "IPERC no encontrado" };
 }
 
+/** ¿Es un IPERC que no deja salir (#803)? No se aprueba: se rechaza con el motivo y el conductor lo corrige. Es el mismo
+ *  criterio del checklist, donde una falla crítica tampoco se autoriza. */
+export async function impideLaTarea(
+  client: PoolClient,
+  tenantId: string,
+  ipercId: number
+): Promise<boolean> {
+  const { rows } = await client.query<{ salida: string | null }>(
+    `SELECT salida FROM ipercs WHERE tenant_id = $1 AND id = $2 AND estado = 'borrador'`,
+    [tenantId, ipercId]
+  );
+  return rows[0]?.salida === "no_sale";
+}
+
 /**
  * ¿Falta la firma de quien va a APROBAR? Quien autoriza la tarea firma el IPERC: su firma queda impresa junto a su
  * nombre en el formato. Solo se exige si la empresa tiene el módulo de firmas (sin él nadie puede firmar, y el IPERC

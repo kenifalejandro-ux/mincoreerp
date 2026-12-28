@@ -134,9 +134,12 @@ describe("La firma de quien aprueba el IPERC", () => {
 
   it("rechazar no pide firma y no guarda lo escrito", async () => {
     const id = await crearIperc(admin);
-    const r = await admin
-      .patch(`${I}/${id}/estado`)
-      .send({ estado: "rechazado", observacion: "No corresponde", medida_correctiva: "Otra" });
+    const r = await admin.patch(`${I}/${id}/estado`).send({
+      estado: "rechazado",
+      motivo: "Falta un control",
+      observacion: "No corresponde",
+      medida_correctiva: "Otra",
+    });
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     const g = await admin.get(`${I}/${id}`);
     expect(g.body.estado).toBe("rechazado");
@@ -179,7 +182,9 @@ describe("La firma de quien aprueba el IPERC", () => {
       .patch(`${I}/${id}/estado`)
       .send({ estado: "aprobado", observacion: "cambio" });
     expect(otra.status).toBe(409);
-    const rechazo = await admin.patch(`${I}/${id}/estado`).send({ estado: "rechazado" });
+    const rechazo = await admin
+      .patch(`${I}/${id}/estado`)
+      .send({ estado: "rechazado", motivo: "Tarde" });
     expect(rechazo.status).toBe(409);
     expect((await admin.get(`${I}/${id}`)).body.observacion_supervisor).toBeNull();
   });

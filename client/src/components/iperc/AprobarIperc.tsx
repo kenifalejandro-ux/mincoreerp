@@ -11,7 +11,13 @@ import { apiFetch } from "../../services/apiClient";
 import FirmaDigital from "../firmas/FirmaDigital";
 
 interface Props {
-  iperc: { id: number; area_frente: string; usuario_nombre: string };
+  iperc: {
+    id: number;
+    area_frente: string;
+    usuario_nombre: string;
+    /** Lo delicado que marcó el conductor y espera esta confirmación para empezar (#803). */
+    salida_motivos?: string[] | null;
+  };
   /** ¿Se firma? Solo si el módulo de firmas está activo. */
   conFirma: boolean;
   onCerrar: () => void;
@@ -78,6 +84,17 @@ export default function AprobarIperc({ iperc, conFirma, onCerrar, onAprobado }: 
             <X size={18} aria-hidden />
           </button>
         </div>
+
+        {(iperc.salida_motivos ?? []).length > 0 && (
+          <div className="rounded-xl border-l-4 border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
+            <b className="block">{iperc.usuario_nombre} espera tu confirmación para empezar</b>
+            <ul className="mt-1 list-disc pl-4">
+              {iperc.salida_motivos!.map((m) => (
+                <li key={m}>{m}</li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <p className="text-sm text-slate-700">
           Al aprobar, quedas como el supervisor que autoriza esta tarea

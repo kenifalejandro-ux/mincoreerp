@@ -15,13 +15,14 @@ import { publicarEventoTenant } from "../../server/services/realtimeEvents.servi
 import type {
   CrearIpercInput,
   CambiarEstadoIpercInput,
+  CambiarEstadoLineaBaseInput,
   CrearLineaBaseInput,
   ElegirFirmantesInput,
   ReevaluarLineaBaseInput,
 } from "../../server/schemas/iperc.schema";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { esLider } from "../../server/shared/utils/rolesDeLider";
-import { faltaLaFirmaDelAprobador, veredictoDeAprobacion } from "./iperc.aprobacion";
+import { faltaLaFirmaDelAprobador, impideLaTarea, veredictoDeAprobacion } from "./iperc.aprobacion";
 import { IpercService } from "./iperc.service";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { aniosDeRetencion } from "../../server/services/retencionRegistros.service";
@@ -90,6 +91,20 @@ export const IpercController = {
     res.json({ data });
   },
 
+  /** Los IPERC de conductores que esperan la respuesta de quien consulta para empezar, o que no pueden salir (#803). */
+  async porResponder(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const data = await withTenant(tenantId, async (client) =>
+      IpercService.porResponder(
+        client,
+        tenantId,
+        req.usuario!.id,
+        await visibilidadDe(client, tenantId, req.usuario!)
+      )
+    );
+    res.json({ data });
+  },
+
   /** Quien llenó el IPERC elige quiénes lo firman (hasta 19, renglones 2 a 20 del formato). */
   async elegirFirmantes(req: Request, res: Response) {
     const tenantId = getTenantId(req);
@@ -122,7 +137,7 @@ export const IpercController = {
         return;
       }
       const { fila: iperc, creado } = await withTenant(tenantId, (client) =>
-        IpercService.crear(client, tenantId, req.usuario!.id, data)
+        IpercService.crear(client, tenantId, req.usuario!, data)
       );
 
       // Reintento de un envío que ya se había guardado (la respuesta
@@ -163,11 +178,19 @@ export const IpercController = {
     try {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
-      const { estado, observacion, medida_correctiva } =
+      const { estado, observacion, medida_correctiva, motivo } =
         req.validatedBody as CambiarEstadoIpercInput;
       const resultado = await withTenant(tenantId, async (client) => {
         const veredicto = await veredictoDeAprobacion(client, tenantId, req.usuario!, id);
         if (!veredicto.permitido) return veredicto;
+        if (estado === "aprobado" && (await impideLaTarea(client, tenantId, id))) {
+          return {
+            permitido: false as const,
+            estado: 409 as const,
+            mensaje:
+              "Con lo que registró, esta tarea no puede empezar. Recházalo con el motivo para que lo corrija.",
+          };
+        }
         // Quien autoriza la tarea firma el IPERC antes de aprobarlo (si la empresa tiene firmas). El IPERC que no existe
         // sigue el flujo de siempre (404 más abajo).
         if (
@@ -183,6 +206,7 @@ export const IpercController = {
         return IpercService.cambiarEstado(client, tenantId, id, estado, req.usuario!.id, {
           observacion,
           medida_correctiva,
+          motivo,
         });
       });
       if ("permitido" in resultado) {
@@ -215,7 +239,7 @@ export const IpercController = {
         accion: autoaprobado ? "iperc.autoaprobado" : "iperc.cambiar_estado",
         tenantId,
         usuarioId: req.usuario!.id,
-        detalle: { ipercId: id, estado, autoaprobado, rol: req.usuario!.rol },
+        detalle: { ipercId: id, estado, motivo, autoaprobado, rol: req.usuario!.rol },
         contexto: contextoAuditoriaModulo(req),
       });
       await publicarEventoTenant(tenantId, "iperc.estado_cambiado", { ipercId: id, estado });
@@ -373,7 +397,7 @@ export const IpercController = {
     try {
       const tenantId = getTenantId(req);
       const id = Number(req.params.id);
-      const { estado } = req.validatedBody as CambiarEstadoIpercInput;
+      const { estado } = req.validatedBody as CambiarEstadoLineaBaseInput;
       const resultado = await withTenant(tenantId, (client) =>
         IpercService.cambiarEstadoLineaBase(client, tenantId, id, estado, req.usuario!.id)
       );

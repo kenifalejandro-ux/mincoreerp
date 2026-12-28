@@ -73,7 +73,9 @@ describe("aprobación del IPERC por perfil", () => {
     );
 
   const estado = (ag: Agente, id: number, nuevo = "aprobado") =>
-    ag.patch(`${IPERC}/${id}/estado`).send({ estado: nuevo });
+    ag
+      .patch(`${IPERC}/${id}/estado`)
+      .send({ estado: nuevo, motivo: nuevo === "rechazado" ? "Falta un control" : undefined });
 
   beforeAll(async () => {
     const e = await crearTenantDePrueba(PASSWORD);

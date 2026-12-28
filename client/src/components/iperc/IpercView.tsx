@@ -6,7 +6,15 @@ import { puedeAprobarIperc } from "./aprobacionIperc";
 import AprobarIperc from "./AprobarIperc";
 import EvaluacionDeRiesgo from "./EvaluacionDeRiesgo";
 import { EVALUACION_VACIA, type EvaluacionMarcada } from "./evaluacionMarcada";
-import { EVENTOS_DE_IPERC, EVENTOS_DE_LINEA_BASE } from "./ipercCelular";
+import {
+  EVENTOS_DE_IPERC,
+  EVENTOS_DE_LINEA_BASE,
+  leerPorResponder,
+  type IpercQueEspera,
+} from "./ipercCelular";
+import IpercPorResponder from "./IpercPorResponder";
+import { marcarSalidaVista, salidaEsNueva } from "./novedadSalida";
+import RechazarIperc from "./RechazarIperc";
 import ReevaluarLineaBase from "./ReevaluarLineaBase";
 import { useAuth } from "../../context/AuthContext";
 import { esLider } from "../../modules/rolesDeLider";
@@ -39,6 +47,10 @@ interface Iperc {
   usuario_id?: string | null;
   usuario_nombre: string;
   estado: "borrador" | "aprobado" | "rechazado";
+  /** Lo que resultó de las respuestas del conductor de mina (#803). */
+  salida?: "sale" | "espera" | "no_sale" | null;
+  salida_motivos?: string[] | null;
+  motivo_rechazo?: string | null;
   creado_en: string;
   /** Ya cumplió el plazo de conservación de la empresa: solo entonces se puede eliminar un IPERC aprobado. */
   vencido?: boolean;
@@ -200,7 +212,11 @@ export default function IpercView() {
   // El IPERC cuyo PDF se está viendo en la vista previa (con su ícono para descargarlo).
   const [verPdf, setVerPdf] = useState<number | null>(null);
   // El IPERC que se está aprobando: quien aprueba firma y puede dejar una observación (#771).
-  const [aprobando, setAprobando] = useState<Iperc | null>(null);
+  const [aprobando, setAprobando] = useState<Iperc | IpercQueEspera | null>(null);
+  const [rechazando, setRechazando] = useState<Iperc | IpercQueEspera | null>(null);
+  // Los conductores que no pueden empezar sin una respuesta (#803).
+  const [porResponder, setPorResponder] = useState<IpercQueEspera[]>([]);
+  const [salidaNueva, setSalidaNueva] = useState(salidaEsNueva);
   const [registrado, setRegistrado] = useState<{
     id: number;
     tipo: string;
@@ -252,6 +268,12 @@ export default function IpercView() {
     setHayMasIpercs(Boolean(body.pagination?.hasMore));
   };
 
+  const cargarPorResponder = useCallback(async () => {
+    if (!puedeBajarResumen) return;
+    const lista = await leerPorResponder();
+    if (lista) setPorResponder(lista);
+  }, [puedeBajarResumen]);
+
   const handleSiguienteIpercs = () => {
     if (!hayMasIpercs) return;
     setHistorialCursorIpercs((h) => [...h, cursorIpercs]);
@@ -287,9 +309,9 @@ export default function IpercView() {
 
   const cargarTodo = useCallback(async () => {
     setLoading(true);
-    await Promise.all([cargarIpercs(), cargarLineasBase(), cargarEquipos()]);
+    await Promise.all([cargarIpercs(), cargarLineasBase(), cargarEquipos(), cargarPorResponder()]);
     setLoading(false);
-  }, [cargarEquipos]);
+  }, [cargarEquipos, cargarPorResponder]);
 
   useEffect(() => {
     // Patrón estándar de carga al montar (setCargando(true) -> fetch ->
@@ -311,7 +333,9 @@ export default function IpercView() {
   }, []);
 
   // Lo que otra persona llena, aprueba, rechaza o borra se ve sin recargar, en la página en la que está.
-  useEnVivo(EVENTOS_DE_IPERC, () => cargarIpercs(cursorIpercs));
+  useEnVivo(EVENTOS_DE_IPERC, () =>
+    Promise.all([cargarIpercs(cursorIpercs), cargarPorResponder()])
+  );
   useEnVivo(EVENTOS_DE_LINEA_BASE, cargarLineasBase);
 
   // ── IPERC ─────────────────────────────────────────────────────────────
@@ -379,17 +403,14 @@ export default function IpercView() {
     }
   };
 
-  const handleCambiarEstadoIperc = async (id: number, estado: "aprobado" | "rechazado") => {
-    const res = await apiFetch(`/api/erp/iperc/${id}/estado`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ estado }),
-    });
-    if (res.ok) cargarIpercs(cursorIpercs);
-    else {
-      const cuerpo = await res.json().catch(() => ({}));
-      alert(cuerpo.message || "No tienes permiso para cambiar el estado de este IPERC.");
-    }
+  /** Se confirmó o se rechazó: se cierran las ventanas y se vuelven a leer las dos listas. */
+  const alResponder = () => {
+    setAprobando(null);
+    setRechazando(null);
+    marcarSalidaVista();
+    setSalidaNueva(false);
+    void cargarIpercs(cursorIpercs);
+    void cargarPorResponder();
   };
 
   const handleEliminarIperc = async (id: number) => {
@@ -482,6 +503,15 @@ export default function IpercView() {
 
       {subTab === "iperc" && (
         <>
+          {(usuario?.rol !== "admin" || puedeEscribir) && (
+            <IpercPorResponder
+              lista={porResponder}
+              esNuevo={salidaNueva}
+              onConfirmar={setAprobando}
+              onRechazar={setRechazando}
+              onVerPdf={setVerPdf}
+            />
+          )}
           <div className="flex flex-wrap items-start justify-end gap-3 mb-6">
             {puedeBajarResumen && (
               <div className="mr-auto flex flex-wrap items-start gap-2">
@@ -565,6 +595,21 @@ export default function IpercView() {
                             Vencido
                           </span>
                         )}
+                        {i.estado === "borrador" && i.salida && i.salida !== "sale" && (
+                          <span
+                            className={`block max-w-[16rem] whitespace-normal text-xs ${
+                              i.salida === "no_sale" ? "text-red-700" : "text-amber-700"
+                            }`}
+                          >
+                            {i.salida === "no_sale" ? "No sale" : "Espera confirmación"}:{" "}
+                            {(i.salida_motivos ?? []).join(", ")}
+                          </span>
+                        )}
+                        {i.motivo_rechazo && (
+                          <span className="block max-w-[16rem] whitespace-normal break-words text-xs text-slate-500">
+                            {i.motivo_rechazo}
+                          </span>
+                        )}
                       </td>
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-right space-x-1">
                         <button
@@ -578,16 +623,19 @@ export default function IpercView() {
                         </button>
                         {puedeAprobarIperc(usuario, i, puedeEscribir) && (
                           <>
+                            {/* El que no deja salir no se aprueba: se rechaza con el motivo para que lo corrija (#803). */}
+                            {i.salida !== "no_sale" && (
+                              <button
+                                onClick={() => setAprobando(i)}
+                                className="flex items-center gap-1 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50 rounded-lg"
+                                title="Aprobar"
+                              >
+                                <Check className="w-3.5 h-3.5" />
+                                Aprobar
+                              </button>
+                            )}
                             <button
-                              onClick={() => setAprobando(i)}
-                              className="flex items-center gap-1 px-2 py-1 text-xs text-emerald-700 hover:bg-emerald-50 rounded-lg"
-                              title="Aprobar"
-                            >
-                              <Check className="w-3.5 h-3.5" />
-                              Aprobar
-                            </button>
-                            <button
-                              onClick={() => handleCambiarEstadoIperc(i.id, "rechazado")}
+                              onClick={() => setRechazando(i)}
                               className="flex items-center gap-1 px-2 py-1 text-xs text-red-600 hover:bg-red-50 rounded-lg"
                               title="Rechazar"
                             >
@@ -752,10 +800,14 @@ export default function IpercView() {
           iperc={aprobando}
           conFirma={tieneModulo(usuario, "firmas")}
           onCerrar={() => setAprobando(null)}
-          onAprobado={() => {
-            setAprobando(null);
-            cargarIpercs(cursorIpercs);
-          }}
+          onAprobado={alResponder}
+        />
+      )}
+      {rechazando && (
+        <RechazarIperc
+          iperc={rechazando}
+          onCerrar={() => setRechazando(null)}
+          onRechazado={alResponder}
         />
       )}
 

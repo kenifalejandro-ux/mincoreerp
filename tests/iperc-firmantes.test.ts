@@ -321,5 +321,18 @@ describe("Los compañeros firman el IPERC", () => {
     const copiados = await firmantes(otraEmpresaId);
     expect(copiados.map((f) => f.nombre).sort()).toEqual(originales.map((f) => f.nombre).sort());
     expect(copiados.map((f) => f.iperc_id)).not.toContain(id);
+    // Lo que se le dijo al conductor (#803) también se copia: es una lista de textos.
+    const salidas = async (empresa: string) =>
+      (
+        await withTenant(empresa, (c) =>
+          c.query(
+            `SELECT salida, salida_motivos FROM ipercs WHERE tenant_id = $1 AND salida IS NOT NULL ORDER BY id`,
+            [empresa]
+          )
+        )
+      ).rows;
+    const antes = await salidas(tenantId);
+    expect(antes[0].salida_motivos).toContain("Trabajos en altura");
+    expect(await salidas(otraEmpresaId)).toEqual(antes);
   });
 });

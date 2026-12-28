@@ -14,6 +14,7 @@ import { ROLES_DE_LIDER_SQL } from "../../server/shared/utils/rolesDeLider";
 import { gruposAResponder, type OtrosTextos, type Verificacion } from "./formatoSic013";
 import { VERSION_DE_LA_MATRIZ } from "./matrizRiesgo";
 import { calcularEvaluacion, type Evaluacion5x5 } from "./matrizRiesgo";
+import type { Salida } from "./salida";
 
 /** Las columnas de la evaluación del formato de la mina (5×5, inicial y residual). NULL = evaluación vieja (4×4). */
 const EVAL = `prob_inicial, sev_inicial, ranking_inicial, banda_inicial,
@@ -104,7 +105,7 @@ export const IpercRepository = {
         i.linea_base_id, i.tarea_especifica,
         i.usuario_id, u.nombre AS usuario_nombre, i.estado,
         i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en,
-        i.origen, i.iniciado_en,
+        i.origen, i.iniciado_en, i.salida, i.salida_motivos, i.motivo_rechazo,
         (SELECT f.firmado_en FROM firmas_registros f
           WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
             AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id
@@ -181,7 +182,7 @@ export const IpercRepository = {
          i.lugar, i.clasificacion, i.pets, i.requiere_petar, i.orden_trabajo, i.equipos_usados,
          i.herramientas_usadas, i.materiales_usados, i.verificacion, i.verificacion_otros,
          i.formato_version, lb.proceso_actividad AS linea_base_proceso,
-         i.observacion_supervisor, i.medida_correctiva,
+         i.observacion_supervisor, i.medida_correctiva, i.salida, i.salida_motivos, i.motivo_rechazo,
          (SELECT f.firmado_en FROM firmas_registros f
           WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
             AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id
@@ -448,6 +449,53 @@ export const IpercRepository = {
     return { ...iperc.rows[0], items };
   },
 
+  /** Lo que resultó de las respuestas del conductor (ver salida.ts), con lo que se le dijo. */
+  async guardarSalida(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    salida: Salida,
+    motivos: string[]
+  ) {
+    await client.query(
+      `UPDATE ipercs SET salida = $3, salida_motivos = $4::text[] WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, id, salida, motivos]
+    );
+  },
+
+  /**
+   * Los IPERC de conductores de mina que no pueden empezar sin una respuesta: los que esperan confirmación y los que no
+   * dejan salir. Ya firmados por quien los llenó (sin su firma no se deciden) y nunca los de quien consulta. Solo los del
+   * último día, y no los que el conductor ya corrigió llenando otro de la misma tarea: el resto sigue en la lista de siempre.
+   */
+  async porResponder(
+    client: PoolClient,
+    tenantId: string,
+    yoId: string,
+    visibilidad: Visibilidad | null
+  ) {
+    const params: (string | number | string[] | number[] | null)[] = [tenantId, yoId];
+    const suyo = visibilidad ? ` AND ${condicionDeVisibilidad(params, visibilidad)}` : "";
+    const r = await client.query(
+      `SELECT i.id, i.area_frente, i.lugar, i.creado_en, u.nombre AS usuario_nombre, i.salida, i.salida_motivos
+         FROM ipercs i JOIN usuarios u ON u.id = i.usuario_id
+        WHERE i.tenant_id = $1 AND i.estado = 'borrador' AND i.salida IN ('espera', 'no_sale')
+          AND i.creado_en > now() - interval '24 hours'
+          AND i.usuario_id <> $2${suyo}
+          AND NOT EXISTS (SELECT 1 FROM ipercs n
+                           WHERE n.tenant_id = i.tenant_id AND n.usuario_id = i.usuario_id
+                             AND n.linea_base_id = i.linea_base_id AND n.id > i.id
+                             AND n.creado_en > now() - interval '24 hours')
+          AND EXISTS (SELECT 1 FROM firmas_registros f
+                       WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
+                         AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id)
+        ORDER BY i.creado_en
+        LIMIT 50`,
+      params
+    );
+    return r.rows;
+  },
+
   // WHERE ... AND estado = 'borrador' a propósito: sin ese filtro, dos
   // aprobaciones/rechazos que llegan casi al mismo tiempo se pisan en
   // silencio (el segundo UPDATE gana, sin que nadie se entere). Si el
@@ -459,13 +507,13 @@ export const IpercRepository = {
     id: number,
     estado: "aprobado" | "rechazado",
     aprobadoPor: string,
-    /** Lo que escribió quien aprueba; un rechazo no lo guarda. */
-    escrito: { observacion?: string; medida_correctiva?: string } = {}
+    /** Lo que escribió quien aprueba (observación y medida) o quien rechaza (motivo); lo otro no se guarda. */
+    escrito: { observacion?: string; medida_correctiva?: string; motivo?: string } = {}
   ): Promise<ResultadoCambiarEstado> {
     const aprobando = estado === "aprobado";
     const result = await client.query<FilaEstadoCambiado>(
       `UPDATE ipercs SET estado = $1, aprobado_por = $2, aprobado_en = now(),
-              observacion_supervisor = $5, medida_correctiva = $6
+              observacion_supervisor = $5, medida_correctiva = $6, motivo_rechazo = $7
        WHERE id = $3 AND tenant_id = $4 AND estado = 'borrador'
        -- usuario_id (quién lo redactó) viaja de vuelta para poder marcar la
        -- AUTOAPROBACIÓN: que el mismo que evaluó el riesgo sea el que lo
@@ -479,6 +527,7 @@ export const IpercRepository = {
         tenantId,
         (aprobando && escrito.observacion) || null,
         (aprobando && escrito.medida_correctiva) || null,
+        (!aprobando && escrito.motivo) || null,
       ]
     );
     if (result.rows[0]) return { ok: true, fila: result.rows[0] };

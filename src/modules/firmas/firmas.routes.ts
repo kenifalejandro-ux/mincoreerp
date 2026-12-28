@@ -6,6 +6,7 @@ import { z } from "zod";
 import { env } from "../../server/config/env";
 import { getRedis } from "../../server/config/redis";
 import { validate } from "../../server/middleware/validate";
+import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
@@ -154,6 +155,12 @@ function validarOrigen(req: Request, _res: Response, next: NextFunction) {
   }
 }
 
+/** La firma del IPERC se ve en vivo: quien lo aprueba se entera apenas el conductor firma (#803). */
+async function avisarFirma(tenantId: string, referencia: { tipo: string; id: string }) {
+  if (referencia.tipo !== "iperc") return;
+  await publicarEventoTenant(tenantId, "iperc.firmado", { ipercId: Number(referencia.id) });
+}
+
 router.get(
   "/credenciales",
   limitarFirmas,
@@ -225,6 +232,7 @@ router.post(
       body.respuesta as import("@simplewebauthn/server").AuthenticationResponseJSON,
       contextoAuditoriaModulo(req)
     );
+    await avisarFirma(getTenantId(req), obtenerReferencia(req));
     res.status(201).json({ ok: true, ...resultado });
   })
 );
@@ -243,6 +251,7 @@ router.post(
       body.firmaPng,
       contextoAuditoriaModulo(req)
     );
+    await avisarFirma(getTenantId(req), obtenerReferencia(req));
     res.status(201).json({ ok: true, ...resultado });
   })
 );

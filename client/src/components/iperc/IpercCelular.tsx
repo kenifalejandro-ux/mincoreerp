@@ -3,23 +3,28 @@
 // «IPERC» en el menú del conductor y del líder de mina (#771): es SU llenado, no la pantalla de escritorio. Muestra «Llenar
 // IPERC» y la lista de los suyos con su estado y la firma pendiente. Al abrirse lee las líneas base aprobadas: esa lectura
 // la guarda el teléfono, y es lo que permite llenar sin señal.
-import { ChevronRight, Eye, Users } from "lucide-react";
+import { ChevronRight, Eye, PencilLine, Users } from "lucide-react";
 import { Suspense, lazy, useCallback, useEffect, useState } from "react";
 
+import { avisoDeSalida, idsVigentes } from "./avisoDeSalida";
+import CartelDeSalida from "./CartelDeSalida";
 import ElegirFirmantes from "./ElegirFirmantes";
 import {
   EVENTOS_DE_IPERC,
   EVENTOS_DE_LINEA_BASE,
   estadoDelIperc,
   leerMisIperc,
+  leerParaCorregir,
   leerPorFirmar,
   leerTareasParaLlenar,
+  type Correccion,
   type IpercDeLaPersona,
   type IpercPorFirmar,
   type TareaParaLlenar,
 } from "./ipercCelular";
 import IpercPorPasos from "./IpercPorPasos";
 import { firmantesEsNuevo, marcarFirmantesVistos } from "./novedadFirmantes";
+import { marcarSalidaVista, salidaEsNueva } from "./novedadSalida";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
@@ -71,6 +76,15 @@ export default function IpercCelular() {
   const [error, setError] = useState(false);
   const [abierto, setAbierto] = useState(false);
   const [firmando, setFirmando] = useState<number | null>(null);
+  // Corregir uno rechazado o que no deja salir: se abre el llenado con sus respuestas (#803).
+  const [correccion, setCorreccion] = useState<Correccion | null>(null);
+  const [problemaAlCorregir, setProblemaAlCorregir] = useState<{
+    id: number;
+    texto: string;
+  } | null>(null);
+  const [corregirEsNuevo, setCorregirEsNuevo] = useState(salidaEsNueva);
+  // La hora de la última lectura: con ella se sabe qué IPERC son de este turno.
+  const [leidoEn, setLeidoEn] = useState(() => Date.now());
   // El IPERC cuyo PDF se está viendo en la vista previa.
   const [verPdf, setVerPdf] = useState<number | null>(null);
 
@@ -83,6 +97,7 @@ export default function IpercCelular() {
       rol === "conductor_mina" ? leerUnidadAsignada(usuarioId, "/api/erp/iperc/mi-unidad") : null,
     ]);
     setTareas(t);
+    setLeidoEn(Date.now());
     if (m) setMis(m);
     if (p) setPorFirmar(p);
     setError(t === null);
@@ -115,9 +130,27 @@ export default function IpercCelular() {
       setTareas(t);
       setError(false);
     }
+    setLeidoEn(Date.now());
     if (m) setMis(m);
     if (p) setPorFirmar(p);
   });
+
+  const vigentes = idsVigentes(mis ?? [], leidoEn);
+
+  const corregir = async (id: number) => {
+    setProblemaAlCorregir(null);
+    const r = await leerParaCorregir(id, tareas ?? []);
+    if (!r.ok) return setProblemaAlCorregir({ id, texto: r.mensaje });
+    marcarSalidaVista();
+    setCorregirEsNuevo(false);
+    setCorreccion(r.correccion);
+    setAbierto(true);
+  };
+
+  const cerrarLlenado = () => {
+    setAbierto(false);
+    setCorreccion(null);
+  };
 
   const sinTareas = tareas !== null && tareas.length === 0;
 
@@ -231,6 +264,7 @@ export default function IpercCelular() {
             {mis.map((i) => {
               const e = estadoDelIperc(i);
               const falta = i.estado === "borrador" && !i.firmada_en;
+              const aviso = vigentes.has(i.id) ? avisoDeSalida(i, puedeFirmar, fecha) : null;
               return (
                 <li key={i.id} className="px-4 py-3 text-sm">
                   <div className="flex items-center justify-between gap-3">
@@ -244,7 +278,35 @@ export default function IpercCelular() {
                       {e.texto}
                     </span>
                   </div>
+                  {aviso ? (
+                    <div className="mt-2">
+                      <CartelDeSalida aviso={aviso} />
+                    </div>
+                  ) : (
+                    i.estado === "rechazado" &&
+                    i.motivo_rechazo && (
+                      <p className="mt-1 break-words text-sm text-red-800">
+                        {i.aprobado_por_nombre}: {i.motivo_rechazo}
+                      </p>
+                    )
+                  )}
+                  {problemaAlCorregir?.id === i.id && (
+                    <p role="alert" className="mt-2 rounded-xl bg-red-50 p-3 text-sm text-red-800">
+                      {problemaAlCorregir.texto}
+                    </p>
+                  )}
                   <div className="mt-2 flex flex-wrap items-center gap-2">
+                    {aviso?.corregir && (
+                      <button
+                        type="button"
+                        onClick={() => void corregir(i.id)}
+                        className="flex min-h-[44px] items-center gap-1.5 rounded-xl bg-[#BADC1E] px-3 text-sm font-bold text-[#0A1014]"
+                      >
+                        <PencilLine size={16} aria-hidden />
+                        Corregir y volver a llenar
+                        {corregirEsNuevo && <Nuevo />}
+                      </button>
+                    )}
                     {falta && puedeFirmar && (
                       <button
                         type="button"
@@ -317,9 +379,10 @@ export default function IpercCelular() {
       {abierto && tareas && (
         <IpercPorPasos
           tareas={tareas}
-          onCerrar={() => setAbierto(false)}
+          correccion={correccion ?? undefined}
+          onCerrar={cerrarLlenado}
           onTerminado={() => {
-            setAbierto(false);
+            cerrarLlenado();
             void recargar();
           }}
         />
