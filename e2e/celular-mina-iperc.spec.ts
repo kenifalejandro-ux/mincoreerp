@@ -243,12 +243,15 @@ test("el conductor llena su IPERC desde una línea base aprobada, responde cada 
     await dibujarFirma(pagina);
     await d.getByRole("button", { name: "Guardar firma dibujada" }).click();
     await expect(d.getByText("La firma quedó guardada.")).toBeVisible({ timeout: 20_000 });
+    // Nada delicado: empieza al firmar, sin esperar a nadie (#803).
+    await expect(d.getByText("Puedes empezar la tarea")).toBeVisible();
     expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       393
     );
     await d.getByRole("button", { name: "Terminar" }).click();
 
-    await expect(pagina.getByText("Esperando aprobación")).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByText("Puedes empezar la tarea")).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByText("Firmado", { exact: true })).toBeVisible();
     // Cada conductor llena y firma el suyo: no elige a nadie más.
     await expect(pagina.getByRole("button", { name: /¿Quién firma\?/ })).toHaveCount(0);
 
@@ -357,11 +360,14 @@ test("el conductor llena su IPERC desde una línea base aprobada, responde cada 
 
     // En vivo: lo rechazan y el conductor lo ve en su lista sin recargar la página.
     const rechazo = await page.request.patch(`/api/erp/iperc/${fila.id}/estado`, {
-      data: { estado: "rechazado" },
+      data: { estado: "rechazado", motivo: "Falta el cono de seguridad" },
     });
     expect(rechazo.status(), await rechazo.text()).toBe(200);
-    await expect(pagina.getByText("Rechazado")).toBeVisible({ timeout: 15_000 });
-    await expect(pagina.getByText("Esperando aprobación")).toHaveCount(0);
+    await expect(pagina.getByText("Rechazado", { exact: true })).toBeVisible({ timeout: 15_000 });
+    // Ya podía salir: el rechazo le dice que pare, y por qué.
+    await expect(pagina.getByText("Detén la tarea")).toBeVisible();
+    await expect(pagina.getByText("Falta el cono de seguridad")).toBeVisible();
+    await expect(pagina.getByText("Puedes empezar la tarea")).toHaveCount(0);
   } finally {
     await contexto.close();
   }
@@ -392,6 +398,8 @@ test("sin señal el IPERC queda en el teléfono, llega al volver la red y la fir
     await expect(d.getByRole("heading", { name: "Guardado en tu teléfono" })).toBeVisible({
       timeout: 20_000,
     });
+    // Sin señal también sabe en qué está: le falta firmar.
+    await expect(d.getByText("Falta tu firma para empezar")).toBeVisible();
     await contexto.setOffline(false);
     await d.getByRole("button", { name: "Terminar" }).click();
 
@@ -406,12 +414,14 @@ test("sin señal el IPERC queda en el teléfono, llega al volver la red y la fir
         { timeout: 60_000 }
       )
       .toBe(1);
-    await expect(pagina.getByText("Falta tu firma")).toBeVisible({ timeout: 30_000 });
+    await expect(pagina.getByText("Falta tu firma", { exact: true })).toBeVisible({
+      timeout: 30_000,
+    });
     await pagina.getByRole("button", { name: "Firmar" }).click();
     await dibujarFirma(pagina);
     await pagina.getByRole("button", { name: "Guardar firma dibujada" }).click();
     // Al firmar, el estado cambia solo.
-    await expect(pagina.getByText("Esperando aprobación")).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByText("Puedes empezar la tarea")).toBeVisible({ timeout: 20_000 });
     await expect(pagina.getByText("Falta tu firma")).toHaveCount(0);
   } finally {
     await contexto.close();

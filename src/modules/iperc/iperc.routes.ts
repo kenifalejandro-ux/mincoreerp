@@ -8,6 +8,7 @@ import { ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import {
   crearIpercSchema,
   cambiarEstadoIpercSchema,
+  cambiarEstadoLineaBaseSchema,
   crearLineaBaseSchema,
   elegirFirmantesSchema,
   reevaluarLineaBaseSchema,
@@ -37,7 +38,7 @@ router.patch(
 router.patch(
   "/lineas-base/:id/estado",
   requireRole("admin", "supervisor_ssoma"),
-  validate(cambiarEstadoIpercSchema),
+  validate(cambiarEstadoLineaBaseSchema),
   asyncHandler(IpercController.cambiarEstadoLineaBase)
 );
 router.delete(
@@ -67,6 +68,13 @@ router.get(
   "/firmantes-posibles",
   requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
   asyncHandler(IpercController.firmantesPosibles)
+);
+
+// Los que un conductor de mina llenó y no puede empezar sin una respuesta (#803). ANTES de "/:id".
+router.get(
+  "/por-responder",
+  requireRole("admin", "supervisor_ssoma", ...ROLES_DE_LIDER),
+  asyncHandler(IpercController.porResponder)
 );
 
 // Resúmenes en PDF (#756). ANTES de "/:id".

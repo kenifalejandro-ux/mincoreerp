@@ -10,6 +10,7 @@ import {
   type OtrosTextos,
   type Verificacion,
 } from "./formatoSic013";
+import type { Salida } from "./salida";
 import { apiFetch } from "../../services/apiClient";
 
 export interface PeligroParaLlenar {
@@ -42,6 +43,12 @@ export interface IpercDeLaPersona {
   /** Cuándo firmó quien lo llenó; null = la firma está pendiente. */
   firmada_en: string | null;
   linea_base_id: number | null;
+  /** Si el conductor de mina puede empezar, y por qué no (#803). null = no es de un conductor, o es anterior. */
+  salida?: Salida | null;
+  salida_motivos?: string[] | null;
+  motivo_rechazo?: string | null;
+  aprobado_por_nombre?: string | null;
+  aprobado_en?: string | null;
 }
 
 /** Lo que cambia la lista de IPERC o las tareas para llenar: la pantalla los escucha en vivo (ver useEnVivo). */
@@ -49,6 +56,7 @@ export const EVENTOS_DE_IPERC = [
   "iperc.creado",
   "iperc.estado_cambiado",
   "iperc.eliminado",
+  "iperc.firmado",
 ] as const;
 export const EVENTOS_DE_LINEA_BASE = [
   "iperc.linea_base_creada",
@@ -177,15 +185,94 @@ export function cuerpoDelIperc(
 }
 
 /** Cómo se ve el estado de un IPERC para quien lo llenó. */
-export function estadoDelIperc(i: Pick<IpercDeLaPersona, "estado" | "firmada_en">): {
+export function estadoDelIperc(
+  i: Pick<IpercDeLaPersona, "estado" | "firmada_en"> & { salida?: Salida | null }
+): {
   texto: string;
   color: "g" | "a" | "r";
 } {
   if (i.estado === "aprobado") return { texto: "Aprobado", color: "g" };
   if (i.estado === "rechazado") return { texto: "Rechazado", color: "r" };
-  return i.firmada_en
-    ? { texto: "Esperando aprobación", color: "a" }
-    : { texto: "Falta tu firma", color: "a" };
+  if (i.salida === "no_sale") return { texto: "No sale", color: "r" };
+  if (!i.firmada_en) return { texto: "Falta tu firma", color: "a" };
+  if (i.salida === "sale") return { texto: "Firmado", color: "g" };
+  return { texto: "Esperando aprobación", color: "a" };
+}
+
+// ── Corregir un IPERC rechazado o que no deja salir (#803) ───────────────────────────────────────────────────────────
+
+/** Lo que se trae del IPERC anterior para corregirlo. Los peligros NO vienen: se marcan otra vez, y se firma de nuevo. */
+export interface Correccion {
+  deId: number;
+  tareaId: number;
+  datos: DatosDelTrabajo;
+  verificacion: Verificacion;
+  otros: OtrosTextos;
+  /** Qué tiene que corregir: el motivo de quien lo rechazó o lo que no lo deja salir. */
+  motivos: string[];
+}
+
+/** Lee el IPERC anterior de la persona para corregirlo. Devuelve el mensaje si no se pudo. */
+export async function leerParaCorregir(
+  id: number,
+  tareas: readonly TareaParaLlenar[]
+): Promise<{ ok: true; correccion: Correccion } | { ok: false; mensaje: string }> {
+  try {
+    const res = await apiFetch(`/api/erp/iperc/${id}`);
+    if (!res.ok) return { ok: false, mensaje: "No se pudo abrir el IPERC. Revisa tu conexión." };
+    const i = await res.json();
+    if (!tareas.some((t) => t.id === i.linea_base_id)) {
+      return {
+        ok: false,
+        mensaje: "Esa tarea ya no está disponible. Llena uno nuevo con «Llenar IPERC».",
+      };
+    }
+    return {
+      ok: true,
+      correccion: {
+        deId: i.id,
+        tareaId: i.linea_base_id,
+        datos: {
+          lugar: i.lugar ?? "",
+          clasificacion: i.clasificacion ?? "",
+          pets: i.pets ?? "",
+          requierePetar: i.requiere_petar ?? null,
+          ordenTrabajo: i.orden_trabajo ?? "",
+          equipos: i.equipos_usados ?? "",
+          herramientas: i.herramientas_usadas ?? "",
+          materiales: i.materiales_usados ?? "",
+        },
+        verificacion: i.verificacion ?? {},
+        otros: i.verificacion_otros ?? {},
+        motivos: i.motivo_rechazo ? [i.motivo_rechazo] : (i.salida_motivos ?? []),
+      },
+    };
+  } catch {
+    return { ok: false, mensaje: "No se pudo abrir el IPERC. Revisa tu conexión." };
+  }
+}
+
+/** Un IPERC de un conductor que espera la respuesta de su líder o de SSOMA. */
+export interface IpercQueEspera {
+  id: number;
+  area_frente: string;
+  lugar: string | null;
+  creado_en: string;
+  usuario_nombre: string;
+  salida: "espera" | "no_sale";
+  salida_motivos: string[] | null;
+}
+
+/** Los que esperan la respuesta de quien consulta. null = no se pudo leer. */
+export async function leerPorResponder(): Promise<IpercQueEspera[] | null> {
+  try {
+    const res = await apiFetch("/api/erp/iperc/por-responder");
+    if (!res.ok) return null;
+    const cuerpo = await res.json();
+    return Array.isArray(cuerpo.data) ? cuerpo.data : [];
+  } catch {
+    return null;
+  }
 }
 
 // ── Firma de los compañeros (#771, PR 3b) ────────────────────────────────────────────────────────────────────────

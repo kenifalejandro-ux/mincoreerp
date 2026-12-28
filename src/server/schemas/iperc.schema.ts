@@ -159,13 +159,27 @@ export const crearIpercSchema = z
 
 export type CrearIpercInput = z.infer<typeof crearIpercSchema>;
 
-export const cambiarEstadoIpercSchema = z.object({
+export const cambiarEstadoIpercSchema = z
+  .object({
+    estado: z.enum(["aprobado", "rechazado"]),
+    // Lo que escribe quien APRUEBA (opcional): se imprimen en «Observación o recomendación» y «Medida correctiva» del
+    // formato. Un rechazo no las guarda.
+    observacion: z.string().trim().max(500).optional(),
+    medida_correctiva: z.string().trim().max(500).optional(),
+    // Lo que escribe quien RECHAZA (obligatorio, #803): lo lee quien llenó el IPERC para corregirlo.
+    motivo: z.string().trim().max(500).optional(),
+  })
+  .refine((d) => d.estado !== "rechazado" || (d.motivo ?? "").length >= 3, {
+    message: "Escribe el motivo del rechazo (al menos 3 letras): lo lee quien llenó el IPERC.",
+    path: ["motivo"],
+  });
+
+/** La línea base se aprueba o rechaza sin motivo: es un catálogo, no el IPERC de una persona. */
+export const cambiarEstadoLineaBaseSchema = z.object({
   estado: z.enum(["aprobado", "rechazado"]),
-  // Lo que escribe quien APRUEBA (opcional): se imprimen en «Observación o recomendación» y «Medida correctiva» del
-  // formato. Un rechazo no las guarda.
-  observacion: z.string().trim().max(500).optional(),
-  medida_correctiva: z.string().trim().max(500).optional(),
 });
+
+export type CambiarEstadoLineaBaseInput = z.infer<typeof cambiarEstadoLineaBaseSchema>;
 
 export type CambiarEstadoIpercInput = z.infer<typeof cambiarEstadoIpercSchema>;
 

@@ -11,6 +11,7 @@ import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { IpercRepository } from "./iperc.repository";
+import { calcularSalida } from "./salida";
 
 export const IpercService = {
   getAll(
@@ -50,6 +51,15 @@ export const IpercService = {
 
   porFirmar(client: PoolClient, tenantId: string, usuarioId: string) {
     return IpercRepository.porFirmar(client, tenantId, usuarioId);
+  },
+
+  porResponder(
+    client: PoolClient,
+    tenantId: string,
+    yoId: string,
+    visibilidad: Visibilidad | null
+  ) {
+    return IpercRepository.porResponder(client, tenantId, yoId, visibilidad);
   },
 
   /**
@@ -104,7 +114,12 @@ export const IpercService = {
    *  perdió. El controller usa ese flag para no auditar ni publicar el
    *  evento dos veces. Sin `cliente_uuid` en el body, se comporta igual
    *  que antes: siempre crea. */
-  crear(client: PoolClient, tenantId: string, usuarioId: string, data: CrearIpercInput) {
+  crear(
+    client: PoolClient,
+    tenantId: string,
+    usuario: { id: string; rol: string },
+    data: CrearIpercInput
+  ) {
     return idempotentInsert({
       client,
       tenantId,
@@ -126,8 +141,16 @@ export const IpercService = {
             );
           }
         }
-        const fila = await IpercRepository.crear(client, tenantId, usuarioId, data);
-        return { id: fila.id as number, fila };
+        const fila = await IpercRepository.crear(client, tenantId, usuario.id, data);
+        // Solo el del conductor de mina dice si puede empezar (#803): el líder y la oficina siguen como hoy.
+        if (usuario.rol !== "conductor_mina") return { id: fila.id as number, fila };
+        const { salida, motivos } = calcularSalida(
+          fila.verificacion,
+          fila.requiere_petar,
+          fila.items
+        );
+        await IpercRepository.guardarSalida(client, tenantId, fila.id, salida, motivos);
+        return { id: fila.id as number, fila: { ...fila, salida, salida_motivos: motivos } };
       },
       recuperar: (filaId) => IpercRepository.findById(client, tenantId, filaId),
     });
@@ -139,7 +162,7 @@ export const IpercService = {
     id: number,
     estado: "aprobado" | "rechazado",
     aprobadoPor: string,
-    escrito: { observacion?: string; medida_correctiva?: string } = {}
+    escrito: { observacion?: string; medida_correctiva?: string; motivo?: string } = {}
   ) {
     return IpercRepository.cambiarEstado(client, tenantId, id, estado, aprobadoPor, escrito);
   },

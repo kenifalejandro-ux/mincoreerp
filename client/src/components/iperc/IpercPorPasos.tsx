@@ -9,6 +9,8 @@
 import { ArrowLeft, Check, X } from "lucide-react";
 import { useState } from "react";
 
+import { avisoDeSalida } from "./avisoDeSalida";
+import CartelDeSalida from "./CartelDeSalida";
 import { RiesgoInicialYResidual } from "./EvaluacionDeRiesgo";
 import {
   CLASIFICACIONES,
@@ -26,6 +28,7 @@ import {
   faltanPorResponder,
   puedeEnviarIperc,
   type Comprendidos,
+  type Correccion,
   type DatosDelTrabajo,
   type TareaParaLlenar,
 } from "./ipercCelular";
@@ -38,6 +41,7 @@ import {
   marcarLlenadoCortoVisto,
   tocarConcepto,
 } from "./llenadoConductor";
+import { calcularSalida } from "./salida";
 import TocarLosQueAplican from "./TocarLosQueAplican";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
@@ -59,10 +63,13 @@ const INDICACION_SI_NO =
 
 export default function IpercPorPasos({
   tareas,
+  correccion,
   onCerrar,
   onTerminado,
 }: {
   tareas: TareaParaLlenar[];
+  /** Se corrige un IPERC anterior: sale con sus respuestas, menos los peligros y la firma (#803). */
+  correccion?: Correccion;
   onCerrar: () => void;
   /** Se envió (o quedó guardado sin señal): la lista de «Mis IPERC» se vuelve a leer. */
   onTerminado: () => void;
@@ -71,21 +78,25 @@ export default function IpercPorPasos({
   const puedeFirmar = tieneModulo(usuario, "firmas");
   const esConductor = usuario?.rol === "conductor_mina";
   const [esNuevo] = useState(llenadoCortoEsNuevo);
-  const [paso, setPaso] = useState<Paso>("tarea");
-  const [tareaId, setTareaId] = useState<number | null>(tareas.length === 1 ? tareas[0].id : null);
+  const [paso, setPaso] = useState<Paso>(correccion ? "datos" : "tarea");
+  const [tareaId, setTareaId] = useState<number | null>(
+    correccion?.tareaId ?? (tareas.length === 1 ? tareas[0].id : null)
+  );
   const [datos, setDatos] = useState<DatosDelTrabajo>(() => ({
     ...DATOS_VACIOS,
     lugar: tareas.length === 1 ? (tareas[0].area_frente ?? "") : "",
     // El equipo del conductor es su unidad: sale puesta la que tiene asignada y la puede cambiar.
     equipos: esConductor ? (unidadAsignadaGuardada(usuario?.id)?.placa_codigo ?? "") : "",
+    ...correccion?.datos,
   }));
   const [comprendidos, setComprendidos] = useState<Comprendidos>({});
-  const [verificacion, setVerificacion] = useState<Verificacion>({});
+  const [verificacion, setVerificacion] = useState<Verificacion>(correccion?.verificacion ?? {});
   // Lo escrito en las líneas «Otros:» del formato (grupo → texto).
-  const [otros, setOtros] = useState<OtrosTextos>({});
+  const [otros, setOtros] = useState<OtrosTextos>(correccion?.otros ?? {});
   const [problema, setProblema] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [enviado, setEnviado] = useState<{ id: number | null; enCola: boolean } | null>(null);
+  const [firmadaEn, setFirmadaEn] = useState<string | null>(null);
   // Se fijan al ABRIR, no al enviar: un doble toque manda el mismo código y el servidor no duplica; y la hora de inicio
   // (con la de envío) dice cuánto tardó en llenarlo.
   const [clienteUuid] = useState(() => crypto.randomUUID());
@@ -93,6 +104,20 @@ export default function IpercPorPasos({
 
   const tarea = tareas.find((t) => t.id === tareaId) ?? null;
   const progreso = ORDEN.indexOf(paso);
+  // Lo que el conductor lee al enviar: con las mismas reglas del servidor, para que salga también sin señal.
+  const resultado = calcularSalida(verificacion, datos.requierePetar, tarea?.items ?? []);
+  const aviso = esConductor
+    ? avisoDeSalida(
+        {
+          estado: "borrador",
+          firmada_en: firmadaEn,
+          salida: resultado.salida,
+          salida_motivos: resultado.motivos,
+        },
+        puedeFirmar,
+        String
+      )
+    : null;
   // Los grupos que se responden Sí o No uno por uno: para el conductor, los que no son de «tocar los que aplican».
   const gruposSiNo = gruposAResponder(datos.requierePetar).filter(
     (g) => !esConductor || !indicacionDelGrupo(g.id)
@@ -100,6 +125,11 @@ export default function IpercPorPasos({
 
   const elegirTarea = (id: number) => {
     const t = tareas.find((x) => x.id === id);
+    // Otra tarea no se responde con las respuestas de la que se estaba corrigiendo.
+    if (correccion && id !== tareaId) {
+      setVerificacion({});
+      setOtros({});
+    }
     setTareaId(id);
     setDatos((d) => ({ ...d, lugar: t?.area_frente ?? "" }));
     setComprendidos({});
@@ -275,6 +305,17 @@ export default function IpercPorPasos({
               ))}
             </div>
           </>
+        )}
+
+        {correccion && correccion.motivos.length > 0 && paso !== "tarea" && paso !== "enviado" && (
+          <div className="rounded-xl border-l-4 border-amber-400 bg-amber-50 p-3 text-sm text-amber-900">
+            <b className="block">Qué corregir</b>
+            {correccion.motivos.map((m) => (
+              <span key={m} className="block break-words">
+                {m}
+              </span>
+            ))}
+          </div>
         )}
 
         {paso === "datos" && tarea && (
@@ -570,14 +611,21 @@ export default function IpercPorPasos({
                 {puedeFirmar && " La firma se hace después, desde «Mis IPERC»."}
               </p>
             ) : (
-              <p className="rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-3 text-sm text-emerald-900">
-                Tu líder lo aprueba cuando lo firmes.
-              </p>
+              !aviso && (
+                <p className="rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-3 text-sm text-emerald-900">
+                  Tu líder lo aprueba cuando lo firmes.
+                </p>
+              )
             )}
+            {aviso && <CartelDeSalida aviso={aviso} />}
             {!enviado.enCola && enviado.id !== null && puedeFirmar && (
               <div className="space-y-2">
                 <p className={etiqueta}>Firma del IPERC</p>
-                <FirmaDigital registroTipo="iperc" registroId={String(enviado.id)} />
+                <FirmaDigital
+                  registroTipo="iperc"
+                  registroId={String(enviado.id)}
+                  onFirmado={() => setFirmadaEn(new Date().toISOString())}
+                />
               </div>
             )}
           </>

@@ -3,12 +3,34 @@
 // Lo que abre «IPERC» en el menú, según el perfil (#771). El conductor de mina y el líder de mina entran a SU llenado en
 // el celular; el líder además tiene «Por aprobar» con la pantalla de siempre (hasta que pase a Gestión de mantenimiento,
 // #777). El resto de los perfiles sigue con la pantalla de IPERC de escritorio.
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
+import { EVENTOS_DE_IPERC, leerPorResponder } from "./ipercCelular";
 import IpercCelular from "./IpercCelular";
 import IpercView from "./IpercView";
 import { useAuth } from "../../context/AuthContext";
 import { esLider } from "../../modules/rolesDeLider";
+import { useEnVivo } from "../comunes/useEnVivo";
+
+/** Cuántos conductores esperan la respuesta del líder para empezar (#803): se ve en la pestaña, sin entrar a ella. */
+function CuantosEsperan() {
+  const [cuantos, setCuantos] = useState(0);
+  const leer = async () => {
+    const lista = await leerPorResponder();
+    if (lista) setCuantos(lista.length);
+  };
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void leer();
+  }, []);
+  useEnVivo(EVENTOS_DE_IPERC, leer);
+  if (cuantos === 0) return null;
+  return (
+    <span className="ml-1.5 rounded-full bg-red-600 px-2 py-0.5 text-xs font-bold text-white">
+      {cuantos}
+    </span>
+  );
+}
 
 export default function IpercEntrada() {
   const { usuario } = useAuth();
@@ -38,6 +60,7 @@ export default function IpercEntrada() {
               }`}
             >
               {texto}
+              {id === "aprobar" && <CuantosEsperan />}
             </button>
           ))}
         </div>
