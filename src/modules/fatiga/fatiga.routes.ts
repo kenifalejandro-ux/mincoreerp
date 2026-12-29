@@ -24,7 +24,7 @@ import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { tieneUnidades } from "../../server/shared/utils/modulos";
 import { armarRespuestaCursor, parseCursorPaginacion } from "../../server/shared/utils/pagination";
 import { getTenantId } from "../../server/shared/utils/request";
-import { ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
+import { esLider, ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import { FORMATO_DE_FATIGA, LICENCIAS, PREGUNTAS_DE_FATIGA } from "./fatiga.formato";
 import { pdfDeFatiga, pdfDeResumen, type FilaParaPdf } from "./fatiga.pdf";
 import { FatigaService } from "./fatiga.service";
@@ -52,17 +52,52 @@ router.get(
     const tenantId = getTenantId(req);
     const paginacion = parseCursorPaginacion(req.query);
     const filtros = req.validatedQuery as FiltrosDeFatigaInput;
+    // «Lo que me toca firmar»: los líderes, a sus conductores; SSOMA, a los líderes. A los demás, nada que firmar.
+    const quien = esLider(req.usuario!.rol)
+      ? "lider"
+      : req.usuario!.rol === "supervisor_ssoma"
+        ? "ssoma"
+        : null;
+    if (filtros.revision === "mia" && !quien) {
+      res.json(armarRespuestaCursor([], paginacion.pageSize));
+      return;
+    }
     const filas = await withTenant(tenantId, async (client) =>
       FatigaService.lista(
         client,
         tenantId,
         paginacion,
         tieneUnidades(req.usuario),
-        { resultado: filtros.resultado, soloSinRevision: filtros.revision === "pendiente" },
+        {
+          resultado: filtros.resultado,
+          soloSinRevision: filtros.revision !== undefined,
+          porFirmarDe:
+            filtros.revision === "mia" && quien ? { quien, usuarioId: req.usuario!.id } : undefined,
+          desde: filtros.desde,
+          hasta: filtros.hasta,
+          usuarioId: filtros.usuario_id,
+        },
         await visibilidadDe(client, tenantId, req.usuario!)
       )
     );
     res.json(armarRespuestaCursor(filas, paginacion.pageSize));
+  })
+);
+
+/** Las personas para el filtro de la lista: solo las que aparecen en lo que se puede ver. */
+router.get(
+  "/personas",
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    res.json(
+      await withTenant(tenantId, async (client) =>
+        FatigaService.personas(
+          client,
+          tenantId,
+          await visibilidadDe(client, tenantId, req.usuario!)
+        )
+      )
+    );
   })
 );
 

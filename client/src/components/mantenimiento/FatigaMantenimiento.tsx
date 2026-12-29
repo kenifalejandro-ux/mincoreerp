@@ -2,15 +2,19 @@
 //
 // «Fatiga» en el escritorio del ecosistema (#749): la lista de los tests de fatiga y somnolencia que llenaron los
 // conductores y los líderes. El supervisor SSOMA y el administrador ven la de todos; SSOMA da su revisión (firma
-// digital) a la fatiga de un líder. La fatiga de un conductor la revisa su líder, desde «Mi jornada».
+// digital) a la fatiga de un líder. La fatiga de un conductor la revisa su líder: desde «Mi jornada» en el celular o
+// desde aquí (#776), donde ve lo suyo y lo de su equipo, con las alertas de hoy arriba y filtros por persona y fecha.
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { cuandoFue } from "./actividadDelTurno";
 import BotonPdf from "./BotonPdf";
+import { rangoDelResumen } from "./checklistsMantenimiento";
 import {
   consultaDeFatiga,
   estadoDeRevision,
+  EVENTOS_DE_FATIGA,
+  puedeRevisar,
   RESULTADO_DE_FATIGA,
   SIN_FILTROS_DE_FATIGA,
   unidadDeFatiga,
@@ -21,13 +25,21 @@ import { hoyLima } from "./hoyLima";
 import {
   descargarFatigaPdf,
   descargarResumenDeFatigaPdf,
+  fatigasDelDia,
   leerFatiga,
   listarFatigas,
+  personasDeFatiga,
 } from "./mantenimientoApi";
 import { useAuth } from "../../context/AuthContext";
+import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
+import { useEnVivo } from "../comunes/useEnVivo";
 import FirmaDigital from "../firmas/FirmaDigital";
-import { PREGUNTAS_DE_FATIGA } from "../jornada/fatigaDeLaJornada";
+import {
+  fatigasDelEquipo,
+  PREGUNTAS_DE_FATIGA,
+  TEXTO_DEL_RESULTADO,
+} from "../jornada/fatigaDeLaJornada";
 import PanelDeDetalle from "../proveedores/PanelDeDetalle";
 
 const control =
@@ -57,15 +69,12 @@ function PanelDeFatiga({
     cargar();
   }, [cargar]);
 
+  // Si firma quien la llenó, o la revisa otro, se ve sin cerrar el panel.
+  useEnVivo(EVENTOS_DE_FATIGA, () => leerFatiga(id).then(setF));
+
   const revision = f ? estadoDeRevision(f) : null;
-  // La fatiga de un líder la revisa SSOMA con su firma; nunca sobre lo suyo.
-  const reviso =
-    !!f &&
-    f.revisa === "ssoma" &&
-    !f.revision &&
-    usuario?.rol === "supervisor_ssoma" &&
-    f.usuario_id !== usuario.id &&
-    tieneModulo(usuario, "firmas");
+  // La de un conductor la revisa su líder y la de un líder, SSOMA, con su firma; nunca sobre lo suyo.
+  const reviso = !!f && puedeRevisar(f, usuario) && tieneModulo(usuario, "firmas");
 
   return (
     <PanelDeDetalle
@@ -196,6 +205,8 @@ export default function FatigaMantenimiento({
   const [hasta, setHasta] = useState(hoyLima);
   const cursor = cursores[cursores.length - 1];
   const esSsoma = usuario?.rol === "supervisor_ssoma";
+  const lider = esLider(usuario?.rol);
+  const conFirmas = tieneModulo(usuario, "firmas");
 
   // Solo vale la última lectura pedida: una respuesta lenta de antes no pisa a la nueva.
   const ultima = useRef(0);
@@ -216,6 +227,32 @@ export default function FatigaMantenimiento({
     cargar();
   }, [cargar]);
 
+  // Del líder: quién de su gente no está apto hoy y las personas que puede elegir. Sin señal queda lo leído.
+  const [deHoy, setDeHoy] = useState<RegistroDeFatiga[]>([]);
+  const [personas, setPersonas] = useState<{ id: string; nombre: string }[]>([]);
+  const cargarDelEquipo = useCallback(() => {
+    if (!lider) return;
+    fatigasDelDia(hoyLima())
+      .then(setDeHoy)
+      .catch(() => undefined);
+    personasDeFatiga()
+      .then(setPersonas)
+      .catch(() => undefined);
+  }, [lider]);
+  useEffect(cargarDelEquipo, [cargarDelEquipo]);
+  const alertas = fatigasDelEquipo(deHoy, usuario?.id).alertasDeHoy as RegistroDeFatiga[];
+
+  // En vivo: la misma página se vuelve a leer sin vaciar lo que ya se ve. Si falla, se queda como estaba.
+  useEnVivo(EVENTOS_DE_FATIGA, async () => {
+    const esta = ultima.current;
+    cargarDelEquipo();
+    onCambio();
+    const leida = await listarFatigas(consultaDeFatiga(filtros, cursor));
+    if (esta !== ultima.current) return;
+    setError(null);
+    setPagina(leida);
+  });
+
   const filtrar = (parcial: Partial<FiltrosDeFatiga>) => {
     setCursores([null]);
     setFiltros((f) => ({ ...f, ...parcial }));
@@ -229,10 +266,45 @@ export default function FatigaMantenimiento({
         </p>
         <h1 className="text-3xl font-semibold text-slate-900 mt-1">Fatiga y somnolencia</h1>
         <p className="text-sm text-slate-500 mt-1">
-          El test que llenan los conductores y los líderes antes de conducir. Quien no está apto no
-          conduce hoy o pasa por evaluación médica.
+          {lider
+            ? "Los tests tuyos y de tu equipo. Aquí firmas la revisión de la fatiga de tus conductores."
+            : "El test que llenan los conductores y los líderes antes de conducir. Quien no está apto no conduce hoy o pasa por evaluación médica."}
         </p>
       </header>
+
+      {alertas.length > 0 && (
+        <section aria-label="Alertas de hoy" className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {alertas.map((f) => (
+            <div
+              key={f.id}
+              role="alert"
+              className={`rounded-xl border-l-4 p-4 text-sm ${
+                f.resultado === "no_conduce"
+                  ? "border-red-500 bg-red-50 text-red-900"
+                  : "border-amber-400 bg-amber-50 text-amber-900"
+              }`}
+            >
+              <b className="block break-words">
+                {f.usuario_nombre}: {TEXTO_DEL_RESULTADO[f.resultado].titulo.toLowerCase()}
+              </b>
+              <span className="block text-xs">
+                {f.resultado === "no_conduce"
+                  ? "Su actividad del día queda paralizada."
+                  : "Debe pasar por evaluación médica antes de conducir."}{" "}
+                {cuandoFue(f.creado_en)}
+              </span>
+              <button
+                type="button"
+                aria-label={`Ver la alerta de ${f.usuario_nombre}`}
+                onClick={() => setAbierta(f.id)}
+                className="mt-2 min-h-[44px] sm:min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700"
+              >
+                {conFirmas && puedeRevisar(f, usuario) ? "Ver y firmar" : "Ver"}
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
 
       <section className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 p-4 border-b border-slate-200">
@@ -250,38 +322,96 @@ export default function FatigaMantenimiento({
           </select>
           <button
             type="button"
-            aria-pressed={filtros.sinRevision}
-            onClick={() => filtrar({ sinRevision: !filtros.sinRevision })}
+            aria-pressed={lider ? filtros.porMiFirma : filtros.sinRevision}
+            onClick={() =>
+              filtrar(
+                lider ? { porMiFirma: !filtros.porMiFirma } : { sinRevision: !filtros.sinRevision }
+              )
+            }
             className={`min-h-[44px] sm:min-h-10 rounded-lg border px-4 text-sm font-semibold ${
-              filtros.sinRevision
+              (lider ? filtros.porMiFirma : filtros.sinRevision)
                 ? "bg-[#BADC1E] border-[#BADC1E] text-[#0A1014]"
                 : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"
             }`}
           >
-            {esSsoma ? "Pendientes de mi revisión" : "Sin revisar"}
+            {lider
+              ? "Pendientes de mi firma"
+              : esSsoma
+                ? "Pendientes de mi revisión"
+                : "Sin revisar"}
           </button>
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            <input
-              type="date"
-              aria-label="Resumen desde"
-              className={control}
-              value={desde}
-              max={hasta}
-              onChange={(e) => e.target.value && setDesde(e.target.value)}
-            />
-            <input
-              type="date"
-              aria-label="Resumen hasta"
-              className={control}
-              value={hasta}
-              min={desde}
-              onChange={(e) => e.target.value && setHasta(e.target.value)}
-            />
-            <BotonPdf
-              etiqueta="Resumen en PDF"
-              onClick={() => descargarResumenDeFatigaPdf(desde, hasta)}
-            />
-          </div>
+          {lider && (
+            <div className="flex w-full flex-wrap items-center gap-2">
+              <select
+                aria-label="Persona"
+                className={control}
+                value={filtros.usuarioId}
+                onChange={(e) => filtrar({ usuarioId: e.target.value })}
+              >
+                <option value="">Todas las personas</option>
+                {personas.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nombre}
+                  </option>
+                ))}
+              </select>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                Desde
+                <input
+                  type="date"
+                  className={control}
+                  value={filtros.desde}
+                  max={filtros.hasta || undefined}
+                  onChange={(e) => filtrar({ desde: e.target.value })}
+                />
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                Hasta
+                <input
+                  type="date"
+                  className={control}
+                  value={filtros.hasta}
+                  min={filtros.desde || undefined}
+                  onChange={(e) => filtrar({ hasta: e.target.value })}
+                />
+              </label>
+              <div className="ml-auto">
+                <BotonPdf
+                  etiqueta={
+                    filtros.desde || filtros.hasta ? "Resumen en PDF" : "Resumen de hoy en PDF"
+                  }
+                  onClick={() => {
+                    const rango = rangoDelResumen(filtros, hoyLima());
+                    return descargarResumenDeFatigaPdf(rango.desde, rango.hasta);
+                  }}
+                />
+              </div>
+            </div>
+          )}
+          {!lider && (
+            <div className="ml-auto flex flex-wrap items-center gap-2">
+              <input
+                type="date"
+                aria-label="Resumen desde"
+                className={control}
+                value={desde}
+                max={hasta}
+                onChange={(e) => e.target.value && setDesde(e.target.value)}
+              />
+              <input
+                type="date"
+                aria-label="Resumen hasta"
+                className={control}
+                value={hasta}
+                min={desde}
+                onChange={(e) => e.target.value && setHasta(e.target.value)}
+              />
+              <BotonPdf
+                etiqueta="Resumen en PDF"
+                onClick={() => descargarResumenDeFatigaPdf(desde, hasta)}
+              />
+            </div>
+          )}
         </div>
 
         {error ? (
@@ -356,6 +486,15 @@ export default function FatigaMantenimiento({
                         }`}
                       >
                         {rev.texto}
+                        {lider && conFirmas && puedeRevisar(f, usuario) && (
+                          <button
+                            type="button"
+                            aria-label={`Firmar la fatiga de ${f.usuario_nombre}`}
+                            className="ml-2 min-h-[44px] sm:min-h-9 rounded-lg bg-[#BADC1E] px-3 text-sm font-semibold text-[#0A1014]"
+                          >
+                            Firmar
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );
@@ -392,6 +531,7 @@ export default function FatigaMantenimiento({
           onCerrar={() => setAbierta(null)}
           onRevisada={() => {
             cargar();
+            cargarDelEquipo();
             onCambio();
           }}
         />

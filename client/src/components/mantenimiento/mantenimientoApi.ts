@@ -679,6 +679,14 @@ export const listarFatigas = async (consulta: string) => {
   };
   return { filas: r.data, siguiente: r.pagination.hasMore ? r.pagination.nextCursor : null };
 };
+export const personasDeFatiga = async () => {
+  const res = await apiFetch("/api/erp/fatiga/personas");
+  if (!res.ok) throw new Error(await mensajeDeError(res));
+  return (await res.json()) as { id: string; nombre: string }[];
+};
+/** Todas las de un día (hasta 100), para las alertas de arriba. */
+export const fatigasDelDia = (dia: string) =>
+  listarFatigas(`?pageSize=100&desde=${dia}&hasta=${dia}`).then((r) => r.filas);
 export const leerFatiga = async (id: number) => {
   const res = await apiFetch(`/api/erp/fatiga/${id}`);
   if (!res.ok) throw new Error(await mensajeDeError(res));

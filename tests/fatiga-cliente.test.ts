@@ -158,7 +158,9 @@ describe("Fatiga en el escritorio", () => {
     expect(consultaDeFatiga(SIN_FILTROS_DE_FATIGA, null)).toBe("?pageSize=25");
     expect(
       Object.fromEntries(
-        new URLSearchParams(consultaDeFatiga({ resultado: "alerta", sinRevision: true }, 40))
+        new URLSearchParams(
+          consultaDeFatiga({ ...SIN_FILTROS_DE_FATIGA, resultado: "alerta", sinRevision: true }, 40)
+        )
       )
     ).toEqual({ pageSize: "25", resultado: "alerta", revision: "pendiente", cursor: "40" });
   });
@@ -177,12 +179,12 @@ describe("Fatiga en el escritorio", () => {
     ).toEqual({ dada: true, texto: "Revisó Ing. Rojas" });
   });
 
-  it("la sección existe en la dirección y en el menú del supervisor SSOMA, no en el del líder", () => {
+  it("la sección existe en la dirección y en el menú de SSOMA y del líder (#776)", () => {
     expect(rutaDe({ seccion: "fatiga" })).toBe("/mantenimiento/fatiga");
     expect(leerRuta("/mantenimiento/fatiga")).toEqual({ seccion: "fatiga" });
     expect(esSeccion("fatiga")).toBe(true);
     expect(puedeAbrirSeccion("supervisor_ssoma", "fatiga")).toBe(true);
-    expect(puedeAbrirSeccion("leader_mina", "fatiga")).toBe(false);
+    expect(puedeAbrirSeccion("leader_mina", "fatiga")).toBe(true);
     const conModulo = { modulosPermitidos: ["fatiga", "mantenimiento"], rol: "supervisor_ssoma" };
     const entradas = gruposDelMenu(conModulo).flatMap((g) => g.entradas.map((e) => e.id));
     expect(entradas).toContain("fatiga");

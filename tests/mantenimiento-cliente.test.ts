@@ -660,7 +660,7 @@ describe("menú del ecosistema (como la maqueta)", () => {
       expect(ve(rol), rol).toBe(false);
   });
 
-  it("el líder de mina ve el Centro, los Checklists y las Jornadas de su equipo, y los Indicadores", () => {
+  it("el líder de mina ve el Centro, Checklists y Jornadas (Fatiga si la empresa la tiene) de su equipo, e Indicadores", () => {
     expect(
       gruposDelMenu({
         rol: "leader_mina",
@@ -700,6 +700,7 @@ describe("menú del ecosistema (como la maqueta)", () => {
         "centro",
         "indicadores",
         "checklists",
+        "fatiga",
         "jornadas",
       ]);
     }

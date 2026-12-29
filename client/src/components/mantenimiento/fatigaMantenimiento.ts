@@ -2,6 +2,7 @@
 //
 // Fatiga en el escritorio (#749), sin React: lo que se le pide al servidor y cómo se dice cada resultado y cada
 // firma. SSOMA y el administrador ven aquí la lista de todos; SSOMA además da la revisión de la fatiga de un líder.
+import { esLider } from "../../modules/rolesDeLider";
 import type { ResultadoDeFatiga } from "../jornada/fatigaDeLaJornada";
 
 export interface RegistroDeFatiga {
@@ -28,8 +29,33 @@ export interface FiltrosDeFatiga {
   resultado: ResultadoDeFatiga | "alerta" | "";
   /** Solo la última semana que todavía no tiene su revisión. */
   sinRevision: boolean;
+  /** De eso, solo lo que le toca firmar a quien mira (#776). */
+  porMiFirma: boolean;
+  /** Días (AAAA-MM-DD) y quién la llenó; vacío = sin límite. */
+  desde: string;
+  hasta: string;
+  usuarioId: string;
 }
-export const SIN_FILTROS_DE_FATIGA: FiltrosDeFatiga = { resultado: "", sinRevision: false };
+export const SIN_FILTROS_DE_FATIGA: FiltrosDeFatiga = {
+  resultado: "",
+  sinRevision: false,
+  porMiFirma: false,
+  desde: "",
+  hasta: "",
+  usuarioId: "",
+};
+
+/** Lo que cambia la lista y se escucha en vivo (ver useEnVivo). */
+export const EVENTOS_DE_FATIGA = ["fatiga.registrada", "fatiga.firmada"] as const;
+
+/** ¿A esta persona le toca firmar la revisión de esta fatiga? Falta que la empresa tenga Firmas. */
+export function puedeRevisar(
+  f: Pick<RegistroDeFatiga, "revisa" | "revision" | "usuario_id">,
+  u: { id: string; rol: string } | null | undefined
+): boolean {
+  if (!u || f.revision || f.usuario_id === u.id) return false;
+  return f.revisa === "lider" ? esLider(u.rol) : u.rol === "supervisor_ssoma";
+}
 
 export const FATIGAS_POR_PAGINA = 25;
 
@@ -37,7 +63,11 @@ export const FATIGAS_POR_PAGINA = 25;
 export function consultaDeFatiga(filtros: FiltrosDeFatiga, cursor: number | null): string {
   const p = new URLSearchParams({ pageSize: String(FATIGAS_POR_PAGINA) });
   if (filtros.resultado) p.set("resultado", filtros.resultado);
-  if (filtros.sinRevision) p.set("revision", "pendiente");
+  if (filtros.porMiFirma) p.set("revision", "mia");
+  else if (filtros.sinRevision) p.set("revision", "pendiente");
+  if (filtros.desde) p.set("desde", filtros.desde);
+  if (filtros.hasta) p.set("hasta", filtros.hasta);
+  if (filtros.usuarioId) p.set("usuario_id", filtros.usuarioId);
   if (cursor !== null) p.set("cursor", String(cursor));
   return `?${p}`;
 }
