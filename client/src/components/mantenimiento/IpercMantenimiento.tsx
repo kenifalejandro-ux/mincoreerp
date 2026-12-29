@@ -3,6 +3,8 @@
 // «Recursos conectados · Seguridad · IPERC» del ecosistema (M12): tres cifras y, por orden de trabajo, si su
 // IPERC está autorizado, pendiente o se inició sin autorización. Solo lectura: el IPERC se llena, se firma y se
 // autoriza en su módulo («Abrir en IPERC»). Solo dibuja: los cálculos son del servidor.
+// El líder y el supervisor SSOMA tienen el IPERC completo en la misma sección (IpercDelEquipo): al supervisor esta
+// parte le sale sin el botón («enElEcosistema»).
 //
 // Autonomía: la entrada del menú solo existe si la persona tiene IPERC. Sin Órdenes de trabajo no hay órdenes que
 // mostrar: se dice y el IPERC sigue funcionando en su propio módulo.
@@ -37,7 +39,11 @@ const COLOR_DE_CIFRA: Record<CifraDeIperc["tono"], string> = {
   normal: "text-slate-900",
 };
 
-export default function IpercMantenimiento() {
+export default function IpercMantenimiento({
+  enElEcosistema = false,
+}: {
+  enElEcosistema?: boolean;
+}) {
   const [datos, setDatos] = useState<RecursosDeIperc | null>(null);
   const [fallo, setFallo] = useState<string | null>(null);
   // Solo vale la última lectura pedida: una respuesta lenta de antes no pisa a la nueva.
@@ -66,28 +72,31 @@ export default function IpercMantenimiento() {
         kicker="Recursos conectados"
         titulo="Seguridad · IPERC"
         extra={
-          <div className="flex items-center gap-2">
-            {ipercEsNuevo() && (
-              <span className="rounded-full bg-[#BADC1E] px-2 py-0.5 text-[10px] font-extrabold text-[#0A1014]">
-                Nuevo
-              </span>
-            )}
-            <button
-              type="button"
-              onClick={() => {
-                marcarIpercVisto();
-                irAIperc();
-              }}
-              className="flex min-h-[44px] items-center gap-2 rounded-lg bg-[#BADC1E] px-4 text-sm font-semibold text-[#0A1014] hover:brightness-95 sm:min-h-10"
-            >
-              Abrir en IPERC <ExternalLink size={15} aria-hidden />
-            </button>
-          </div>
+          !enElEcosistema && (
+            <div className="flex items-center gap-2">
+              {ipercEsNuevo() && (
+                <span className="rounded-full bg-[#BADC1E] px-2 py-0.5 text-[10px] font-extrabold text-[#0A1014]">
+                  Nuevo
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  marcarIpercVisto();
+                  irAIperc();
+                }}
+                className="flex min-h-[44px] items-center gap-2 rounded-lg bg-[#BADC1E] px-4 text-sm font-semibold text-[#0A1014] hover:brightness-95 sm:min-h-10"
+              >
+                Abrir en IPERC <ExternalLink size={15} aria-hidden />
+              </button>
+            </div>
+          )
         }
       >
         <p className="px-5 py-4 text-sm text-slate-600">
-          El IPERC se llena, se firma y se autoriza en su módulo. Aquí solo ves cuáles órdenes de
-          trabajo lo tienen.
+          {enElEcosistema
+            ? "Aquí ves cuáles órdenes de trabajo tienen su IPERC."
+            : "El IPERC se llena, se firma y se autoriza en su módulo. Aquí solo ves cuáles órdenes de trabajo lo tienen."}
         </p>
       </Panel>
 

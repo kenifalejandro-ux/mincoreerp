@@ -108,10 +108,11 @@ const GRUPOS: GrupoDelMenu[] = [
 ];
 
 /** Las secciones que un perfil de vista restringida puede abrir; null = sin restricción. El líder ve solo su Centro, sus
- *  Indicadores, los Checklists y la Fatiga (suyos y de su equipo) y las Jornadas de su equipo. El supervisor SSOMA ve además todo el proceso de seguridad: Checklists, las órdenes que nacen de un
- *  checklist e IPERC (todo en consulta; el servidor decide qué órdenes). Sin Equipos, Preventivo ni Almacén. */
+ *  Indicadores, los Checklists, la Fatiga y el IPERC (suyos y de su equipo; el IPERC lo aprueba ahí) y las Jornadas de
+ *  su equipo. El supervisor SSOMA ve además todo el proceso de seguridad: las órdenes que nacen de un checklist (el
+ *  servidor decide cuáles). Sin Equipos, Preventivo ni Almacén. */
 export function seccionesDelPerfil(rol: string | undefined | null): readonly string[] | null {
-  if (esLider(rol)) return ["centro", "indicadores", "checklists", "fatiga", "jornadas"];
+  if (esLider(rol)) return ["centro", "indicadores", "checklists", "fatiga", "jornadas", "iperc"];
   if (rol === "supervisor_ssoma")
     return ["centro", "indicadores", "checklists", "fatiga", "jornadas", "ordenes", "iperc"];
   return null;

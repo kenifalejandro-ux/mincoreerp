@@ -180,7 +180,8 @@ function ItemsEditor({
   );
 }
 
-export default function IpercView() {
+/** `incrustado`: dentro de Gestión de mantenimiento (#777), que ya pone el margen. */
+export default function IpercView({ incrustado = false }: { incrustado?: boolean }) {
   const { usuario } = useAuth();
   const conUnidades = tieneUnidades(usuario);
   const puedeEscribir = usePuedeEscribir("iperc");
@@ -475,7 +476,7 @@ export default function IpercView() {
   if (loading) return <div className="p-20 text-center text-slate-500">Cargando...</div>;
 
   return (
-    <div className="p-2 sm:p-4 lg:p-8 animate-in fade-in duration-500">
+    <div className={`animate-in fade-in duration-500 ${incrustado ? "" : "p-2 sm:p-4 lg:p-8"}`}>
       <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 lg:gap-6 mb-6 lg:mb-8">
         <div>
           <h1 className="text-lg sm:text-xl lg:text-2xl font-bold text-slate-800 tracking-tight">

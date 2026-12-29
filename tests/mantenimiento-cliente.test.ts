@@ -671,6 +671,17 @@ describe("menú del ecosistema (como la maqueta)", () => {
     ).toEqual(["centro", "checklists", "jornadas", "indicadores"]);
   });
 
+  it("los líderes tienen «Seguridad · IPERC» si la empresa tiene IPERC, para aprobar el de su equipo (#777)", () => {
+    for (const rol of ["leader_mina", "leader_mina2"]) {
+      expect(
+        gruposDelMenu({ rol, modulosPermitidos: ["mantenimiento", "iperc", "repuestos"] })
+          .flatMap((g) => g.entradas)
+          .map((e) => e.id),
+        rol
+      ).toEqual(["centro", "indicadores", "iperc"]);
+    }
+  });
+
   it("el supervisor SSOMA ve el proceso de seguridad: Centro, Indicadores, Checklists, Órdenes e IPERC", () => {
     const ids = (modulos: string[]) =>
       gruposDelMenu({ rol: "supervisor_ssoma", modulosPermitidos: modulos })
@@ -702,6 +713,7 @@ describe("menú del ecosistema (como la maqueta)", () => {
         "checklists",
         "fatiga",
         "jornadas",
+        "iperc",
       ]);
     }
     expect(seccionesDelPerfil("supervisor_ssoma")).toEqual([
@@ -717,7 +729,8 @@ describe("menú del ecosistema (como la maqueta)", () => {
     expect(puedeAbrirSeccion("admin", "equipos")).toBe(true);
     expect(puedeAbrirSeccion("leader_mina", "checklists")).toBe(true);
     expect(puedeAbrirSeccion("leader_mina", "ordenes")).toBe(false);
-    expect(puedeAbrirSeccion("leader_mina", "iperc")).toBe(false);
+    expect(puedeAbrirSeccion("leader_mina", "iperc")).toBe(true);
+    expect(puedeAbrirSeccion("leader_mina", "almacen")).toBe(false);
     expect(puedeAbrirSeccion("supervisor_ssoma", "ordenes")).toBe(true);
     expect(puedeAbrirSeccion("supervisor_ssoma", "equipos")).toBe(false);
     expect(puedeAbrirSeccion("supervisor_ssoma", "preventivo")).toBe(false);

@@ -3,12 +3,13 @@
  * Aprobar el IPERC por perfil (#728), por pantalla:
  *  1. El líder entra al módulo IPERC, ve solo el de su unidad, aprueba y no tiene «Nuevo IPERC».
  *  2. El supervisor SSOMA ve todos y aprueba; el que él no redactó, sí.
+ *  3. Lo mismo dentro de Gestión de mantenimiento, en «Seguridad · IPERC» (#777).
  */
 import { test, expect, type Page } from "@playwright/test";
 
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
 import { entrarEnVentanaAparte, crearPersonaDeMina } from "./fixtures/personasMina";
-import { equipo, marca } from "./fixtures/preventivo";
+import { entradaDelMenu, equipo, marca } from "./fixtures/preventivo";
 
 async function crearIperc(page: Page, area: string, equipoId: number) {
   const r = await page.request.post("/api/erp/iperc", {
@@ -176,4 +177,95 @@ test("al terminar el llenado del IPERC aparece su resumen con el PDF para descar
   await resumen.getByRole("button", { name: "Cerrar" }).click();
   await expect(resumen).toHaveCount(0);
   await expect(fila(page, `Frente resumen ${m}`)).toBeVisible();
+});
+
+test("el líder y SSOMA aprueban el IPERC dentro de Gestión de mantenimiento (#777)", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(300_000);
+  const empresa = await crearEmpresaSola(
+    request,
+    ["iperc", "mantenimiento", "ordenes_trabajo", "checklists", "firmas"],
+    "iperc-en-mant"
+  );
+  await entrarPorPrimeraVez(page, empresa, page.getByRole("button", { name: "IPERC" }).first());
+
+  const m = marca();
+  const suya = await equipo(page, { placa_codigo: `IM-${m}-A`, tipo: "Volquete" });
+  const ajena = await equipo(page, { placa_codigo: `IM-${m}-B`, tipo: "Volquete" });
+  await crearIperc(page, `Frente suyo ${m}`, suya);
+  await crearIperc(page, `Frente ajeno ${m}`, ajena);
+  const lider = await crearPersonaDeMina(page, "leader_mina", "93");
+  const usuarios = await page.request.get("/api/erp/usuarios");
+  const id = ((await usuarios.json()).data as { id: string; dni: string }[]).find(
+    (u) => u.dni === lider.dni
+  )!.id;
+  const alcance = await page.request.put(`/api/erp/mantenimiento/lideres/${id}/alcance`, {
+    data: { reglas: [{ tipo: "unidad", id: suya }] },
+  });
+  expect(alcance.status(), await alcance.text()).toBe(200);
+  const ssoma = await crearPersonaDeMina(page, "supervisor_ssoma", "92");
+
+  const abrirIperc = async (p: Page) => {
+    await p
+      .getByRole("button", { name: /^Gestión de mantenimiento/ })
+      .first()
+      .click();
+    // Al líder, que tiene «Mi jornada», el menú le despliega primero el submenú.
+    const centro = p.getByRole("button", { name: "Centro de mantenimiento", exact: true });
+    await expect(centro.or(entradaDelMenu(p, "Seguridad · IPERC")).first()).toBeVisible();
+    if (await centro.isVisible()) await centro.click();
+    await entradaDelMenu(p, "Seguridad · IPERC").click();
+    expect(new URL(p.url()).pathname).toBe("/mantenimiento/iperc");
+  };
+
+  // ── El líder: solo lo de su gente, sin pestañas ni las cifras por orden de trabajo ──
+  const a = await entrarEnVentanaAparte(browser, empresa.tenantSlug, lider);
+  try {
+    await abrirIperc(a.pagina);
+    await expect(entradaDelMenu(a.pagina, "Seguridad · IPERC")).toContainText("Nuevo");
+    await expect(fila(a.pagina, `Frente suyo ${m}`)).toBeVisible({ timeout: 20_000 });
+    await expect(fila(a.pagina, `Frente ajeno ${m}`)).toHaveCount(0);
+    await expect(a.pagina.getByRole("tab")).toHaveCount(0);
+    await expect(a.pagina.getByRole("button", { name: /Abrir en IPERC/ })).toHaveCount(0);
+    await expect(a.pagina.getByRole("button", { name: "Nuevo IPERC" })).toHaveCount(0);
+
+    // Lo que otra persona llena aparece sin recargar.
+    await crearIperc(page, `Frente en vivo ${m}`, suya);
+    await expect(fila(a.pagina, `Frente en vivo ${m}`)).toBeVisible({ timeout: 20_000 });
+
+    await aprobarFirmando(a.pagina, `Frente suyo ${m}`);
+    await expect(fila(a.pagina, `Frente suyo ${m}`).getByText("aprobado")).toBeVisible({
+      timeout: 20_000,
+    });
+    await a.pagina.setViewportSize({ width: 393, height: 851 });
+    await expect(fila(a.pagina, `Frente en vivo ${m}`)).toBeVisible();
+    const desborde = await a.pagina.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth
+    );
+    expect(desborde, "desborde horizontal a 393 px").toBeLessThanOrEqual(0);
+  } finally {
+    await a.contexto.close();
+  }
+
+  // ── El supervisor SSOMA: todos, y además el estado por orden de trabajo ──
+  const b = await entrarEnVentanaAparte(browser, empresa.tenantSlug, ssoma);
+  try {
+    await abrirIperc(b.pagina);
+    await expect(fila(b.pagina, `Frente ajeno ${m}`)).toBeVisible({ timeout: 20_000 });
+    await expect(fila(b.pagina, `Frente suyo ${m}`)).toBeVisible();
+    await aprobarFirmando(b.pagina, `Frente ajeno ${m}`);
+    await expect(fila(b.pagina, `Frente ajeno ${m}`).getByText("aprobado")).toBeVisible({
+      timeout: 20_000,
+    });
+    await b.pagina.getByRole("tab", { name: "Por orden de trabajo" }).click();
+    await expect(
+      b.pagina.getByRole("heading", { name: "Seguridad · IPERC", level: 2 })
+    ).toBeVisible();
+    await expect(b.pagina.getByRole("button", { name: /Abrir en IPERC/ })).toHaveCount(0);
+  } finally {
+    await b.contexto.close();
+  }
 });
