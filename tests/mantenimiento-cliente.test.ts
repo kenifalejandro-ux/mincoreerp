@@ -8,6 +8,7 @@ import { describe, it, expect } from "vitest";
 import {
   consecuencia,
   consultaDeRegistros,
+  rangoDelResumen,
   SIN_FILTROS,
   unidadDelRegistro,
 } from "../client/src/components/mantenimiento/checklistsMantenimiento";
@@ -659,7 +660,7 @@ describe("menú del ecosistema (como la maqueta)", () => {
       expect(ve(rol), rol).toBe(false);
   });
 
-  it("el líder de mina solo ve el Centro, los Indicadores y las Jornadas de su equipo", () => {
+  it("el líder de mina ve el Centro, los Checklists y las Jornadas de su equipo, y los Indicadores", () => {
     expect(
       gruposDelMenu({
         rol: "leader_mina",
@@ -667,7 +668,7 @@ describe("menú del ecosistema (como la maqueta)", () => {
       })
         .flatMap((g) => g.entradas)
         .map((e) => e.id)
-    ).toEqual(["centro", "jornadas", "indicadores"]);
+    ).toEqual(["centro", "checklists", "jornadas", "indicadores"]);
   });
 
   it("el supervisor SSOMA ve el proceso de seguridad: Centro, Indicadores, Checklists, Órdenes e IPERC", () => {
@@ -694,8 +695,14 @@ describe("menú del ecosistema (como la maqueta)", () => {
   });
 
   it("qué secciones abre cada perfil de vista restringida", () => {
-    expect(seccionesDelPerfil("leader_mina")).toEqual(["centro", "indicadores", "jornadas"]);
-    expect(seccionesDelPerfil("leader_mina2")).toEqual(["centro", "indicadores", "jornadas"]);
+    for (const lider of ["leader_mina", "leader_mina2"]) {
+      expect(seccionesDelPerfil(lider)).toEqual([
+        "centro",
+        "indicadores",
+        "checklists",
+        "jornadas",
+      ]);
+    }
     expect(seccionesDelPerfil("supervisor_ssoma")).toEqual([
       "centro",
       "indicadores",
@@ -707,7 +714,9 @@ describe("menú del ecosistema (como la maqueta)", () => {
     ]);
     expect(seccionesDelPerfil("admin")).toBeNull();
     expect(puedeAbrirSeccion("admin", "equipos")).toBe(true);
-    expect(puedeAbrirSeccion("leader_mina", "checklists")).toBe(false);
+    expect(puedeAbrirSeccion("leader_mina", "checklists")).toBe(true);
+    expect(puedeAbrirSeccion("leader_mina", "ordenes")).toBe(false);
+    expect(puedeAbrirSeccion("leader_mina", "iperc")).toBe(false);
     expect(puedeAbrirSeccion("supervisor_ssoma", "ordenes")).toBe(true);
     expect(puedeAbrirSeccion("supervisor_ssoma", "equipos")).toBe(false);
     expect(puedeAbrirSeccion("supervisor_ssoma", "preventivo")).toBe(false);
@@ -918,6 +927,10 @@ describe("Checklists: registros en el ecosistema", () => {
           resultado: "no_apta",
           porAutorizar: true,
           sinVistoBueno: false,
+          desde: "",
+          hasta: "",
+          usuarioId: "",
+          equipoId: "",
         },
         40
       )
@@ -928,6 +941,38 @@ describe("Checklists: registros en el ecosistema", () => {
       resultado: "no_apta",
       salida: "por_autorizar",
       cursor: "40",
+    });
+  });
+
+  it("los filtros del líder viajan con la consulta y el PDF sigue las fechas (#775)", () => {
+    const con = new URLSearchParams(
+      consultaDeRegistros(
+        {
+          ...SIN_FILTROS,
+          desde: "2026-12-01",
+          hasta: "2026-12-05",
+          usuarioId: "u1",
+          equipoId: "7",
+        },
+        null
+      )
+    );
+    expect(Object.fromEntries(con)).toEqual({
+      pageSize: "25",
+      desde: "2026-12-01",
+      hasta: "2026-12-05",
+      usuario_id: "u1",
+      equipo_id: "7",
+    });
+    const hoy = "2026-12-28";
+    expect(rangoDelResumen({ desde: "", hasta: "" }, hoy)).toEqual({ desde: hoy, hasta: hoy });
+    expect(rangoDelResumen({ desde: "2026-12-01", hasta: "" }, hoy)).toEqual({
+      desde: "2026-12-01",
+      hasta: hoy,
+    });
+    expect(rangoDelResumen({ desde: "", hasta: "2026-12-05" }, hoy)).toEqual({
+      desde: "2026-12-05",
+      hasta: "2026-12-05",
     });
   });
 

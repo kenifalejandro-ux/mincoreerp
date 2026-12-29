@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dia } from "./rangoDeFechas.schema";
 
 import { registrarLecturaSchema } from "./equipos.schema";
 
@@ -114,5 +115,11 @@ export const filtrosDeListaSchema = z.object({
   resultado: z.enum(["bien", "observado", "no_apta"]).optional(),
   /** `pendiente`: solo los checklists de líderes que esperan el visto bueno de SSOMA (#739). */
   visto_bueno: z.literal("pendiente").optional(),
+  /** Días de Lima, ambos incluidos (#775). */
+  desde: dia.optional(),
+  hasta: dia.optional(),
+  /** Quién lo llenó y qué unidad del maestro (#775). */
+  usuario_id: z.string().uuid().optional(),
+  equipo_id: z.coerce.number().int().positive().max(2_147_483_647).optional(),
 });
 export type FiltrosDeListaInput = z.infer<typeof filtrosDeListaSchema>;

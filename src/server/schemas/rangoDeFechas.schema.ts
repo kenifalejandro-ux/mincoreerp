@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha con formato AAAA-MM-DD");
+export const dia = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha con formato AAAA-MM-DD");
 
 /** El rango de días de un resumen en PDF (hasta 92 días, ambos extremos incluidos). */
 export const rangoDeFechasSchema = z

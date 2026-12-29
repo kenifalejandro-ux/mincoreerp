@@ -42,6 +42,10 @@ export interface FiltrosDeChecklists {
   resultado?: "bien" | "observado" | "no_apta";
   /** Solo los checklists de líderes que esperan el visto bueno de SSOMA (#739). */
   soloSinVistoBueno?: boolean;
+  desde?: string;
+  hasta?: string;
+  usuarioId?: string;
+  equipoId?: number;
 }
 
 /** Lo escrito se busca tal cual: «%» y «_» no son comodines. */
@@ -170,7 +174,16 @@ export const ChecklistsRepository = {
     tenantId: string,
     { pageSize, cursor }: CursorPaginacion,
     conUnidades = true,
-    { soloPorAutorizar = false, q, resultado, soloSinVistoBueno = false }: FiltrosDeChecklists = {},
+    {
+      soloPorAutorizar = false,
+      q,
+      resultado,
+      soloSinVistoBueno = false,
+      desde,
+      hasta,
+      usuarioId,
+      equipoId,
+    }: FiltrosDeChecklists = {},
     visibilidad: Visibilidad | null = null
   ) {
     const unidad = unidadDelChecklist(conUnidades);
@@ -199,6 +212,10 @@ export const ChecklistsRepository = {
         AND ($7::text IS NULL OR c.resultado = $7)
         AND ($8::uuid[] IS NULL OR c.usuario_id = ANY($8::uuid[]) OR c.equipo_id = ANY($9::int[]))
         AND ($10::boolean IS FALSE OR (${condicionSinVistoBueno("c")}))
+        AND ($11::date IS NULL OR (c.creado_en AT TIME ZONE 'America/Lima')::date >= $11::date)
+        AND ($12::date IS NULL OR (c.creado_en AT TIME ZONE 'America/Lima')::date <= $12::date)
+        AND ($13::uuid IS NULL OR c.usuario_id = $13::uuid)
+        AND ($14::int IS NULL OR c.equipo_id = $14::int)
       ORDER BY c.id DESC
       LIMIT $3
     `,
@@ -213,9 +230,42 @@ export const ChecklistsRepository = {
         visibilidad?.usuarioIds ?? null,
         visibilidad?.equipoIds ?? [],
         soloSinVistoBueno,
+        desde ?? null,
+        hasta ?? null,
+        usuarioId ?? null,
+        equipoId ?? null,
       ]
     );
     return result.rows.map(conOrden);
+  },
+
+  /** Las unidades y las personas que aparecen en los checklists que se pueden ver, para los filtros de la lista.
+   *  Sin un módulo de unidades no hay unidades que elegir: esa tabla no se toca. */
+  async opcionesDeFiltro(
+    client: PoolClient,
+    tenantId: string,
+    conUnidades = true,
+    visibilidad: Visibilidad | null = null
+  ) {
+    const alcance = `AND ($2::uuid[] IS NULL OR c.usuario_id = ANY($2::uuid[]) OR c.equipo_id = ANY($3::int[]))`;
+    const valores = [tenantId, visibilidad?.usuarioIds ?? null, visibilidad?.equipoIds ?? []];
+    const conductores = await client.query<{ id: string; nombre: string }>(
+      `SELECT u.id, u.nombre FROM usuarios u
+        WHERE EXISTS (SELECT 1 FROM checklists c
+                       WHERE c.tenant_id = $1 AND c.usuario_id = u.id ${alcance})
+        ORDER BY lower(u.nombre), u.id`,
+      valores
+    );
+    if (!conUnidades) return { unidades: [], conductores: conductores.rows };
+    const unidades = await client.query<{ id: number; placa: string }>(
+      `SELECT e.id, e.placa_codigo AS placa FROM equipos e
+        WHERE e.tenant_id = $1
+          AND EXISTS (SELECT 1 FROM checklists c
+                       WHERE c.tenant_id = $1 AND c.equipo_id = e.id ${alcance})
+        ORDER BY lower(e.placa_codigo), e.id`,
+      valores
+    );
+    return { unidades: unidades.rows, conductores: conductores.rows };
   },
 
   /** Cuántos checklists llegaron hoy (hora de Perú), en total y por resultado. */

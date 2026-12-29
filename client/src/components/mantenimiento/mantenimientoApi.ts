@@ -4,6 +4,7 @@
 import type { CalendarioPreventivo, ServicioProgramado } from "./calendarioPreventivo";
 import type {
   ChecklistsDeHoy,
+  OpcionesDeRegistros,
   DetalleDeChecklist,
   RegistroDeChecklist,
 } from "./checklistsMantenimiento";
@@ -397,6 +398,7 @@ export const listarRegistros = (consulta: string) =>
     siguiente: r.pagination.hasMore ? r.pagination.nextCursor : null,
   }));
 export const registrosDeHoy = () => leerChecklists<ChecklistsDeHoy>("/hoy");
+export const opcionesDeRegistros = () => leerChecklists<OpcionesDeRegistros>("/filtros");
 export const leerRegistro = (id: number) => leerChecklists<DetalleDeChecklist>(`/${id}`);
 /** Hasta 200 formatos, el tope por página del servidor. */
 export const listarFormatos = () =>

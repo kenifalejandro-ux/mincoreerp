@@ -15,14 +15,17 @@ import {
   unidadDelRegistro,
   type DetalleDeChecklist,
   type PreguntaRespondida,
+  EVENTOS_DE_CHECKLISTS,
 } from "./checklistsMantenimiento";
 import { descargarChecklistPdf, leerRegistro } from "./mantenimientoApi";
+import { puedeAbrirSeccion } from "./menuMantenimiento";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import DecidirSalida from "../checklists/DecidirSalida";
 import { ListaDeFotosDeFallas } from "../checklists/FotosDelChecklist";
 import { puedeAutorizarSalida } from "../checklists/registro";
+import { useEnVivo } from "../comunes/useEnVivo";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 import FirmaDigital from "../firmas/FirmaDigital";
 import PanelDeDetalle from "../proveedores/PanelDeDetalle";
@@ -65,6 +68,9 @@ export default function PanelDeChecklist({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     cargar();
   }, [cargar]);
+
+  // Si otra persona decide la salida mientras está abierto, se ve sin cerrarlo.
+  useEnVivo(EVENTOS_DE_CHECKLISTS, () => leerRegistro(id).then(setC));
 
   // El servidor solo deja eliminar al administrador.
   const elimina = usuario?.rol === "admin" && puedeEscribir && !!c?.vencido;
@@ -256,13 +262,15 @@ export default function PanelDeChecklist({
                       <p className="text-sm font-semibold text-slate-900">
                         {c.ordenes_trabajo.map((o) => `OT #${o}`).join(", ")}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => onVerOrden(c.ordenes_trabajo[0])}
-                        className="mt-2 flex min-h-[44px] sm:min-h-9 items-center gap-1.5 text-sm font-semibold text-[#4d7c0f] hover:underline"
-                      >
-                        Ver órdenes de trabajo <ArrowRight size={15} />
-                      </button>
+                      {puedeAbrirSeccion(usuario?.rol, "ordenes") && (
+                        <button
+                          type="button"
+                          onClick={() => onVerOrden(c.ordenes_trabajo[0])}
+                          className="mt-2 flex min-h-[44px] sm:min-h-9 items-center gap-1.5 text-sm font-semibold text-[#4d7c0f] hover:underline"
+                        >
+                          Ver órdenes de trabajo <ArrowRight size={15} />
+                        </button>
+                      )}
                     </>
                   )}
                 </section>

@@ -3,6 +3,8 @@
 // Checklists dentro del ecosistema, como la maqueta: en Registros las cifras de hoy, la lista con búsqueda y
 // filtros, y el panel de cada checklist; Formatos vive en FormatosMantenimiento.tsx. Los datos son del módulo Checklists (sin él esta pantalla no se
 // ofrece). Aquí no se llena: se registra desde el celular. El administrador elimina desde el panel.
+// El líder (#775) ve lo suyo y lo de su equipo (lo decide el servidor), sin Formatos y con filtros por
+// unidad, persona y fechas.
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
@@ -11,11 +13,14 @@ import BotonPdf from "./BotonPdf";
 import {
   consultaDeRegistros,
   estadoDeVistoBueno,
+  EVENTOS_DE_CHECKLISTS,
+  rangoDelResumen,
   RESULTADO_EN_OFICINA,
   SIN_FILTROS,
   unidadDelRegistro,
   type ChecklistsDeHoy,
   type FiltrosDeRegistros,
+  type OpcionesDeRegistros,
   type RegistroDeChecklist,
   type ResultadoDeChecklist,
 } from "./checklistsMantenimiento";
@@ -24,6 +29,7 @@ import { hoyLima } from "./hoyLima";
 import {
   descargarResumenDeChecklistsPdf,
   listarRegistros,
+  opcionesDeRegistros,
   registrosDeHoy,
   type ResumenMantenimiento,
 } from "./mantenimientoApi";
@@ -32,6 +38,7 @@ import { useAuth } from "../../context/AuthContext";
 import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { SALIDAS } from "../checklists/registro";
+import { useEnVivo } from "../comunes/useEnVivo";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 
 /** Cuánto se espera a que la persona termine de escribir. */
@@ -80,11 +87,12 @@ export default function ChecklistsMantenimiento({
   onVerOrden: (orden: number) => void;
 }) {
   const { usuario } = useAuth();
+  const lider = esLider(usuario?.rol);
   const [desde, setDesde] = useState(hoyLima);
   const [hasta, setHasta] = useState(hoyLima);
   // El resumen en PDF lo bajan el administrador, SSOMA y los líderes (igual que en el servidor).
   const puedeBajarResumen =
-    usuario?.rol === "admin" || usuario?.rol === "supervisor_ssoma" || esLider(usuario?.rol);
+    usuario?.rol === "admin" || usuario?.rol === "supervisor_ssoma" || lider;
   const conOrdenes = tieneModulo(usuario, "ordenes_trabajo");
   const [filtros, setFiltros] = useState<FiltrosDeRegistros>({
     ...SIN_FILTROS,
@@ -125,11 +133,33 @@ export default function ChecklistsMantenimiento({
       .catch(() => setHoy(null));
   }, []);
 
+  // Qué unidades y personas se pueden elegir en los filtros del líder. Sin señal quedan las que había.
+  const [opciones, setOpciones] = useState<OpcionesDeRegistros | null>(null);
+  const cargarOpciones = useCallback(() => {
+    if (!lider) return;
+    opcionesDeRegistros()
+      .then(setOpciones)
+      .catch(() => undefined);
+  }, [lider]);
+
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect
     cargar();
   }, [cargar]);
   useEffect(cargarHoy, [cargarHoy]);
+  useEffect(cargarOpciones, [cargarOpciones]);
+
+  // En vivo: la misma página se vuelve a leer sin vaciar lo que ya se ve. Si falla, se queda como estaba.
+  useEnVivo(EVENTOS_DE_CHECKLISTS, async () => {
+    const esta = ultima.current;
+    cargarHoy();
+    cargarOpciones();
+    onCambio();
+    const leida = await listarRegistros(consultaDeRegistros(filtros, cursor));
+    if (esta !== ultima.current) return;
+    setError(null);
+    setPagina(leida);
+  });
 
   /** Un filtro nuevo vuelve a la primera página. */
   const filtrar = useCallback((parcial: Partial<FiltrosDeRegistros>) => {
@@ -156,39 +186,43 @@ export default function ChecklistsMantenimiento({
           {pestana === "registros" ? "Checklists pre-uso" : "Formatos de checklist"}
         </h1>
         <p className="text-sm text-slate-500 mt-1">
-          {pestana === "registros"
-            ? "Lo que llenaron conductores y operarios antes de salir. Una falla crítica deja la unidad No apta."
-            : "Las preguntas que ve cada tipo de unidad. Cada cambio crea una versión nueva."}
+          {lider
+            ? "Los tuyos y los de tu equipo. Aquí decides la salida de una unidad con fallas menores."
+            : pestana === "registros"
+              ? "Lo que llenaron conductores y operarios antes de salir. Una falla crítica deja la unidad No apta."
+              : "Las preguntas que ve cada tipo de unidad. Cada cambio crea una versión nueva."}
         </p>
       </header>
 
-      <div role="tablist" aria-label="Checklists" className="flex gap-2">
-        {(["registros", "formatos"] as const).map((p) => (
-          <button
-            key={p}
-            type="button"
-            role="tab"
-            aria-selected={pestana === p}
-            onClick={() => {
-              if (p === "formatos") marcarFormatosVistos();
-              else cargar();
-              setPestana(p);
-            }}
-            className={`flex min-h-[44px] sm:min-h-9 items-center gap-2 rounded-lg border px-4 text-sm font-semibold ${
-              pestana === p
-                ? "border-[#BADC1E] bg-[#BADC1E] text-[#0A1014]"
-                : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
-            }`}
-          >
-            {p === "registros" ? "Registros" : "Formatos"}
-            {p === "formatos" && formatosSonNuevos() && (
-              <span className="rounded-full bg-[#0A1014] px-2 py-0.5 text-[10px] font-extrabold text-[#BADC1E]">
-                Nuevo
-              </span>
-            )}
-          </button>
-        ))}
-      </div>
+      {!lider && (
+        <div role="tablist" aria-label="Checklists" className="flex gap-2">
+          {(["registros", "formatos"] as const).map((p) => (
+            <button
+              key={p}
+              type="button"
+              role="tab"
+              aria-selected={pestana === p}
+              onClick={() => {
+                if (p === "formatos") marcarFormatosVistos();
+                else cargar();
+                setPestana(p);
+              }}
+              className={`flex min-h-[44px] sm:min-h-9 items-center gap-2 rounded-lg border px-4 text-sm font-semibold ${
+                pestana === p
+                  ? "border-[#BADC1E] bg-[#BADC1E] text-[#0A1014]"
+                  : "border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              {p === "registros" ? "Registros" : "Formatos"}
+              {p === "formatos" && formatosSonNuevos() && (
+                <span className="rounded-full bg-[#0A1014] px-2 py-0.5 text-[10px] font-extrabold text-[#BADC1E]">
+                  Nuevo
+                </span>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
 
       {pestana === "formatos" ? (
         <FormatosMantenimiento onCambio={onCambio} />
@@ -198,17 +232,21 @@ export default function ChecklistsMantenimiento({
             <Cifra
               etiqueta="Hechos hoy"
               valor={
-                ck?.hechos_hoy !== null &&
-                ck?.hechos_hoy !== undefined &&
-                resumen?.total !== null &&
-                resumen?.total !== undefined
-                  ? `${ck.hechos_hoy} de ${resumen.total}`
-                  : "—"
+                lider
+                  ? (hoy?.total ?? "—")
+                  : ck?.hechos_hoy !== null &&
+                      ck?.hechos_hoy !== undefined &&
+                      resumen?.total !== null &&
+                      resumen?.total !== undefined
+                    ? `${ck.hechos_hoy} de ${resumen.total}`
+                    : "—"
               }
               nota={
-                ck?.sin_checklist_hoy
-                  ? `${ck.sin_checklist_hoy.total} ${ck.sin_checklist_hoy.total === 1 ? "unidad" : "unidades"} sin checklist`
-                  : "Unidades con checklist"
+                lider
+                  ? "Tuyos y de tu equipo"
+                  : ck?.sin_checklist_hoy
+                    ? `${ck.sin_checklist_hoy.total} ${ck.sin_checklist_hoy.total === 1 ? "unidad" : "unidades"} sin checklist`
+                    : "Unidades con checklist"
               }
             />
             <Cifra
@@ -286,7 +324,68 @@ export default function ChecklistsMantenimiento({
                   {hoy?.sin_visto_bueno !== undefined && ` (${hoy.sin_visto_bueno})`}
                 </button>
               )}
-              {puedeBajarResumen && (
+              {lider && (
+                <div className="flex w-full flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Unidad"
+                    className={control}
+                    value={filtros.equipoId}
+                    onChange={(e) => filtrar({ equipoId: e.target.value })}
+                  >
+                    <option value="">Todas las unidades</option>
+                    {opciones?.unidades.map((u) => (
+                      <option key={u.id} value={u.id}>
+                        {u.placa}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    aria-label="Llenado por"
+                    className={control}
+                    value={filtros.usuarioId}
+                    onChange={(e) => filtrar({ usuarioId: e.target.value })}
+                  >
+                    <option value="">Todas las personas</option>
+                    {opciones?.conductores.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.nombre}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                    Desde
+                    <input
+                      type="date"
+                      className={control}
+                      value={filtros.desde}
+                      max={filtros.hasta || undefined}
+                      onChange={(e) => filtrar({ desde: e.target.value })}
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-semibold text-slate-500">
+                    Hasta
+                    <input
+                      type="date"
+                      className={control}
+                      value={filtros.hasta}
+                      min={filtros.desde || undefined}
+                      onChange={(e) => filtrar({ hasta: e.target.value })}
+                    />
+                  </label>
+                  <div className="ml-auto">
+                    <BotonPdf
+                      etiqueta={
+                        filtros.desde || filtros.hasta ? "Resumen en PDF" : "Resumen de hoy en PDF"
+                      }
+                      onClick={() => {
+                        const rango = rangoDelResumen(filtros, hoyLima());
+                        return descargarResumenDeChecklistsPdf(rango.desde, rango.hasta);
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+              {puedeBajarResumen && !lider && (
                 <div className="ml-auto flex flex-wrap items-center gap-2">
                   <input
                     type="date"

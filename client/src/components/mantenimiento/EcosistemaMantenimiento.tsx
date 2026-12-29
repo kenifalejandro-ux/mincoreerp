@@ -105,6 +105,13 @@ const NOVEDAD_CHECKLISTS = "mantenimiento-checklists-2026-11";
 const checklistsEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_CHECKLISTS);
 const marcarChecklistsVisto = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD_CHECKLISTS);
 
+/** Para el líder la entrada es nueva desde #775: su etiqueta va con su propia clave. */
+const NOVEDAD_CHECKLISTS_LIDER = "mantenimiento-checklists-lider-2026-12";
+const checklistsDeLiderEsNuevo = () =>
+  novedadVigente(Date.now(), undefined, NOVEDAD_CHECKLISTS_LIDER);
+const marcarChecklistsDeLiderVisto = () =>
+  marcarNovedadVista(Date.now(), undefined, NOVEDAD_CHECKLISTS_LIDER);
+
 /** La etiqueta «Nuevo» de Fatiga, 24 horas desde el primer clic. */
 const NOVEDAD_FATIGA = "mantenimiento-fatiga-2026-12";
 const fatigaEsNueva = () => novedadVigente(Date.now(), undefined, NOVEDAD_FATIGA);
@@ -368,7 +375,10 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                     onClick={() => {
                       if (e.pronto) return;
                       if (e.id === "centro") marcarCentroVisto();
-                      if (e.id === "checklists") marcarChecklistsVisto();
+                      if (e.id === "checklists") {
+                        if (esLiderMina) marcarChecklistsDeLiderVisto();
+                        else marcarChecklistsVisto();
+                      }
                       if (e.id === "fatiga") marcarFatigaVista();
                       if (e.id === "jornadas") marcarResumenVisto();
                       if (e.id === "ordenes") marcarOrdenesVisto();
@@ -406,7 +416,8 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                       </span>
                     )}
                     {((e.id === "centro" && centroEsNuevo()) ||
-                      (e.id === "checklists" && checklistsEsNuevo()) ||
+                      (e.id === "checklists" &&
+                        (esLiderMina ? checklistsDeLiderEsNuevo() : checklistsEsNuevo())) ||
                       (e.id === "fatiga" && fatigaEsNueva()) ||
                       (e.id === "jornadas" && resumenEsNuevo()) ||
                       (e.id === "ordenes" && ordenesEsNuevo()) ||
