@@ -7,6 +7,7 @@
 //   /mantenimiento/equipos    Equipos
 //   /mantenimiento/checklists  Checklists (registros)
 //   /mantenimiento/fatiga  Fatiga y somnolencia
+//   /mantenimiento/jornadas  Jornadas (resumen por persona)
 //   /mantenimiento/ordenes  Órdenes de trabajo
 //   /mantenimiento/preventivo  Mantenimiento preventivo
 //   /mantenimiento/indicadores  Indicadores
@@ -22,6 +23,7 @@ export type SeccionDeRuta =
   | "equipos"
   | "checklists"
   | "fatiga"
+  | "jornadas"
   | "ordenes"
   | "preventivo"
   | "indicadores"
@@ -41,6 +43,7 @@ const SLUG_DE_SECCION: Record<SeccionDeRuta, string> = {
   equipos: "equipos",
   checklists: "checklists",
   fatiga: "fatiga",
+  jornadas: "jornadas",
   ordenes: "ordenes",
   preventivo: "preventivo",
   indicadores: "indicadores",
@@ -54,6 +57,7 @@ const ETIQUETA_DE_SECCION: Record<SeccionDeRuta, string> = {
   equipos: "Equipos",
   checklists: "Checklists",
   fatiga: "Fatiga",
+  jornadas: "Jornadas",
   ordenes: "Órdenes de trabajo",
   preventivo: "Mantenimiento preventivo",
   indicadores: "Indicadores",

@@ -20,7 +20,8 @@ export type IconoDeMenu =
   | "historial"
   | "almacen"
   | "iperc"
-  | "fatiga";
+  | "fatiga"
+  | "jornadas";
 
 export interface EntradaDelMenu {
   /** Una sección que ya existe (se abre) o un id propio de una que llega después. */
@@ -31,6 +32,8 @@ export interface EntradaDelMenu {
   pronto: boolean;
   /** Se muestra solo si la persona tiene este módulo. */
   requiereModulo?: string;
+  /** Se muestra solo a estos perfiles (los que el servidor deja entrar). */
+  soloPara?: (rol: string | undefined) => boolean;
 }
 
 export interface GrupoDelMenu {
@@ -57,6 +60,14 @@ const GRUPOS: GrupoDelMenu[] = [
         icono: "fatiga",
         pronto: false,
         requiereModulo: "fatiga",
+      },
+      {
+        id: "jornadas",
+        label: "Jornadas",
+        icono: "jornadas",
+        pronto: false,
+        requiereModulo: "checklists",
+        soloPara: (rol) => rol === "admin" || rol === "supervisor_ssoma" || esLider(rol),
       },
       {
         id: "ordenes",
@@ -96,13 +107,13 @@ const GRUPOS: GrupoDelMenu[] = [
   },
 ];
 
-/** Las secciones que un perfil de vista restringida puede abrir; null = sin restricción. El líder ve solo su Centro y sus
- *  Indicadores. El supervisor SSOMA ve además todo el proceso de seguridad: Checklists, las órdenes que nacen de un
+/** Las secciones que un perfil de vista restringida puede abrir; null = sin restricción. El líder ve solo su Centro, sus
+ *  Indicadores y las Jornadas de su equipo. El supervisor SSOMA ve además todo el proceso de seguridad: Checklists, las órdenes que nacen de un
  *  checklist e IPERC (todo en consulta; el servidor decide qué órdenes). Sin Equipos, Preventivo ni Almacén. */
 export function seccionesDelPerfil(rol: string | undefined | null): readonly string[] | null {
-  if (esLider(rol)) return ["centro", "indicadores"];
+  if (esLider(rol)) return ["centro", "indicadores", "jornadas"];
   if (rol === "supervisor_ssoma")
-    return ["centro", "indicadores", "checklists", "fatiga", "ordenes", "iperc"];
+    return ["centro", "indicadores", "checklists", "fatiga", "jornadas", "ordenes", "iperc"];
   return null;
 }
 
@@ -120,6 +131,7 @@ export function gruposDelMenu(
     ...g,
     entradas: g.entradas.filter((e) => {
       if (!puedeAbrirSeccion(usuario?.rol, e.id)) return false;
+      if (e.soloPara && !e.soloPara(usuario?.rol)) return false;
       return !e.requiereModulo || tieneModulo(usuario, e.requiereModulo);
     }),
   })).filter((g) => g.entradas.length > 0);
@@ -132,6 +144,7 @@ export function esSeccion(id: string): id is SeccionDeRuta {
     "equipos",
     "checklists",
     "fatiga",
+    "jornadas",
     "ordenes",
     "preventivo",
     "indicadores",

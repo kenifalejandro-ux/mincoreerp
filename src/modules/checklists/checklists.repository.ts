@@ -249,8 +249,8 @@ export const ChecklistsRepository = {
   ) {
     const unidad = unidadDelChecklist(conUnidades);
     const r = await client.query(
-      `SELECT c.id, ${unidad.columna}, c.activo_texto, u.nombre AS usuario_nombre, c.fecha, c.turno,
-              c.resultado, c.creado_en, c.salida, ${FALLAS}, ${columnasDeVistoBueno()}
+      `SELECT c.id, c.usuario_id, ${unidad.columna}, c.activo_texto, u.nombre AS usuario_nombre, c.fecha, c.turno,
+              c.resultado, c.creado_en, ${SALIDA}, ${FALLAS}, ${columnasDeVistoBueno()}
          FROM checklists c
          ${unidad.join}
          JOIN usuarios u ON u.id = c.usuario_id

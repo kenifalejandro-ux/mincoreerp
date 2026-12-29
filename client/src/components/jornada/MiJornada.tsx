@@ -1,8 +1,8 @@
 // client/src/components/jornada/MiJornada.tsx
 //
 // «Mi jornada»: el inicio del celular del conductor de mina y del líder de mina. Reúne en una pantalla lo
-// que tiene que hacer hoy, en orden, con su estado. Hoy solo existe el checklist (la fatiga, el IPERC y los
-// riesgos críticos se suman aquí cuando se construyan): no se dibuja ningún paso que todavía no funcione.
+// que tiene que hacer hoy, en orden, con su estado. Fatiga, checklist, autorización, IPERC y el resumen
+// del día (los riesgos críticos se suman cuando se construyan): no se dibuja ningún paso que todavía no funcione.
 //
 // Los datos son los de siempre: la lista de checklists del servidor, que para estos perfiles ya viene
 // acotada a lo suyo. El formulario es el mismo de la oficina (NuevoChecklist) con la unidad de la última vez
@@ -11,6 +11,7 @@ import { ChevronRight, Check } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import AbrirChecklist from "./AbrirChecklist";
+import CierreDeJornada from "./CierreDeJornada";
 import {
   estadoDeLaFatiga,
   fatigasDelEquipo,
@@ -28,7 +29,11 @@ import {
   type ChecklistDeLaJornada,
   type ColorDeEstado,
 } from "./jornadaAcceso";
+import { marcarResumenVisto } from "./novedadResumen";
+import { irAlIperc } from "./resumenDeJornada";
+import ResumenDeLaJornada from "./ResumenDeLaJornada";
 import { leerUnidadAsignada, unidadAsignadaGuardada, type UnidadAsignada } from "./unidadAsignada";
+import { useResumenDeJornada } from "./useResumenDeJornada";
 import { useAuth } from "../../context/AuthContext";
 import { esLider as esRolDeLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
@@ -106,10 +111,14 @@ export default function MiJornada() {
   const [firmando, setFirmando] = useState<number | null>(null);
   const puedeFirmar = tieneModulo(usuario, "firmas");
   const usuarioId = usuario?.id;
+  const resumen = useResumenDeJornada();
+  const { recargar: recargarResumen } = resumen;
+  const [resumenAbierto, setResumenAbierto] = useState(false);
 
   // Lee la lista y la aplica. Se usa desde eventos (reintentar, sincronizar, registrar): el efecto de
   // abajo hace su propia lectura al abrir, para no tocar el estado de forma síncrona dentro del efecto.
   const recargar = useCallback(async () => {
+    void recargarResumen();
     const leida = await leerJornada();
     if (leida) setLista(leida);
     setError(leida === null);
@@ -120,7 +129,7 @@ export default function MiJornada() {
         setFatigaEnCola(null);
       }
     }
-  }, [conFatiga]);
+  }, [conFatiga, recargarResumen]);
 
   useEffect(() => {
     let vigente = true;
@@ -176,6 +185,18 @@ export default function MiJornada() {
   });
   const primerNombre = usuario?.nombre?.split(" ")[0] ?? "";
   const esLider = esRolDeLider(usuario?.rol);
+  const verResumen = () => {
+    marcarResumenVisto();
+    setResumenAbierto(true);
+  };
+  // El siguiente paso después del checklist: el IPERC y, con todo llenado, el resumen (como en la maqueta).
+  const faltaIperc = resumen.lineas.some((l) => l.clave === "iperc" && !l.listo);
+  const siguiente =
+    faltaIperc && hecho
+      ? { texto: "Ir al IPERC", hacer: irAlIperc }
+      : resumen.cerrada
+        ? { texto: "Ver mi resumen", hacer: verResumen }
+        : null;
 
   return (
     <div className="mx-auto w-full max-w-xl space-y-5 pb-10">
@@ -299,6 +320,12 @@ export default function MiJornada() {
             <Chip texto={hecho ? estado.texto : "Al terminar"} color={hecho ? estado.color : "m"} />
             <span aria-hidden />
           </div>
+          <CierreDeJornada
+            desde={numeroDelChecklist + 2}
+            lineas={resumen.lineas}
+            cerrada={resumen.cerrada}
+            onVerResumen={verResumen}
+          />
         </div>
       </section>
 
@@ -322,6 +349,15 @@ export default function MiJornada() {
           puedeFirmar={puedeFirmar}
           onFirmada={() => void recargar()}
         />
+      )}
+      {!fatigaPendiente && !cambio && siguiente && (
+        <button
+          type="button"
+          onClick={siguiente.hacer}
+          className="min-h-[52px] w-full rounded-2xl bg-[#BADC1E] px-4 text-base font-bold text-[#0A1014] hover:brightness-95"
+        >
+          {siguiente.texto}
+        </button>
       )}
       {fatigaPendiente ? (
         <button
@@ -425,6 +461,16 @@ export default function MiJornada() {
             ))}
           </ul>
         </section>
+      )}
+
+      {resumenAbierto && (
+        <ResumenDeLaJornada
+          fecha={resumen.fecha}
+          lineas={resumen.lineas}
+          sinSenal={resumen.sinSenal}
+          faltaEnviar={resumen.faltaEnviar}
+          onCerrar={() => setResumenAbierto(false)}
+        />
       )}
 
       {fatigaAbierta && (

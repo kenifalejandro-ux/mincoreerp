@@ -135,9 +135,12 @@ export const IpercRepository = {
     const params: (string | number | string[] | number[] | null)[] = [tenantId, desde, hasta];
     const suyo = visibilidad ? ` AND ${condicionDeVisibilidad(params, visibilidad)}` : "";
     const r = await client.query(
-      `SELECT i.id, i.tipo, i.fecha, i.turno, i.area_frente, e.placa_codigo, i.tarea_especifica,
-              u.nombre AS usuario_nombre, i.estado, ap.nombre AS aprobado_por_nombre, i.aprobado_en,
-              i.creado_en,
+      `SELECT i.id, i.usuario_id, i.tipo, i.fecha, i.turno, i.area_frente, e.placa_codigo,
+              i.tarea_especifica, u.nombre AS usuario_nombre, i.estado, ap.nombre AS aprobado_por_nombre,
+              i.aprobado_en, i.creado_en, i.salida, i.motivo_rechazo,
+              EXISTS (SELECT 1 FROM firmas_registros f
+                       WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
+                         AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id) AS firmado,
               (SELECT count(*)::int FROM iperc_items x
                 WHERE x.iperc_id = i.id AND x.tenant_id = i.tenant_id) AS peligros
          FROM ipercs i

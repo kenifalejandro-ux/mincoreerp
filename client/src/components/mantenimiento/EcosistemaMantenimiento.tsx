@@ -10,6 +10,7 @@
 // entradas de otros módulos solo se dibujan si la persona los tiene.
 import {
   ClipboardCheck,
+  ClipboardList,
   Clock,
   FolderClock,
   LayoutGrid,
@@ -38,6 +39,7 @@ import FatigaMantenimiento from "./FatigaMantenimiento";
 import { indicadoresEsNuevo, marcarIndicadoresVisto } from "./indicadoresMantenimiento";
 import IndicadoresMantenimiento from "./IndicadoresMantenimiento";
 import IpercMantenimiento from "./IpercMantenimiento";
+import JornadasMantenimiento from "./JornadasMantenimiento";
 import {
   resumenDeIperc,
   resumenMantenimiento,
@@ -71,6 +73,7 @@ import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { useBarraLima } from "../comunes/useBarraLima";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
+import { marcarResumenVisto, resumenEsNuevo } from "../jornada/novedadResumen";
 
 const ICONOS: Record<IconoDeMenu, LucideIcon> = {
   centro: LayoutGrid,
@@ -83,6 +86,7 @@ const ICONOS: Record<IconoDeMenu, LucideIcon> = {
   historial: FolderClock,
   almacen: Package,
   iperc: ShieldCheck,
+  jornadas: ClipboardList,
 };
 
 /** La etiqueta «Nuevo» de Configuración (24 horas desde el primer clic, ver controlTv/novedad.ts). */
@@ -154,6 +158,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
   const sinModulo =
     (seccion === "checklists" && !tieneModulo(usuario, "checklists")) ||
     (seccion === "fatiga" && !tieneModulo(usuario, "fatiga")) ||
+    (seccion === "jornadas" && !tieneModulo(usuario, "checklists")) ||
     (seccion === "ordenes" && !tieneModulo(usuario, "ordenes_trabajo")) ||
     (seccion === "almacen" && !tieneModulo(usuario, "repuestos")) ||
     (seccion === "iperc" && !tieneModulo(usuario, "iperc"));
@@ -365,6 +370,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                       if (e.id === "centro") marcarCentroVisto();
                       if (e.id === "checklists") marcarChecklistsVisto();
                       if (e.id === "fatiga") marcarFatigaVista();
+                      if (e.id === "jornadas") marcarResumenVisto();
                       if (e.id === "ordenes") marcarOrdenesVisto();
                       if (e.id === "preventivo") marcarPreventivoVisto();
                       if (e.id === "indicadores") marcarIndicadoresVisto();
@@ -402,6 +408,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                     {((e.id === "centro" && centroEsNuevo()) ||
                       (e.id === "checklists" && checklistsEsNuevo()) ||
                       (e.id === "fatiga" && fatigaEsNueva()) ||
+                      (e.id === "jornadas" && resumenEsNuevo()) ||
                       (e.id === "ordenes" && ordenesEsNuevo()) ||
                       (e.id === "preventivo" && preventivoEsNuevo()) ||
                       (e.id === "indicadores" && indicadoresEsNuevo()) ||
@@ -508,6 +515,7 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
               onCambio={cargarResumen}
             />
           )}
+          {visible === "jornadas" && <JornadasMantenimiento />}
           {visible === "ordenes" && (
             <OrdenesMantenimiento
               key={deOrdenes.veces}
