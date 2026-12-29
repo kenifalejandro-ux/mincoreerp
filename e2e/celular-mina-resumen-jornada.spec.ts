@@ -152,7 +152,8 @@ test("el conductor baja el resumen de su jornada al llenar todo, y SSOMA lo ve e
       s.waitForEvent("download"),
       persona.getByRole("button", { name: "Resumen en PDF" }).click(),
     ]);
-    expect(deSsoma.suggestedFilename()).toContain(conductor.nombre);
+    // WebKit cambia los espacios del nombre del archivo por «_».
+    expect(deSsoma.suggestedFilename().replaceAll("_", " ")).toContain(conductor.nombre);
   } finally {
     await vc.contexto.close();
     await vs.contexto.close();
