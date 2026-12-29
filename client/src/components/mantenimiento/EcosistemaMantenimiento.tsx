@@ -38,6 +38,7 @@ import type { FiltrosDeFatiga } from "./fatigaMantenimiento";
 import FatigaMantenimiento from "./FatigaMantenimiento";
 import { indicadoresEsNuevo, marcarIndicadoresVisto } from "./indicadoresMantenimiento";
 import IndicadoresMantenimiento from "./IndicadoresMantenimiento";
+import IpercDelEquipo from "./IpercDelEquipo";
 import IpercMantenimiento from "./IpercMantenimiento";
 import JornadasMantenimiento from "./JornadasMantenimiento";
 import {
@@ -124,6 +125,13 @@ const marcarFatigaDeLiderVista = () =>
   marcarNovedadVista(Date.now(), undefined, NOVEDAD_FATIGA_LIDER);
 
 /** La etiqueta «Nuevo» de Órdenes de trabajo, 24 horas desde el primer clic. */
+/** La etiqueta «Nuevo» de «IPERC» para el líder y SSOMA: ahora lo ven y aprueban aquí (24 horas desde el primer
+ *  clic). */
+const NOVEDAD_IPERC_EQUIPO = "mantenimiento-iperc-equipo-2026-12";
+const ipercDelEquipoEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_IPERC_EQUIPO);
+const marcarIpercDelEquipoVisto = () =>
+  marcarNovedadVista(Date.now(), undefined, NOVEDAD_IPERC_EQUIPO);
+
 const NOVEDAD_ORDENES = "mantenimiento-ordenes-2026-11";
 const ordenesEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD_ORDENES);
 const marcarOrdenesVisto = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD_ORDENES);
@@ -394,7 +402,10 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                       if (e.id === "preventivo") marcarPreventivoVisto();
                       if (e.id === "indicadores") marcarIndicadoresVisto();
                       if (e.id === "almacen") marcarAlmacenVisto();
-                      if (e.id === "iperc") marcarIpercVisto();
+                      if (e.id === "iperc") {
+                        if (vistaRestringida) marcarIpercDelEquipoVisto();
+                        else marcarIpercVisto();
+                      }
                       irA(e.id);
                     }}
                     disabled={e.pronto}
@@ -434,7 +445,8 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
                       (e.id === "preventivo" && preventivoEsNuevo()) ||
                       (e.id === "indicadores" && indicadoresEsNuevo()) ||
                       (e.id === "almacen" && almacenEsNuevo()) ||
-                      (e.id === "iperc" && ipercEsNuevo())) && (
+                      (e.id === "iperc" &&
+                        (vistaRestringida ? ipercDelEquipoEsNuevo() : ipercEsNuevo()))) && (
                       <span
                         className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
                           activo ? "bg-[#0A1014] text-[#BADC1E]" : "bg-[#BADC1E] text-[#0A1014]"
@@ -551,7 +563,14 @@ export default function EcosistemaMantenimiento({ onSalir }: { onSalir?: () => v
             <IndicadoresMantenimiento vistaLider={esLiderMina} vistaSsoma={esSupervisorSsoma} />
           )}
           {visible === "almacen" && <AlmacenMantenimiento />}
-          {visible === "iperc" && <IpercMantenimiento />}
+          {visible === "iperc" &&
+            (vistaRestringida ? (
+              <IpercDelEquipo
+                conOrdenes={esSupervisorSsoma && tieneModulo(usuario, "ordenes_trabajo")}
+              />
+            ) : (
+              <IpercMantenimiento />
+            ))}
           {visible === "equipos" && (
             <EquiposMantenimiento
               key={entrada.veces}
