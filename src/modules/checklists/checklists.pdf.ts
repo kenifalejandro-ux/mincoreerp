@@ -14,7 +14,7 @@ export const TEXTO_DE_RESULTADO: Record<Resultado, string> = {
   no_apta: "Unidad no apta",
 };
 
-const TEXTO_DE_SALIDA: Record<string, string> = {
+export const TEXTO_DE_SALIDA: Record<string, string> = {
   por_autorizar: "Salida por autorizar",
   autorizada: "Salida autorizada",
   rechazada: "Salida rechazada",

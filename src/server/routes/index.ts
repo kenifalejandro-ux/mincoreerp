@@ -12,6 +12,7 @@ import { tenantMetricsMiddleware } from "../shared/middlewares/tenantMetrics.mid
 import { createUsuariosTenantRouter } from "./usuariosTenant";
 import { createAdministracionRouter } from "./administracion";
 import { createSedesRouter } from "./sedes";
+import { createJornadaRouter } from "./jornada";
 // Se activa solo con importarse (setInterval + .unref()). Va acá y no en
 // las rutas de plataforma porque quien LLENA idempotency_keys son los
 // módulos de negocio que se montan abajo (migración 0044).
@@ -49,6 +50,10 @@ export function createApiRouter() {
   // Sedes y grifos internos (0097): de la empresa, no de un módulo. Solo la
   // lectura va acá; crear, renombrar y dar de baja es de /administracion.
   router.use("/sedes", createSedesRouter());
+
+  // El resumen de la jornada (#774) junta fatiga, checklist e IPERC: no es de un módulo. Solo lee, y cada parte
+  // se incluye si la persona tiene ese módulo.
+  router.use("/jornada", createJornadaRouter());
 
   // Cada módulo se monta bajo /<id> — agregar un módulo nuevo es agregarlo
   // al registry (ver docs/adr/0002-contrato-de-modulo.md), no tocar este

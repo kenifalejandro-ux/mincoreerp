@@ -647,7 +647,19 @@ describe("menú del ecosistema (como la maqueta)", () => {
     ).toContain("Recursos conectados");
   });
 
-  it("el líder de mina solo ve el Centro y los Indicadores", () => {
+  it("«Jornadas» la ven el administrador, SSOMA y los líderes; el resto, no (#774)", () => {
+    const ve = (rol: string) =>
+      gruposDelMenu({ rol, modulosPermitidos: ["mantenimiento", "checklists"] })
+        .flatMap((g) => g.entradas)
+        .some((e) => e.id === "jornadas");
+    for (const rol of ["admin", "supervisor_ssoma", "leader_mina", "leader_mina2"]) {
+      expect(ve(rol), rol).toBe(true);
+    }
+    for (const rol of ["jefe_mantenimiento", "operador", "lectura"])
+      expect(ve(rol), rol).toBe(false);
+  });
+
+  it("el líder de mina solo ve el Centro, los Indicadores y las Jornadas de su equipo", () => {
     expect(
       gruposDelMenu({
         rol: "leader_mina",
@@ -655,7 +667,7 @@ describe("menú del ecosistema (como la maqueta)", () => {
       })
         .flatMap((g) => g.entradas)
         .map((e) => e.id)
-    ).toEqual(["centro", "indicadores"]);
+    ).toEqual(["centro", "jornadas", "indicadores"]);
   });
 
   it("el supervisor SSOMA ve el proceso de seguridad: Centro, Indicadores, Checklists, Órdenes e IPERC", () => {
@@ -665,7 +677,7 @@ describe("menú del ecosistema (como la maqueta)", () => {
         .map((e) => e.id);
     expect(
       ids(["mantenimiento", "checklists", "ordenes_trabajo", "iperc", "repuestos"]).sort()
-    ).toEqual(["centro", "checklists", "indicadores", "iperc", "ordenes"]);
+    ).toEqual(["centro", "checklists", "indicadores", "iperc", "jornadas", "ordenes"]);
     // Sin Equipos, Preventivo ni Almacén, aunque la empresa los tenga.
     for (const fuera of ["equipos", "preventivo", "almacen", "configuracion"]) {
       expect(
@@ -677,17 +689,19 @@ describe("menú del ecosistema (como la maqueta)", () => {
       "centro",
       "checklists",
       "indicadores",
+      "jornadas",
     ]);
   });
 
   it("qué secciones abre cada perfil de vista restringida", () => {
-    expect(seccionesDelPerfil("leader_mina")).toEqual(["centro", "indicadores"]);
-    expect(seccionesDelPerfil("leader_mina2")).toEqual(["centro", "indicadores"]);
+    expect(seccionesDelPerfil("leader_mina")).toEqual(["centro", "indicadores", "jornadas"]);
+    expect(seccionesDelPerfil("leader_mina2")).toEqual(["centro", "indicadores", "jornadas"]);
     expect(seccionesDelPerfil("supervisor_ssoma")).toEqual([
       "centro",
       "indicadores",
       "checklists",
       "fatiga",
+      "jornadas",
       "ordenes",
       "iperc",
     ]);

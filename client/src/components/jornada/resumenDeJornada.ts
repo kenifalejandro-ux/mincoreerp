@@ -1,0 +1,214 @@
+// client/src/components/jornada/resumenDeJornada.ts
+//
+// El resumen de la jornada (#774), sin React: cómo está cada registro del día (fatiga, checklist, IPERC y la salida)
+// y si la jornada ya está cerrada para bajar el PDF. Sin señal se arma con la última copia guardada en el teléfono
+// y con lo que está en la cola por enviar.
+import type { ResultadoDeFatiga } from "./fatigaDeLaJornada";
+import {
+  diaEnLima,
+  estadoDeLaJornada,
+  type ChecklistDeLaJornada,
+  type ColorDeEstado,
+} from "./jornadaAcceso";
+import { apiFetch } from "../../services/apiClient";
+
+export interface JornadaDelDia {
+  usuario_id: string;
+  usuario_nombre: string;
+  /** Una parte ausente = quien consulta no tiene ese módulo. */
+  fatiga?: { resultado: ResultadoDeFatiga; creado_en: string }[];
+  checklists?: ChecklistDeLaJornada[];
+  ipercs?: {
+    id: number;
+    estado: "borrador" | "aprobado" | "rechazado";
+    salida: "sale" | "espera" | "no_sale" | null;
+    firmado: boolean;
+    creado_en: string;
+  }[];
+}
+
+/** Lo que cambia el resumen y se escucha en vivo (ver useEnVivo). */
+export const EVENTOS_DE_JORNADA = [
+  "fatiga.registrada",
+  "checklists.creado",
+  "checklists.eliminado",
+  "checklists.salida_decidida",
+  "iperc.creado",
+  "iperc.firmado",
+  "iperc.estado_cambiado",
+] as const;
+
+/** Las jornadas del día que puede ver quien consulta. null = no se pudo leer (sin señal). */
+export async function leerJornadas(fecha: string): Promise<JornadaDelDia[] | null> {
+  try {
+    const res = await apiFetch(`/api/erp/jornada?fecha=${fecha}`);
+    if (!res.ok) return null;
+    const cuerpo = await res.json();
+    return Array.isArray(cuerpo.data) ? cuerpo.data : [];
+  } catch {
+    return null;
+  }
+}
+
+const claveDeCopia = (usuarioId: string) => `mincore.jornada.${usuarioId}`;
+
+export function guardarCopia(usuarioId: string, fecha: string, jornada: JornadaDelDia | null) {
+  try {
+    localStorage.setItem(claveDeCopia(usuarioId), JSON.stringify({ fecha, jornada }));
+  } catch {
+    // Sin espacio o en modo privado: solo se pierde la copia para ver sin señal.
+  }
+}
+
+/** La copia del mismo día; la de otro día no sirve. */
+export function leerCopia(usuarioId: string, fecha: string): JornadaDelDia | null {
+  try {
+    const copia = JSON.parse(localStorage.getItem(claveDeCopia(usuarioId)) ?? "null");
+    return copia?.fecha === fecha ? copia.jornada : null;
+  } catch {
+    return null;
+  }
+}
+
+export interface PorEnviar {
+  fatiga: boolean;
+  checklist: boolean;
+  iperc: boolean;
+}
+
+export const NADA_POR_ENVIAR: PorEnviar = { fatiga: false, checklist: false, iperc: false };
+
+/** Qué registros de hoy siguen en la cola del teléfono. */
+export function porEnviarDeHoy(
+  cola: { url: string; metodo: string; creadoEn: number }[],
+  ahora: Date = new Date()
+): PorEnviar {
+  const hoy = diaEnLima(ahora);
+  const hay = (ruta: string) =>
+    cola.some(
+      (e) =>
+        e.metodo.toUpperCase() === "POST" &&
+        e.url.split("?")[0].endsWith(ruta) &&
+        diaEnLima(new Date(e.creadoEn)) === hoy
+    );
+  return {
+    fatiga: hay("/api/erp/fatiga"),
+    checklist: hay("/api/erp/checklists"),
+    iperc: hay("/api/erp/iperc"),
+  };
+}
+
+export interface LineaDeResumen {
+  clave: "fatiga" | "checklist" | "iperc" | "salida";
+  titulo: string;
+  texto: string;
+  color: ColorDeEstado;
+  /** Ya no le falta nada por llenar en este punto. */
+  listo: boolean;
+}
+
+export interface DatosDelResumen {
+  jornada: JornadaDelDia | null;
+  porEnviar: PorEnviar;
+  con: { fatiga: boolean; checklists: boolean; iperc: boolean };
+  /** El resumen es de quien lo mira (cambia «tu firma» por «su firma»). */
+  propio: boolean;
+  ahora?: Date;
+}
+
+const RESULTADO_DE_FATIGA: Record<ResultadoDeFatiga, [string, ColorDeEstado]> = {
+  apto: ["Apto", "g"],
+  no_conduce: ["No conduce hoy", "r"],
+  evaluacion_medica: ["Evaluación médica", "a"],
+};
+
+const EN_EL_TELEFONO: [string, ColorDeEstado, boolean] = ["Guardado, falta enviar", "a", true];
+
+export function lineasDelResumen(d: DatosDelResumen): LineaDeResumen[] {
+  const lineas: LineaDeResumen[] = [];
+  const linea = (
+    clave: LineaDeResumen["clave"],
+    titulo: string,
+    [texto, color, listo]: [string, ColorDeEstado, boolean]
+  ) => lineas.push({ clave, titulo, texto, color, listo });
+
+  const fatiga = d.jornada?.fatiga?.at(-1);
+  // Con una fatiga que no sale «apto» la jornada termina ahí: lo demás ya no se le pide.
+  const detenido = d.con.fatiga && !!fatiga && fatiga.resultado !== "apto";
+  const sinRegistro: [string, ColorDeEstado, boolean] = detenido
+    ? ["No aplica", "m", true]
+    : ["Pendiente", "m", false];
+
+  if (d.con.fatiga) {
+    linea(
+      "fatiga",
+      "Fatiga y somnolencia",
+      d.porEnviar.fatiga
+        ? EN_EL_TELEFONO
+        : fatiga
+          ? [...RESULTADO_DE_FATIGA[fatiga.resultado], true]
+          : ["Pendiente", "m", false]
+    );
+  }
+
+  const checklists = d.jornada?.checklists ?? [];
+  if (d.con.checklists) {
+    const ultimo = checklists.at(-1);
+    linea(
+      "checklist",
+      "Checklist pre-uso",
+      d.porEnviar.checklist
+        ? EN_EL_TELEFONO
+        : ultimo
+          ? ultimo.resultado === "no_apta"
+            ? ["Unidad no apta", "r", true]
+            : ultimo.resultado === "observado"
+              ? ["Con fallas menores", "a", true]
+              : ["Sin fallas", "g", true]
+          : sinRegistro
+    );
+  }
+
+  if (d.con.iperc) {
+    const ultimo = d.jornada?.ipercs?.at(-1);
+    let estado = sinRegistro;
+    if (d.porEnviar.iperc) estado = EN_EL_TELEFONO;
+    else if (ultimo) {
+      if (ultimo.estado === "aprobado") estado = ["Aprobado", "g", true];
+      // Rechazado no cierra la jornada: lo tiene que corregir.
+      else if (ultimo.estado === "rechazado") estado = ["Rechazado", "r", false];
+      else if (ultimo.salida === "no_sale") estado = ["No sale", "r", true];
+      else if (!ultimo.firmado) {
+        estado = [d.propio ? "Falta tu firma" : "Falta su firma", "a", true];
+      } else if (ultimo.salida === "sale") estado = ["Firmado", "g", true];
+      else estado = ["Esperando aprobación", "a", true];
+    }
+    linea("iperc", "IPERC", estado);
+  }
+
+  if (d.con.checklists) {
+    const salida = estadoDeLaJornada(checklists, d.ahora);
+    linea(
+      "salida",
+      "Autorización de la salida",
+      d.porEnviar.checklist ? ["Se sabe al enviar", "m", true] : [salida.texto, salida.color, true]
+    );
+  }
+  return lineas;
+}
+
+/** Ya llenó todo lo del día: se puede abrir el resumen. */
+export const jornadaCerrada = (lineas: LineaDeResumen[]) =>
+  lineas.length > 0 && lineas.every((l) => l.listo);
+
+/** El color de la etiqueta de cada punto. */
+export const CHIP_DE_RESUMEN = {
+  g: "bg-emerald-100 text-emerald-700",
+  a: "bg-amber-100 text-amber-700",
+  r: "bg-red-100 text-red-700",
+  m: "bg-slate-100 text-slate-600",
+} as const;
+
+/** Abre el módulo IPERC desde «Mi jornada». */
+export const irAlIperc = () =>
+  window.dispatchEvent(new CustomEvent("mincore:ir-a-pestana", { detail: "iperc" }));
