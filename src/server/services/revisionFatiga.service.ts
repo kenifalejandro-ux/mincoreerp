@@ -45,6 +45,10 @@ export const columnasDeFirmas = (r = "r", u = "u") => `
      ${REVISION_VALIDA(r, u)}
     ORDER BY f.firmado_en LIMIT 1) AS revision`;
 
+/** La fatiga `r` le toca revisarla a `quien` (el `$yo` es su id: nadie revisa lo suyo). */
+export const condicionLeTocaA = (quien: "lider" | "ssoma", yo: string, r = "r", u = "u") => `
+  ${r}.usuario_id <> ${yo}::uuid AND (${QUIEN_REVISA(u)}) = '${quien}'`;
+
 /** La fatiga `r` es de la última semana y todavía no tiene su revisión. */
 export const condicionSinRevision = (r = "r", u = "u") => `
   ${r}.creado_en >= now() - interval '${DIAS_DE_REVISION} days'

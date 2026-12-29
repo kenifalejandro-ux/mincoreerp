@@ -9,6 +9,7 @@ import type { PoolClient } from "pg";
 import type { CrearFatigaInput } from "../../server/schemas/fatiga.schema";
 import {
   columnasDeFirmas,
+  condicionLeTocaA,
   condicionSinRevision,
 } from "../../server/services/revisionFatiga.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
@@ -30,6 +31,11 @@ const COLUMNAS = (conUnidades: boolean) => `
 export interface FiltrosDeFatiga {
   resultado?: ResultadoDeFatiga | "alerta";
   soloSinRevision?: boolean;
+  /** Lo que le toca firmar a esta persona: un líder (a sus conductores) o SSOMA (a los líderes). */
+  porFirmarDe?: { quien: "lider" | "ssoma"; usuarioId: string };
+  desde?: string;
+  hasta?: string;
+  usuarioId?: string;
 }
 
 export const FatigaService = {
@@ -99,6 +105,22 @@ export const FatigaService = {
       donde += ` AND r.resultado = $${params.length}`;
     }
     if (filtros.soloSinRevision) donde += ` AND ${condicionSinRevision("r", "u")}`;
+    if (filtros.porFirmarDe) {
+      params.push(filtros.porFirmarDe.usuarioId);
+      donde += ` AND ${condicionLeTocaA(filtros.porFirmarDe.quien, `$${params.length}`)}`;
+    }
+    for (const [valor, comparacion] of [
+      [filtros.desde, ">="],
+      [filtros.hasta, "<="],
+    ] as const) {
+      if (!valor) continue;
+      params.push(valor);
+      donde += ` AND (r.creado_en AT TIME ZONE 'America/Lima')::date ${comparacion} $${params.length}::date`;
+    }
+    if (filtros.usuarioId) {
+      params.push(filtros.usuarioId);
+      donde += ` AND r.usuario_id = $${params.length}::uuid`;
+    }
     if (visibilidad) {
       params.push(visibilidad.usuarioIds, visibilidad.equipoIds);
       donde += ` AND (r.usuario_id = ANY($${params.length - 1}::uuid[]) OR r.equipo_id = ANY($${params.length}::int[]))`;
@@ -112,6 +134,24 @@ export const FatigaService = {
         WHERE r.tenant_id = $1 AND ($2::int IS NULL OR r.id < $2)${donde}
         ORDER BY r.id DESC
         LIMIT $${params.length}`,
+      params
+    );
+    return r.rows;
+  },
+
+  /** Las personas que aparecen en las fatigas que se pueden ver, para el filtro de la lista. */
+  async personas(client: PoolClient, tenantId: string, visibilidad: Visibilidad | null) {
+    const params: (string | string[] | number[])[] = [tenantId];
+    let suyo = "";
+    if (visibilidad) {
+      params.push(visibilidad.usuarioIds, visibilidad.equipoIds);
+      suyo = ` AND (r.usuario_id = ANY($2::uuid[]) OR r.equipo_id = ANY($3::int[]))`;
+    }
+    const r = await client.query<{ id: string; nombre: string }>(
+      `SELECT u.id, u.nombre FROM usuarios u
+        WHERE EXISTS (SELECT 1 FROM fatiga_registros r
+                       WHERE r.tenant_id = $1 AND r.usuario_id = u.id${suyo})
+        ORDER BY lower(u.nombre), u.id`,
       params
     );
     return r.rows;

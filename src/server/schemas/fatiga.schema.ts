@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dia } from "./rangoDeFechas.schema";
 
 import { LICENCIAS, PREGUNTAS_DE_FATIGA } from "../../modules/fatiga/fatiga.formato";
 
@@ -33,10 +34,15 @@ export const crearFatigaSchema = z
   });
 export type CrearFatigaInput = z.infer<typeof crearFatigaSchema>;
 
-/** Filtros de la lista. `revision=pendiente`: lo de la última semana que todavía no tiene la revisión de arriba. */
+/** Filtros de la lista. `revision=pendiente`: lo de la última semana que todavía no tiene la revisión de arriba.
+ *  `revision=mia`: de eso, lo que le toca firmar a quien consulta (#776). */
 export const filtrosDeFatigaSchema = z.object({
   /** `alerta` = todo lo que no es «apto»: quien no conduce o necesita evaluación médica. */
   resultado: z.enum(["apto", "no_conduce", "evaluacion_medica", "alerta"]).optional(),
-  revision: z.literal("pendiente").optional(),
+  revision: z.enum(["pendiente", "mia"]).optional(),
+  /** Días de Lima, ambos incluidos, y quién la llenó (#776). */
+  desde: dia.optional(),
+  hasta: dia.optional(),
+  usuario_id: z.string().uuid().optional(),
 });
 export type FiltrosDeFatigaInput = z.infer<typeof filtrosDeFatigaSchema>;

@@ -155,8 +155,13 @@ function validarOrigen(req: Request, _res: Response, next: NextFunction) {
   }
 }
 
-/** La firma del IPERC se ve en vivo: quien lo aprueba se entera apenas el conductor firma (#803). */
+/** La firma del IPERC se ve en vivo: quien lo aprueba se entera apenas el conductor firma (#803). La de la fatiga
+ *  también: el líder ve que su conductor firmó y SSOMA, que el líder revisó (#776). */
 async function avisarFirma(tenantId: string, referencia: { tipo: string; id: string }) {
+  if (referencia.tipo === "fatiga" || referencia.tipo === "fatiga_revision") {
+    await publicarEventoTenant(tenantId, "fatiga.firmada", { fatigaId: Number(referencia.id) });
+    return;
+  }
   if (referencia.tipo !== "iperc") return;
   await publicarEventoTenant(tenantId, "iperc.firmado", { ipercId: Number(referencia.id) });
 }
