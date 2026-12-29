@@ -72,9 +72,11 @@ describe("el día en hora de Lima", () => {
     expect(diaEnLima("2026-12-19T05:30:00Z")).toBe("2026-12-19");
   });
 
-  it("uno de las 23:30 de ayer en Lima no cuenta como de hoy", () => {
+  it("la jornada no se corta a las 00:00: dura 16 horas sin turnos puestos (#813)", () => {
     const ayerNoche = checklist({ creado_en: "2026-12-18T04:30:00Z" }); // 17-dic 23:30 en Lima
-    expect(deHoy([ayerNoche], AHORA)).toHaveLength(0);
+    expect(deHoy([ayerNoche], AHORA)).toHaveLength(1);
+    const ayerTarde = checklist({ creado_en: "2026-12-18T00:30:00Z" }); // 17-dic 19:30 en Lima
+    expect(deHoy([ayerTarde], AHORA)).toHaveLength(0);
   });
 
   it("los de hoy salen del más nuevo al más viejo", () => {

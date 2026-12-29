@@ -5,7 +5,8 @@
 // (src/modules/fatiga/fatiga.formato.ts) porque el test se llena también SIN señal; tests/fatiga-cliente.test.ts
 // falla si alguna de las dos cambia sin la otra. Quien decide el resultado es el servidor: aquí solo se adelanta
 // para que la persona vea qué le va a pasar antes de enviar.
-import { diaEnLima, type ColorDeEstado } from "./jornadaAcceso";
+import { deLaJornada, type ColorDeEstado } from "./jornadaAcceso";
+import { vigenteDesde, type Turno } from "./jornadaTurnos";
 
 export type RespuestaDeFatiga = "si" | "no";
 export type ResultadoDeFatiga = "apto" | "no_conduce" | "evaluacion_medica";
@@ -158,15 +159,17 @@ export interface FatigaDeLaJornada {
 export function fatigasDelEquipo(
   lista: readonly FatigaDeLaJornada[],
   miId: string | undefined,
-  ahora: Date = new Date()
+  ahora: Date = new Date(),
+  turnos: readonly Turno[] = []
 ): { alertasDeHoy: FatigaDeLaJornada[]; porFirmar: FatigaDeLaJornada[] } {
   const ajenas = lista.filter((f) => f.usuario_id && f.usuario_id !== miId);
-  const hoy = diaEnLima(ahora);
+  // «De hoy», sin cortar a las 00:00 una noche que sigue abierta (#813).
+  const desde = vigenteDesde(ahora, turnos);
   const ultimaDeCadaUno = new Map<string, FatigaDeLaJornada>();
   for (const f of [...ajenas].sort(
     (a, b) => new Date(a.creado_en).getTime() - new Date(b.creado_en).getTime()
   )) {
-    if (diaEnLima(f.creado_en) === hoy) ultimaDeCadaUno.set(f.usuario_id as string, f);
+    if (new Date(f.creado_en).getTime() >= desde) ultimaDeCadaUno.set(f.usuario_id as string, f);
   }
   return {
     alertasDeHoy: [...ultimaDeCadaUno.values()].filter((f) => f.resultado !== "apto"),
@@ -184,12 +187,13 @@ export interface EstadoDeLaFatiga {
 /** Cómo está la fatiga de hoy según la más reciente. Sin ninguna, «Pendiente». */
 export function estadoDeLaFatiga(
   lista: readonly FatigaDeLaJornada[],
-  ahora: Date = new Date()
+  ahora: Date = new Date(),
+  turnos: readonly Turno[] = [],
+  otros: readonly string[] = []
 ): EstadoDeLaFatiga {
-  const hoy = diaEnLima(ahora);
-  const ultima = lista
-    .filter((f) => diaEnLima(f.creado_en) === hoy)
-    .sort((a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime())[0];
+  const ultima = deLaJornada(lista, ahora, turnos, otros).sort(
+    (a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime()
+  )[0];
   if (!ultima) return { resultado: null, texto: "Pendiente", color: "m" };
   const textos: Record<ResultadoDeFatiga, string> = {
     apto: "Apto",
@@ -208,8 +212,10 @@ export function estadoDeLaFatiga(
 export function puedeEmpezarElChecklist(
   conFatiga: boolean,
   lista: readonly FatigaDeLaJornada[] | null,
-  ahora: Date = new Date()
+  ahora: Date = new Date(),
+  turnos: readonly Turno[] = [],
+  otros: readonly string[] = []
 ): boolean {
   if (!conFatiga || lista === null) return true;
-  return estadoDeLaFatiga(lista, ahora).resultado === "apto";
+  return estadoDeLaFatiga(lista, ahora, turnos, otros).resultado === "apto";
 }

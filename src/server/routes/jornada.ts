@@ -1,7 +1,8 @@
 /** src/server/routes/jornada.ts
  *
- * El resumen de la jornada (#774), montado en /api/erp/jornada. Solo lectura. El conductor de mina ve lo suyo; el
- * líder, lo suyo y lo de su equipo; SSOMA y el administrador, lo de todos (soloLoSuyo.service.ts).
+ * El resumen de la jornada (#774), montado en /api/erp/jornada. El conductor de mina ve lo suyo; el líder, lo suyo y
+ * lo de su equipo; SSOMA y el administrador, lo de todos (soloLoSuyo.service.ts). Los horarios de los turnos (#813)
+ * se leen acá y se guardan en Mantenimiento → Configuración.
  */
 import { Router, type Request, type Response } from "express";
 
@@ -13,9 +14,11 @@ import {
   type JornadaInput,
   type JornadaPdfInput,
 } from "../schemas/jornada.schema";
+import { leerTurnos } from "../services/jornadaTurnos.service";
 import { nombreDeEmpresa } from "../services/pdfBase.service";
 import { pdfDeJornada } from "../services/resumenJornada.pdf";
 import {
+  jornadaAbiertaDe,
   jornadasDelDia,
   type Jornada,
   type PartesDeLaJornada,
@@ -62,6 +65,28 @@ export function createJornadaRouter() {
         )
       );
       res.json({ data });
+    })
+  );
+
+  // Mi jornada abierta (#813): la del turno noche sigue abierta pasada la medianoche. ANTES de cualquier «/:x».
+  router.get(
+    "/actual",
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenantId = getTenantId(req);
+      const partes = partesDe(req);
+      res.json(
+        await withTenant(tenantId, (client) =>
+          jornadaAbiertaDe(client, tenantId, req.usuario!.id, partes)
+        )
+      );
+    })
+  );
+
+  router.get(
+    "/turnos",
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenantId = getTenantId(req);
+      res.json({ data: await withTenant(tenantId, (client) => leerTurnos(client, tenantId)) });
     })
   );
 

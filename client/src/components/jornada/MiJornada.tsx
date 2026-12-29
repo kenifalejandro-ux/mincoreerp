@@ -34,6 +34,7 @@ import { irAlIperc } from "./resumenDeJornada";
 import ResumenDeLaJornada from "./ResumenDeLaJornada";
 import { leerUnidadAsignada, unidadAsignadaGuardada, type UnidadAsignada } from "./unidadAsignada";
 import { useResumenDeJornada } from "./useResumenDeJornada";
+import { useTurnos } from "./useTurnos";
 import { useAuth } from "../../context/AuthContext";
 import { esLider as esRolDeLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
@@ -113,6 +114,7 @@ export default function MiJornada() {
   const usuarioId = usuario?.id;
   const resumen = useResumenDeJornada();
   const { recargar: recargarResumen } = resumen;
+  const turnos = useTurnos();
   const [resumenAbierto, setResumenAbierto] = useState(false);
 
   // Lee la lista y la aplica. Se usa desde eventos (reintentar, sincronizar, registrar): el efecto de
@@ -160,17 +162,24 @@ export default function MiJornada() {
     [recargar]
   );
 
-  const hoy = deHoy(lista ?? []);
-  const estado = estadoDeLaJornada(lista ?? []);
-  // Con la lista del servidor (o, sin ella, solo la que quedó en el teléfono) se sabe cómo está la fatiga de hoy.
   // Al líder le llega también la fatiga de su equipo: para su jornada cuenta solo la suya.
   const propias = fatigas?.filter((f) => !f.usuario_id || f.usuario_id === usuario?.id) ?? null;
   const delEquipo =
-    fatigas && esRolDeLider(usuario?.rol) ? fatigasDelEquipo(fatigas, usuario?.id) : null;
+    fatigas && esRolDeLider(usuario?.rol)
+      ? fatigasDelEquipo(fatigas, usuario?.id, new Date(), turnos)
+      : null;
+  // Con la lista del servidor (o, sin ella, solo la que quedó en el teléfono) se sabe cómo está la fatiga.
   const conocidas = propias ?? (fatigaEnCola ? [] : null);
   const fatigasDeHoy = conocidas ? [...conocidas, ...(fatigaEnCola ? [fatigaEnCola] : [])] : null;
-  const estadoFatiga = estadoDeLaFatiga(fatigasDeHoy ?? []);
-  const puedeEmpezar = puedeEmpezarElChecklist(conFatiga, fatigasDeHoy);
+  // Los checklists también: al líder le llegan los de su equipo y no son su jornada.
+  const suyos = (lista ?? []).filter((c) => !c.usuario_id || c.usuario_id === usuario?.id);
+  // La jornada empieza con lo primero que se llenó, sea fatiga o checklist (#813).
+  const momentos = [...suyos, ...(fatigasDeHoy ?? [])].map((x) => x.creado_en);
+  const ahora = new Date();
+  const hoy = deHoy(suyos, ahora, turnos, momentos);
+  const estado = estadoDeLaJornada(suyos, ahora, turnos, momentos);
+  const estadoFatiga = estadoDeLaFatiga(fatigasDeHoy ?? [], ahora, turnos, momentos);
+  const puedeEmpezar = puedeEmpezarElChecklist(conFatiga, fatigasDeHoy, ahora, turnos, momentos);
   const fatigaPendiente = conFatiga && fatigasDeHoy !== null && estadoFatiga.resultado === null;
   const detenidoPorFatiga =
     conFatiga && estadoFatiga.resultado !== null && estadoFatiga.resultado !== "apto";

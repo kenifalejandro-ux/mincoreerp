@@ -14,16 +14,19 @@ import { validate } from "../../server/middleware/validate";
 import {
   asignarTurnoSchema,
   crearTurnoMantenimientoSchema,
+  horarioDeTurnoSchema,
   guardarAlcanceLiderSchema,
   traspasarTodoSchema,
   traspasarUnidadesSchema,
   type AsignarTurnoInput,
   type CrearTurnoMantenimientoInput,
+  type HorarioDeTurnoInput,
   type GuardarAlcanceLiderInput,
   type TraspasarTodoInput,
   type TraspasarUnidadesInput,
 } from "../../server/schemas/mantenimiento.schema";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
+import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
@@ -33,6 +36,7 @@ import {
   alcanceDelLider,
   asignarTurno,
   crearTurno,
+  guardarHorarioDeTurno,
   guardarAlcance,
   leerAlcance,
   listarLideres,
@@ -113,6 +117,30 @@ router.post(
   })
 );
 
+// El horario cambia la jornada de todos (#813): los celulares abiertos lo releen en el momento.
+router.put(
+  "/turnos/:id(\\d+)/horario",
+  soloAdmin,
+  validate(horarioDeTurnoSchema),
+  asyncHandler(async (req: Request, res: Response) => {
+    const tenantId = getTenantId(req);
+    const id = Number(req.params.id);
+    const { inicio, fin } = req.validatedBody as HorarioDeTurnoInput;
+    await withTenant(tenantId, (client) =>
+      guardarHorarioDeTurno(client, tenantId, id, inicio, fin)
+    );
+    await registrarAuditoria({
+      accion: "mantenimiento.turno_horario",
+      tenantId,
+      usuarioId: req.usuario!.id,
+      detalle: { turnoId: id, inicio, fin },
+      contexto: contextoAuditoriaModulo(req),
+    });
+    await publicarEventoTenant(tenantId, "jornada.turnos_cambiados", {});
+    res.json({ ok: true });
+  })
+);
+
 router.delete(
   "/turnos/:id(\\d+)",
   soloAdmin,
@@ -120,6 +148,7 @@ router.delete(
     const tenantId = getTenantId(req);
     const id = Number(req.params.id);
     await withTenant(tenantId, (client) => quitarTurno(client, tenantId, id));
+    await publicarEventoTenant(tenantId, "jornada.turnos_cambiados", {});
     await registrarAuditoria({
       accion: "mantenimiento.turno_quitar",
       tenantId,

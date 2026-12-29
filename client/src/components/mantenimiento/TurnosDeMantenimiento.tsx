@@ -1,13 +1,82 @@
 // client/src/components/mantenimiento/TurnosDeMantenimiento.tsx
 //
 // El panel «Turnos» de Configuración: los turnos en que trabaja el personal de la empresa (A, B, Noche…). Cada
-// turno es una ficha con cuántas personas tiene; solo se puede quitar el que está vacío. Los turnos los define el
-// administrador; los demás miran.
+// turno es una fila con cuántas personas tiene y su hora de entrada y de salida (opcional, #813: con ella el turno
+// noche no se corta a medianoche). Solo se puede quitar el que está vacío. Los define el administrador; los demás miran.
 import { Plus, X } from "lucide-react";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 
-import { crearTurno, listarTurnos, quitarTurno, type TurnoMantenimiento } from "./mantenimientoApi";
+import {
+  crearTurno,
+  guardarHorarioDeTurno,
+  listarTurnos,
+  quitarTurno,
+  type TurnoMantenimiento,
+} from "./mantenimientoApi";
 import { marcarTurnosVistos, turnosEsNuevo } from "./novedadTurnos";
+import { useEnVivo } from "../comunes/useEnVivo";
+import { EVENTOS_DE_TURNOS } from "../jornada/useTurnos";
+
+const CAMPO_DE_HORA =
+  "h-9 min-w-0 rounded-lg border border-slate-300 bg-white px-2 text-sm text-slate-800 outline-none focus:border-[#84cc16]";
+
+function HorarioDeTurno({
+  turno,
+  ocupado,
+  onGuardar,
+}: {
+  turno: TurnoMantenimiento;
+  ocupado: boolean;
+  onGuardar: (inicio: string | null, fin: string | null) => void;
+}) {
+  const [inicio, setInicio] = useState(turno.inicio ?? "");
+  const [fin, setFin] = useState(turno.fin ?? "");
+  const cambiado = inicio !== (turno.inicio ?? "") || fin !== (turno.fin ?? "");
+
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onGuardar(inicio || null, fin || null);
+      }}
+      className="flex flex-wrap items-end gap-2"
+    >
+      <label className="text-xs font-medium text-slate-500">
+        Entrada
+        <input
+          type="time"
+          value={inicio}
+          onChange={(e) => setInicio(e.target.value)}
+          aria-label={`Entrada de ${turno.nombre}`}
+          className={`block w-[8.5rem] ${CAMPO_DE_HORA}`}
+        />
+      </label>
+      <label className="text-xs font-medium text-slate-500">
+        Salida
+        <input
+          type="time"
+          value={fin}
+          onChange={(e) => setFin(e.target.value)}
+          aria-label={`Salida de ${turno.nombre}`}
+          className={`block w-[8.5rem] ${CAMPO_DE_HORA}`}
+        />
+      </label>
+      {cambiado && (
+        <button
+          type="submit"
+          disabled={ocupado}
+          aria-label={`Guardar el horario de ${turno.nombre}`}
+          className="h-9 px-4 rounded-lg bg-[#BADC1E] text-[#0A1014] text-sm font-semibold hover:brightness-95 disabled:opacity-60"
+        >
+          Guardar horario
+        </button>
+      )}
+      {inicio && fin && fin < inicio && (
+        <small className="basis-full text-xs text-slate-500">Termina al día siguiente.</small>
+      )}
+    </form>
+  );
+}
 
 export default function TurnosDeMantenimiento({
   puedeEscribir,
@@ -39,6 +108,9 @@ export default function TurnosDeMantenimiento({
     cargar();
   }, [cargar, recargar]);
 
+  // Otro administrador cambió un horario o quitó un turno: se ve sin recargar.
+  useEnVivo(EVENTOS_DE_TURNOS, cargar);
+
   useEffect(() => {
     marcarTurnosVistos();
   }, []);
@@ -56,6 +128,24 @@ export default function TurnosDeMantenimiento({
       onCambio?.();
     } catch (err) {
       setError(err instanceof Error ? err.message : "No se pudo agregar el turno.");
+    } finally {
+      setGuardando(false);
+    }
+  };
+
+  const guardarHorario = async (
+    turno: TurnoMantenimiento,
+    inicio: string | null,
+    fin: string | null
+  ) => {
+    if (guardando) return;
+    setError(null);
+    setGuardando(true);
+    try {
+      await guardarHorarioDeTurno(turno.id, inicio, fin);
+      await cargar();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "No se pudo guardar el horario.");
     } finally {
       setGuardando(false);
     }
@@ -114,27 +204,42 @@ export default function TurnosDeMantenimiento({
           </p>
         )}
         {turnos !== null && turnos.length > 0 && (
-          <ul className="flex flex-wrap gap-2">
+          <ul className="divide-y divide-slate-200 rounded-lg border border-slate-200">
             {turnos.map((t) => (
               <li
                 key={t.id}
-                className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-sm font-semibold text-slate-800"
+                className="flex flex-wrap items-center justify-between gap-3 px-3 py-3"
               >
-                {t.nombre}
-                <small className="text-xs font-medium text-slate-500">
-                  {t.personas === 1 ? "1 persona" : `${t.personas} personas`}
-                </small>
-                {puedeEscribir && t.personas === 0 && (
-                  <button
-                    type="button"
-                    onClick={() => quitar(t)}
-                    disabled={guardando}
-                    aria-label={`Quitar el turno ${t.nombre}`}
-                    title="Quitar el turno"
-                    className="p-0.5 rounded text-slate-400 hover:text-red-600 disabled:opacity-40"
-                  >
-                    <X size={13} />
-                  </button>
+                <div className="flex items-center gap-2 text-sm font-semibold text-slate-800">
+                  {t.nombre}
+                  <small className="text-xs font-medium text-slate-500">
+                    {t.personas === 1 ? "1 persona" : `${t.personas} personas`}
+                  </small>
+                  {puedeEscribir && t.personas === 0 && (
+                    <button
+                      type="button"
+                      onClick={() => quitar(t)}
+                      disabled={guardando}
+                      aria-label={`Quitar el turno ${t.nombre}`}
+                      title="Quitar el turno"
+                      className="p-0.5 rounded text-slate-400 hover:text-red-600 disabled:opacity-40"
+                    >
+                      <X size={13} />
+                    </button>
+                  )}
+                </div>
+                {puedeEscribir ? (
+                  <HorarioDeTurno
+                    // Si el horario guardado cambia, la fila vuelve a empezar con el nuevo.
+                    key={`${t.inicio}-${t.fin}`}
+                    turno={t}
+                    ocupado={guardando}
+                    onGuardar={(inicio, fin) => guardarHorario(t, inicio, fin)}
+                  />
+                ) : (
+                  <span className="text-sm text-slate-500">
+                    {t.inicio ? `${t.inicio} a ${t.fin}` : "Sin horario"}
+                  </span>
                 )}
               </li>
             ))}
@@ -163,6 +268,10 @@ export default function TurnosDeMantenimiento({
             </button>
           </form>
         )}
+        <small className="block text-xs text-slate-500">
+          Con la hora de entrada y de salida, el turno noche no se corta a medianoche. Sin horario,
+          la jornada dura 16 horas desde el primer registro.
+        </small>
         <small className="block text-xs text-slate-500">
           Un turno con personas no se puede quitar: primero se cambian de turno.
         </small>

@@ -204,6 +204,24 @@ export const crearTurnoMantenimientoSchema = z.object({
 });
 export type CrearTurnoMantenimientoInput = z.infer<typeof crearTurnoMantenimientoSchema>;
 
+const horaDeTurno = z
+  .string()
+  .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Hora con formato HH:MM")
+  .nullable();
+
+/** Hora de entrada y de salida de un turno (#813), en hora de Lima. Las dos en `null` le quitan el horario. */
+export const horarioDeTurnoSchema = z
+  .object({ inicio: horaDeTurno, fin: horaDeTurno })
+  .refine(
+    (h) => (h.inicio === null) === (h.fin === null),
+    "Pon la hora de entrada y la de salida, o deja las dos vacías"
+  )
+  .refine(
+    (h) => h.inicio === null || h.inicio !== h.fin,
+    "La hora de salida debe ser distinta de la de entrada"
+  );
+export type HorarioDeTurnoInput = z.infer<typeof horarioDeTurnoSchema>;
+
 /** `turno_id: null` deja a la persona sin turno. */
 export const asignarTurnoSchema = z.object({
   turno_id: z.number().int().positive().nullable(),

@@ -30,6 +30,7 @@ import { MODULOS } from "../src/modules/registry";
 import { publicarEventoTenant } from "../src/server/services/realtimeEvents.service";
 import {
   MODULO_POR_PREFIJO,
+  PREFIJOS_DE_LA_EMPRESA,
   debeRecibirEvento,
   moduloDelEvento,
 } from "../src/server/shared/utils/eventosPorModulo";
@@ -85,7 +86,8 @@ describe("eventos por módulo: la tabla de dueños", () => {
       for (const re of [literal, constante]) {
         for (const m of texto.matchAll(re)) {
           vistos++;
-          if (!(m[1].split(".")[0] in MODULO_POR_PREFIJO)) {
+          const prefijo = m[1].split(".")[0];
+          if (!(prefijo in MODULO_POR_PREFIJO) && !PREFIJOS_DE_LA_EMPRESA.has(prefijo)) {
             sinDueno.push(`${ruta.slice(join(__dirname, "..").length + 1)}: ${m[1]}`);
           }
         }

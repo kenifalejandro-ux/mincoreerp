@@ -32,6 +32,10 @@ export const MODULO_POR_PREFIJO: Record<string, string> = {
   fatiga: "fatiga",
 };
 
+/** Prefijos que no son de un módulo sino de la empresa: les llegan a todos. `jornada.*` son los turnos (#813), que
+ *  usan Fatiga, Checklists, IPERC y Mantenimiento. */
+export const PREFIJOS_DE_LA_EMPRESA = new Set(["jornada"]);
+
 /** Los tipos cuyo dueño NO es el de su prefijo. */
 export const MODULO_POR_TIPO: Record<string, string> = {
   "combustible.viaje_actualizado": "viajes",
