@@ -2,6 +2,7 @@
 //
 // Lo que se anota y lo que se avisa al registrar un checklist, sin React: el resultado, la lectura del
 // medidor y el mensaje que ve quien lo llenó.
+import { esLider } from "../../modules/rolesDeLider";
 
 export const RESULTADOS: Record<string, { texto: string; clase: string }> = {
   bien: { texto: "Bien", clase: "text-emerald-600" },
@@ -23,9 +24,11 @@ interface Persona {
   permisosPestanas?: Record<string, boolean>;
 }
 
-/** Las casillas de Administración. El servidor es quien decide; esto solo muestra u oculta. */
+/** Las casillas de Administración. El servidor es quien decide; esto solo muestra u oculta. Al navegador solo
+ *  llegan las casillas marcadas a mano: sin marca manda el perfil, como en el servidor (administrador y líderes). */
 export const puedeAutorizarSalida = (u: Persona | null | undefined) =>
-  !!u && (u.rol === "admin" || u.permisosPestanas?.["checklists:salida:autorizar"] === true);
+  !!u &&
+  (u.permisosPestanas?.["checklists:salida:autorizar"] ?? (u.rol === "admin" || esLider(u.rol)));
 /** No nace para nadie, tampoco para el admin. */
 export const puedeOmitirCriticas = (u: Persona | null | undefined) =>
   u?.permisosPestanas?.["checklists:salida:omitir_criticas"] === true;

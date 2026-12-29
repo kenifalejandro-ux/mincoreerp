@@ -146,6 +146,15 @@ export const ChecklistsService = {
     return ChecklistsRepository.deHoy(client, tenantId, visibilidad);
   },
 
+  opcionesDeFiltro(
+    client: PoolClient,
+    tenantId: string,
+    conUnidades = true,
+    visibilidad: Visibilidad | null = null
+  ) {
+    return ChecklistsRepository.opcionesDeFiltro(client, tenantId, conUnidades, visibilidad);
+  },
+
   getPlantilla(client: PoolClient, tenantId: string, id: number) {
     return ChecklistsRepository.findPlantillaConItems(client, tenantId, id);
   },

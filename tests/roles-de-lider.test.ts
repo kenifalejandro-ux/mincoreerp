@@ -62,12 +62,12 @@ describe("roles de líder en el cliente", () => {
     expect(tieneUnidades({ modulosPermitidos: [], rol: "leader_mina2" })).toBe(true);
   });
 
-  it("en Mantenimiento los dos líderes ven el Centro, las Jornadas de su equipo y los Indicadores", () => {
+  it("en Mantenimiento los dos líderes ven el Centro, Checklists y Jornadas de su equipo, e Indicadores", () => {
     const ids = (rol: string) =>
       gruposDelMenu({ modulosPermitidos: ["mantenimiento", "checklists"], rol }).flatMap((g) =>
         g.entradas.map((e) => e.id)
       );
     expect(ids("leader_mina2")).toEqual(ids("leader_mina"));
-    expect(ids("leader_mina2").sort()).toEqual(["centro", "indicadores", "jornadas"]);
+    expect(ids("leader_mina2").sort()).toEqual(["centro", "checklists", "indicadores", "jornadas"]);
   });
 });

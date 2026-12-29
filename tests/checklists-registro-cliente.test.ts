@@ -76,6 +76,13 @@ describe("Checklists: salida de unidades en pantalla", () => {
       permisosPestanas: { "checklists:salida:autorizar": true },
     };
     expect(puedeAutorizarSalida(supervisor)).toBe(true);
+    // Los líderes la traen de fábrica, sin marcar nada (#775); una marca a mano manda sobre el perfil.
+    expect(puedeAutorizarSalida({ rol: "leader_mina" })).toBe(true);
+    expect(puedeAutorizarSalida({ rol: "leader_mina2" })).toBe(true);
+    for (const rol of ["leader_mina", "admin"]) {
+      const quitada = { rol, permisosPestanas: { "checklists:salida:autorizar": false } };
+      expect(puedeAutorizarSalida(quitada), rol).toBe(false);
+    }
     expect(puedeOmitirCriticas({ rol: "admin" })).toBe(false);
     expect(
       puedeOmitirCriticas({

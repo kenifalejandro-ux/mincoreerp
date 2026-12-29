@@ -61,13 +61,44 @@ export interface FiltrosDeRegistros {
   porAutorizar: boolean;
   /** Solo los checklists de líderes que esperan el visto bueno de SSOMA. */
   sinVistoBueno: boolean;
+  /** Días (AAAA-MM-DD); vacío = sin límite. */
+  desde: string;
+  hasta: string;
+  /** Quién lo llenó y la unidad; vacío = todos. */
+  usuarioId: string;
+  equipoId: string;
 }
 export const SIN_FILTROS: FiltrosDeRegistros = {
   busqueda: "",
   resultado: "",
   porAutorizar: false,
   sinVistoBueno: false,
+  desde: "",
+  hasta: "",
+  usuarioId: "",
+  equipoId: "",
 };
+
+/** Lo que cambia la lista y se escucha en vivo (ver useEnVivo). */
+export const EVENTOS_DE_CHECKLISTS = [
+  "checklists.creado",
+  "checklists.eliminado",
+  "checklists.salida_decidida",
+] as const;
+
+export interface OpcionesDeRegistros {
+  unidades: { id: number; placa: string }[];
+  conductores: { id: string; nombre: string }[];
+}
+
+/** El rango del resumen en PDF según las fechas filtradas: sin ninguna, el día de hoy. */
+export function rangoDelResumen(
+  filtros: Pick<FiltrosDeRegistros, "desde" | "hasta">,
+  hoy: string
+): { desde: string; hasta: string } {
+  const hasta = filtros.hasta || hoy;
+  return { desde: filtros.desde || (filtros.hasta ? filtros.hasta : hoy), hasta };
+}
 
 export const REGISTROS_POR_PAGINA = 25;
 
@@ -79,6 +110,10 @@ export function consultaDeRegistros(filtros: FiltrosDeRegistros, cursor: number 
   if (filtros.resultado) p.set("resultado", filtros.resultado);
   if (filtros.porAutorizar) p.set("salida", "por_autorizar");
   if (filtros.sinVistoBueno) p.set("visto_bueno", "pendiente");
+  if (filtros.desde) p.set("desde", filtros.desde);
+  if (filtros.hasta) p.set("hasta", filtros.hasta);
+  if (filtros.usuarioId) p.set("usuario_id", filtros.usuarioId);
+  if (filtros.equipoId) p.set("equipo_id", filtros.equipoId);
   if (cursor !== null) p.set("cursor", String(cursor));
   return `?${p}`;
 }

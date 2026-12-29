@@ -95,6 +95,7 @@ router.use(pdfRouter);
 router.get("/", validateQuery(filtrosDeListaSchema), asyncHandler(ChecklistsController.getAll));
 // ANTES de "/:id" para que "hoy" no se tome por un id.
 router.get("/hoy", asyncHandler(ChecklistsController.getDeHoy));
+router.get("/filtros", asyncHandler(ChecklistsController.getOpcionesDeFiltro));
 router.get("/:id", asyncHandler(ChecklistsController.getById));
 // Llenar un checklist: también el conductor y el líder de mina (cada uno ve solo lo suyo, ver soloLoSuyo.service.ts).
 router.post(

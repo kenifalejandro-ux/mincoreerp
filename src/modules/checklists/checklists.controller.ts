@@ -121,7 +121,8 @@ export const ChecklistsController = {
     try {
       const tenantId = getTenantId(req);
       const paginacion = parseCursorPaginacion(req.query);
-      const { q, resultado, visto_bueno } = req.validatedQuery as FiltrosDeListaInput;
+      const { q, resultado, visto_bueno, desde, hasta, usuario_id, equipo_id } =
+        req.validatedQuery as FiltrosDeListaInput;
       const filas = await withTenant(tenantId, async (client) =>
         ChecklistsService.getAll(
           client,
@@ -133,6 +134,10 @@ export const ChecklistsController = {
             q: q || undefined,
             resultado,
             soloSinVistoBueno: visto_bueno === "pendiente",
+            desde,
+            hasta,
+            usuarioId: usuario_id,
+            equipoId: equipo_id,
           },
           await visibilidadDe(client, tenantId, req.usuario!)
         )
@@ -141,6 +146,20 @@ export const ChecklistsController = {
     } catch {
       res.status(500).json({ message: "Error al obtener checklists" });
     }
+  },
+
+  async getOpcionesDeFiltro(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    res.json(
+      await withTenant(tenantId, async (client) =>
+        ChecklistsService.opcionesDeFiltro(
+          client,
+          tenantId,
+          tieneUnidades(req.usuario),
+          await visibilidadDe(client, tenantId, req.usuario!)
+        )
+      )
+    );
   },
 
   async getDeHoy(req: Request, res: Response) {
