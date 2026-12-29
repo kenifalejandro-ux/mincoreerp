@@ -4,12 +4,8 @@
 // y si la jornada ya está cerrada para bajar el PDF. Sin señal se arma con la última copia guardada en el teléfono
 // y con lo que está en la cola por enviar.
 import type { ResultadoDeFatiga } from "./fatigaDeLaJornada";
-import {
-  diaEnLima,
-  estadoDeLaJornada,
-  type ChecklistDeLaJornada,
-  type ColorDeEstado,
-} from "./jornadaAcceso";
+import { estadoDelChecklist, type ChecklistDeLaJornada, type ColorDeEstado } from "./jornadaAcceso";
+import { finDeJornada, type Turno } from "./jornadaTurnos";
 import { apiFetch } from "../../services/apiClient";
 
 export interface JornadaDelDia {
@@ -50,21 +46,39 @@ export async function leerJornadas(fecha: string): Promise<JornadaDelDia[] | nul
   }
 }
 
+/** La jornada que tengo abierta, con el día en que empezó y hasta cuándo dura (#813). null = sin señal. */
+export interface JornadaAbierta {
+  fecha: string;
+  hasta: string | null;
+  jornada: JornadaDelDia | null;
+}
+
+export async function leerJornadaAbierta(): Promise<JornadaAbierta | null> {
+  try {
+    const res = await apiFetch("/api/erp/jornada/actual");
+    if (!res.ok) return null;
+    const cuerpo = await res.json();
+    return typeof cuerpo.fecha === "string" ? cuerpo : null;
+  } catch {
+    return null;
+  }
+}
+
 const claveDeCopia = (usuarioId: string) => `mincore.jornada.${usuarioId}`;
 
-export function guardarCopia(usuarioId: string, fecha: string, jornada: JornadaDelDia | null) {
+export function guardarCopia(usuarioId: string, abierta: JornadaAbierta) {
   try {
-    localStorage.setItem(claveDeCopia(usuarioId), JSON.stringify({ fecha, jornada }));
+    localStorage.setItem(claveDeCopia(usuarioId), JSON.stringify(abierta));
   } catch {
     // Sin espacio o en modo privado: solo se pierde la copia para ver sin señal.
   }
 }
 
-/** La copia del mismo día; la de otro día no sirve. */
-export function leerCopia(usuarioId: string, fecha: string): JornadaDelDia | null {
+/** La copia mientras esa jornada siga abierta; la de una ya cerrada no sirve. */
+export function leerCopia(usuarioId: string, ahora: Date = new Date()): JornadaAbierta | null {
   try {
     const copia = JSON.parse(localStorage.getItem(claveDeCopia(usuarioId)) ?? "null");
-    return copia?.fecha === fecha ? copia.jornada : null;
+    return copia?.hasta && ahora.getTime() < Date.parse(copia.hasta) ? copia : null;
   } catch {
     return null;
   }
@@ -81,15 +95,16 @@ export const NADA_POR_ENVIAR: PorEnviar = { fatiga: false, checklist: false, ipe
 /** Qué registros de hoy siguen en la cola del teléfono. */
 export function porEnviarDeHoy(
   cola: { url: string; metodo: string; creadoEn: number }[],
-  ahora: Date = new Date()
+  ahora: Date = new Date(),
+  turnos: readonly Turno[] = []
 ): PorEnviar {
-  const hoy = diaEnLima(ahora);
   const hay = (ruta: string) =>
     cola.some(
       (e) =>
         e.metodo.toUpperCase() === "POST" &&
         e.url.split("?")[0].endsWith(ruta) &&
-        diaEnLima(new Date(e.creadoEn)) === hoy
+        // Su jornada sigue abierta (#813): lo de anoche no desaparece a las 00:00.
+        finDeJornada(e.creadoEn, turnos) > ahora.getTime()
     );
   return {
     fatiga: hay("/api/erp/fatiga"),
@@ -113,7 +128,6 @@ export interface DatosDelResumen {
   con: { fatiga: boolean; checklists: boolean; iperc: boolean };
   /** El resumen es de quien lo mira (cambia «tu firma» por «su firma»). */
   propio: boolean;
-  ahora?: Date;
 }
 
 const RESULTADO_DE_FATIGA: Record<ResultadoDeFatiga, [string, ColorDeEstado]> = {
@@ -187,7 +201,8 @@ export function lineasDelResumen(d: DatosDelResumen): LineaDeResumen[] {
   }
 
   if (d.con.checklists) {
-    const salida = estadoDeLaJornada(checklists, d.ahora);
+    // Los checklists que llegan ya son los de esa jornada.
+    const salida = estadoDelChecklist(checklists.at(-1));
     linea(
       "salida",
       "Autorización de la salida",

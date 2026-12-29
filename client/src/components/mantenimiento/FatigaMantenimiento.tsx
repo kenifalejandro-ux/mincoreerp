@@ -40,6 +40,8 @@ import {
   PREGUNTAS_DE_FATIGA,
   TEXTO_DEL_RESULTADO,
 } from "../jornada/fatigaDeLaJornada";
+import { diaDeLima, vigenteDesde } from "../jornada/jornadaTurnos";
+import { useTurnos } from "../jornada/useTurnos";
 import PanelDeDetalle from "../proveedores/PanelDeDetalle";
 
 const control =
@@ -230,17 +232,20 @@ export default function FatigaMantenimiento({
   // Del líder: quién de su gente no está apto hoy y las personas que puede elegir. Sin señal queda lo leído.
   const [deHoy, setDeHoy] = useState<RegistroDeFatiga[]>([]);
   const [personas, setPersonas] = useState<{ id: string; nombre: string }[]>([]);
+  const turnos = useTurnos();
   const cargarDelEquipo = useCallback(() => {
     if (!lider) return;
-    fatigasDelDia(hoyLima())
+    // Desde ayer si hay una noche abierta (#813).
+    fatigasDelDia(diaDeLima(vigenteDesde(new Date(), turnos)), hoyLima())
       .then(setDeHoy)
       .catch(() => undefined);
     personasDeFatiga()
       .then(setPersonas)
       .catch(() => undefined);
-  }, [lider]);
+  }, [lider, turnos]);
   useEffect(cargarDelEquipo, [cargarDelEquipo]);
-  const alertas = fatigasDelEquipo(deHoy, usuario?.id).alertasDeHoy as RegistroDeFatiga[];
+  const alertas = fatigasDelEquipo(deHoy, usuario?.id, new Date(), turnos)
+    .alertasDeHoy as RegistroDeFatiga[];
 
   // En vivo: la misma página se vuelve a leer sin vaciar lo que ya se ve. Si falla, se queda como estaba.
   useEnVivo(EVENTOS_DE_FATIGA, async () => {

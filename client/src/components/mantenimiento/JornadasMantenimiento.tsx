@@ -115,8 +115,6 @@ export default function JornadasMantenimiento() {
                   porEnviar: NADA_POR_ENVIAR,
                   propio: false,
                   con,
-                  // La salida se calcula con el día que se está mirando.
-                  ahora: new Date(`${fecha}T12:00:00-05:00`),
                 }).map((l) => (
                   <span
                     key={l.clave}

@@ -10,12 +10,13 @@ import {
   guardarCopia,
   jornadaCerrada,
   leerCopia,
-  leerJornadas,
+  leerJornadaAbierta,
   lineasDelResumen,
   NADA_POR_ENVIAR,
   porEnviarDeHoy,
-  type JornadaDelDia,
+  type JornadaAbierta,
 } from "./resumenDeJornada";
+import { useTurnos } from "./useTurnos";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { listarPendientes, suscribirseACola } from "../../offline/offlineQueue";
@@ -24,23 +25,25 @@ import { useEnVivo } from "../comunes/useEnVivo";
 export function useResumenDeJornada() {
   const { usuario } = useAuth();
   const usuarioId = usuario?.id ?? "";
-  const fecha = diaEnLima(new Date());
-  const [jornada, setJornada] = useState<JornadaDelDia | null>(() => leerCopia(usuarioId, fecha));
+  const turnos = useTurnos();
+  const [abierta, setAbierta] = useState<JornadaAbierta | null>(() => leerCopia(usuarioId));
   const [porEnviar, setPorEnviar] = useState(NADA_POR_ENVIAR);
   const [sinSenal, setSinSenal] = useState(false);
+  // La del turno noche es la del día en que empezó (#813): la fecha la dice el servidor.
+  const fecha = abierta?.fecha ?? diaEnLima(new Date());
+  const jornada = abierta?.jornada ?? null;
 
   const recargar = useCallback(async () => {
-    const [leidas, cola] = await Promise.all([
-      leerJornadas(fecha),
+    const [leida, cola] = await Promise.all([
+      leerJornadaAbierta(),
       listarPendientes().catch(() => []),
     ]);
-    setPorEnviar(porEnviarDeHoy(cola));
-    setSinSenal(leidas === null);
-    if (!leidas) return;
-    const mia = leidas.find((j) => j.usuario_id === usuarioId) ?? null;
-    setJornada(mia);
-    guardarCopia(usuarioId, fecha, mia);
-  }, [fecha, usuarioId]);
+    setPorEnviar(porEnviarDeHoy(cola, new Date(), turnos));
+    setSinSenal(leida === null);
+    if (!leida) return;
+    setAbierta(leida);
+    guardarCopia(usuarioId, leida);
+  }, [usuarioId, turnos]);
 
   // La cola avisa al suscribirse (primera lectura) y cada vez que algo entra o sale de ella.
   useEffect(() => suscribirseACola(() => void recargar()), [recargar]);

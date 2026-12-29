@@ -1,8 +1,8 @@
 // La etiqueta «Nuevo» de los turnos del personal en Configuración (24 horas desde el primer clic). Reusa el
-// mecanismo del Control TV con su propia clave.
+// mecanismo del Control TV con su propia clave. La clave cambió al sumar el horario de cada turno (#813).
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 
-const NOVEDAD = "mantenimiento-turnos-2026-12";
+const NOVEDAD = "mantenimiento-turnos-horario-2026-12";
 
 export const turnosEsNuevo = () => novedadVigente(Date.now(), undefined, NOVEDAD);
 export const marcarTurnosVistos = () => marcarNovedadVista(Date.now(), undefined, NOVEDAD);

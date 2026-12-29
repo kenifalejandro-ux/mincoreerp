@@ -43,7 +43,6 @@ const lineas = (j: JornadaDelDia | null, cambios: Partial<DatosDelResumen> = {})
     porEnviar: NADA_POR_ENVIAR,
     con: TODO,
     propio: true,
-    ahora: AHORA,
     ...cambios,
   });
 const texto = (l: ReturnType<typeof lineas>, clave: string) =>

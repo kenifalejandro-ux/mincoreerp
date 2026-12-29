@@ -22,6 +22,9 @@ export interface TurnoConPersonas {
   id: number;
   nombre: string;
   personas: number;
+  /** Hora de entrada y de salida («HH:MM», hora de Lima), o `null` si el turno no tiene horario. */
+  inicio: string | null;
+  fin: string | null;
 }
 
 export type TipoRegla = "persona" | "turno" | "unidad" | "area";
@@ -60,7 +63,8 @@ export async function listarTurnos(
   tenantId: string
 ): Promise<TurnoConPersonas[]> {
   const r = await client.query<TurnoConPersonas>(
-    `SELECT t.id::int AS id, t.nombre, count(d.id)::int AS personas
+    `SELECT t.id::int AS id, t.nombre, count(d.id)::int AS personas,
+            to_char(t.hora_inicio, 'HH24:MI') AS inicio, to_char(t.hora_fin, 'HH24:MI') AS fin
        FROM mantenimiento_turnos t
        LEFT JOIN mantenimiento_usuario_datos d ON d.tenant_id = t.tenant_id AND d.turno_id = t.id
       WHERE t.tenant_id = $1
@@ -87,7 +91,22 @@ export async function crearTurno(
      VALUES ($1, $2, $3) RETURNING id::int AS id, nombre`,
     [tenantId, nombre, usuarioId]
   );
-  return { ...r.rows[0], personas: 0 };
+  return { ...r.rows[0], personas: 0, inicio: null, fin: null };
+}
+
+/** Pone o quita el horario de un turno (#813). */
+export async function guardarHorarioDeTurno(
+  client: PoolClient,
+  tenantId: string,
+  id: number,
+  inicio: string | null,
+  fin: string | null
+): Promise<void> {
+  const r = await client.query(
+    "UPDATE mantenimiento_turnos SET hora_inicio = $3, hora_fin = $4 WHERE tenant_id = $1 AND id = $2",
+    [tenantId, id, inicio, fin]
+  );
+  if (!r.rowCount) throw new AppError(404, "El turno no existe");
 }
 
 /** Un turno que todavía tiene personas, o que aparece en las reglas de un líder, no se quita. */

@@ -7,17 +7,19 @@
  * y el bloque va en `null`, que no es lo mismo que cero.
  *
  * «Hoy» y «este mes» son los de Perú, y cuentan desde que el registro llegó al servidor: un checklist llenado
- * sin señal cuenta el día en que se envió. */
+ * sin señal cuenta el día en que se envió. Con un turno noche abierto, lo «de hoy» empieza en la tarde de
+ * ayer (#813, jornadaTurnos.ts). */
 import type { PoolClient } from "pg";
+import { leerTurnos } from "../../server/services/jornadaTurnos.service";
 import { condicionSinRevision } from "../../server/services/revisionFatiga.service";
 import { condicionSinVistoBueno } from "../../server/services/vistoBuenoSsoma.service";
+import { vigenteDesde } from "../../server/shared/utils/jornadaTurnos";
 
 import { estadosDeUnidades, type EstadoDeUnidad, type Fuentes } from "./mantenimiento.estado";
 
 /** Cuántos casos se nombran en cada aviso; el total va aparte y cuenta todos. */
 export const CASOS_POR_AVISO = 5;
 
-const HOY_DESDE = `date_trunc('day', now(), 'America/Lima')`;
 const MES_DESDE = `date_trunc('month', now(), 'America/Lima')`;
 const ORDEN_ABIERTA = `estado IN ('abierta', 'en_progreso')`;
 
@@ -238,13 +240,15 @@ async function checklistsQue(
   tenantId: string,
   condicion: string,
   soloCriticas: boolean,
-  alcance: AlcanceDelCentro | null
+  alcance: AlcanceDelCentro | null,
+  /** Si la condición usa `$2` como «desde cuándo». */
+  desde?: Date
 ): Promise<Aviso<ChecklistDelCentro>> {
-  const params: unknown[] = [tenantId];
+  const params: unknown[] = desde ? [tenantId, desde] : [tenantId];
   const filtroAlcance = alcance
     ? (() => {
-        params.push(alcance.usuarioIds, alcance.equipoIds);
-        return "AND (usuario_id = ANY($2::uuid[]) OR equipo_id = ANY($3::int[]))";
+        const n = params.push(alcance.usuarioIds, alcance.equipoIds);
+        return `AND (usuario_id = ANY($${n - 1}::uuid[]) OR equipo_id = ANY($${n}::int[]))`;
       })()
     : "";
   const r = await client.query<ChecklistDelCentro & { total: number }>(
@@ -271,13 +275,15 @@ async function checklistsQue(
 async function checklistsDelCentro(
   client: PoolClient,
   tenantId: string,
-  alcance: AlcanceDelCentro | null
+  alcance: AlcanceDelCentro | null,
+  /** Desde cuándo cuenta lo «de hoy»: las 00:00, o antes si hay una jornada de noche abierta (#813). */
+  desde: Date
 ): Promise<ChecklistsDelCentro> {
-  const filtroAlcance = alcance ? "AND e.id = ANY($2::int[])" : "";
+  const filtroAlcance = alcance ? "AND e.id = ANY($3::int[])" : "";
   const equipos = await client.query<{ placa: string; hecho: boolean; le_toca: boolean }>(
     `WITH hoy AS (
        SELECT DISTINCT equipo_id FROM checklists
-        WHERE tenant_id = $1 AND equipo_id IS NOT NULL AND creado_en >= ${HOY_DESDE})
+        WHERE tenant_id = $1 AND equipo_id IS NOT NULL AND creado_en >= $2)
      SELECT e.placa_codigo AS placa, (h.equipo_id IS NOT NULL) AS hecho,
             EXISTS (SELECT 1 FROM checklist_plantillas p
                      WHERE p.tenant_id = e.tenant_id AND p.activa
@@ -287,7 +293,7 @@ async function checklistsDelCentro(
        LEFT JOIN hoy h ON h.equipo_id = e.id
       WHERE e.tenant_id = $1 AND e.activo ${filtroAlcance}
       ORDER BY lower(e.placa_codigo), e.id`,
-    alcance ? [tenantId, alcance.equipoIds] : [tenantId]
+    alcance ? [tenantId, desde, alcance.equipoIds] : [tenantId, desde]
   );
   const faltan = equipos.rows.filter((e) => e.le_toca && !e.hecho).map((e) => e.placa);
   return {
@@ -296,9 +302,10 @@ async function checklistsDelCentro(
     no_aptos_hoy: await checklistsQue(
       client,
       tenantId,
-      `resultado = 'no_apta' AND creado_en >= ${HOY_DESDE}`,
+      `resultado = 'no_apta' AND creado_en >= $2`,
       true,
-      alcance
+      alcance,
+      desde
     ),
     por_autorizar: await checklistsQue(
       client,
@@ -317,17 +324,21 @@ async function checklistsDelCentro(
   };
 }
 
-async function fatigaDelCentro(client: PoolClient, tenantId: string): Promise<FatigaDelCentro> {
-  const filas = async (desde: string, donde: string) => {
+async function fatigaDelCentro(
+  client: PoolClient,
+  tenantId: string,
+  desde: Date
+): Promise<FatigaDelCentro> {
+  const filas = async (tablas: string, donde: string, masParametros: unknown[] = []) => {
     const r = await client.query<CasoDeFatiga & { total: number }>(
       `SELECT x.id::int AS id, x.persona, x.resultado, x.total
          FROM (SELECT r.id, u.nombre AS persona, r.resultado, count(*) OVER ()::int AS total
-                 FROM ${desde}
+                 FROM ${tablas}
                 WHERE r.tenant_id = $1 AND ${donde}
                 ORDER BY r.id DESC
                 LIMIT ${CASOS_POR_AVISO}) x
         ORDER BY x.id DESC`,
-      [tenantId]
+      [tenantId, ...masParametros]
     );
     return {
       total: r.rows[0]?.total ?? 0,
@@ -338,10 +349,11 @@ async function fatigaDelCentro(client: PoolClient, tenantId: string): Promise<Fa
     // La última de cada persona hoy: quien repite el test y sale apto ya no cuenta.
     no_conducen_hoy: await filas(
       `(SELECT DISTINCT ON (usuario_id) * FROM fatiga_registros
-         WHERE tenant_id = $1 AND creado_en >= ${HOY_DESDE}
+         WHERE tenant_id = $1 AND creado_en >= $2
          ORDER BY usuario_id, id DESC) r
         JOIN usuarios u ON u.id = r.usuario_id`,
-      `r.resultado <> 'apto'`
+      `r.resultado <> 'apto'`,
+      [desde]
     ),
     sin_revision: await filas(
       `fatiga_registros r JOIN usuarios u ON u.id = r.usuario_id`,
@@ -357,6 +369,8 @@ export async function centroDeControl(
   alcance: AlcanceDelCentro | null = null
 ) {
   const estado_por_area = await unidadesPorArea(client, tenantId, fuentes, alcance);
+  // Lo «de hoy» no se corta a las 00:00 si hay un turno noche abierto (#813).
+  const desde = new Date(vigenteDesde(new Date(), await leerTurnos(client, tenantId)));
   const unidades = estado_por_area.flatMap((a) => a.unidades);
   const cuantas = (estado: EstadoDeUnidad) => unidades.filter((u) => u.estado === estado).length;
   return {
@@ -367,7 +381,9 @@ export async function centroDeControl(
     },
     estado_por_area,
     ordenes: fuentes.conOrdenes ? await ordenesDelCentro(client, tenantId, alcance) : null,
-    checklists: fuentes.conChecklists ? await checklistsDelCentro(client, tenantId, alcance) : null,
-    fatiga: fuentes.conFatiga ? await fatigaDelCentro(client, tenantId) : null,
+    checklists: fuentes.conChecklists
+      ? await checklistsDelCentro(client, tenantId, alcance, desde)
+      : null,
+    fatiga: fuentes.conFatiga ? await fatigaDelCentro(client, tenantId, desde) : null,
   };
 }

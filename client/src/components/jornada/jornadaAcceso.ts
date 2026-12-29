@@ -5,6 +5,7 @@
 //
 // Sin React, para probarlo y para que el menú pueda preguntarlo sin cargar la pantalla.
 
+import { agruparEnJornadas, type Turno } from "./jornadaTurnos";
 import { esLider } from "../../modules/rolesDeLider";
 
 /** Los perfiles que entran por «Mi jornada»: el conductor de mina y el líder de mina. El resto sigue con
@@ -20,6 +21,8 @@ export function etiquetaDeEntrada(id: string, etiqueta: string, rol: string | un
 
 export interface ChecklistDeLaJornada {
   id: number;
+  /** De quién es (la lista del servidor lo trae; el líder recibe también los de su equipo). */
+  usuario_id?: string;
   equipo_id: number | null;
   placa_codigo: string | null;
   activo_texto: string | null;
@@ -44,23 +47,34 @@ export function diaEnLima(fecha: Date | string): string {
   return new Date(fecha).toLocaleDateString("en-CA", { timeZone: "America/Lima" });
 }
 
-/** Los de hoy, del más nuevo al más viejo. */
-export function deHoy(
-  lista: ChecklistDeLaJornada[],
-  ahora: Date = new Date()
-): ChecklistDeLaJornada[] {
-  const hoy = diaEnLima(ahora);
-  return lista
-    .filter((c) => diaEnLima(c.creado_en) === hoy)
-    .sort((a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime());
+/** Lo de la jornada abierta (#813): lo de `lista` desde que empezó. `otros` son las horas de los demás registros de la
+ *  misma persona (fatiga, IPERC): la jornada empieza con el primero de cualquiera. Sin jornada abierta, nada. */
+export function deLaJornada<T extends { creado_en: string }>(
+  lista: readonly T[],
+  ahora: Date,
+  turnos: readonly Turno[],
+  otros: readonly string[] = []
+): T[] {
+  const momentos = [...lista.map((x) => x.creado_en), ...otros];
+  const ultima = agruparEnJornadas(momentos, (m) => m, turnos).pop();
+  if (!ultima || ahora.getTime() >= ultima.fin) return [];
+  return lista.filter((x) => new Date(x.creado_en).getTime() >= ultima.inicio);
 }
 
-/** Cómo está la jornada según el checklist más reciente de hoy. Sin ninguno, «Sin checklist hoy». */
-export function estadoDeLaJornada(
+/** Los de la jornada abierta, del más nuevo al más viejo. */
+export function deHoy(
   lista: ChecklistDeLaJornada[],
-  ahora: Date = new Date()
-): EstadoDeLaJornada {
-  const ultimo = deHoy(lista, ahora)[0];
+  ahora: Date = new Date(),
+  turnos: readonly Turno[] = [],
+  otros: readonly string[] = []
+): ChecklistDeLaJornada[] {
+  return deLaJornada(lista, ahora, turnos, otros).sort(
+    (a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime()
+  );
+}
+
+/** Cómo deja la jornada un checklist; sin ninguno, «Sin checklist hoy». */
+export function estadoDelChecklist(ultimo: ChecklistDeLaJornada | undefined): EstadoDeLaJornada {
   if (!ultimo) return { texto: "Sin checklist hoy", color: "m" };
   if (ultimo.resultado === "no_apta" || ultimo.salida === "no_sale") {
     return { texto: "Detenida: no sale", color: "r" };
@@ -72,6 +86,16 @@ export function estadoDeLaJornada(
     texto: ultimo.resultado === "observado" ? "Apta con observaciones" : "Apta: puede salir",
     color: "g",
   };
+}
+
+/** Cómo está la jornada según su checklist más reciente. */
+export function estadoDeLaJornada(
+  lista: ChecklistDeLaJornada[],
+  ahora: Date = new Date(),
+  turnos: readonly Turno[] = [],
+  otros: readonly string[] = []
+): EstadoDeLaJornada {
+  return estadoDelChecklist(deHoy(lista, ahora, turnos, otros)[0]);
 }
 
 /** La unidad (o el activo) de un checklist, para mostrarla. */

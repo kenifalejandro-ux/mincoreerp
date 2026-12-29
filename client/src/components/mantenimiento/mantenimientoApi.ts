@@ -140,6 +140,9 @@ export interface TurnoMantenimiento {
   id: number;
   nombre: string;
   personas: number;
+  /** «HH:MM» en hora de Lima, o `null` si el turno no tiene horario. */
+  inicio: string | null;
+  fin: string | null;
 }
 
 /** Una persona a la que se le puede poner turno. */
@@ -154,6 +157,8 @@ export const listarTurnos = () => leer<TurnoMantenimiento[]>("/turnos");
 export const crearTurno = (nombre: string) =>
   escribir<TurnoMantenimiento>("POST", "/turnos", { nombre });
 export const quitarTurno = (id: number) => escribir<{ ok: true }>("DELETE", `/turnos/${id}`);
+export const guardarHorarioDeTurno = (id: number, inicio: string | null, fin: string | null) =>
+  escribir<{ ok: true }>("PUT", `/turnos/${id}/horario`, { inicio, fin });
 /** Solo el administrador ve esta lista (el servidor responde 403 a los demás). */
 export const listarPersonal = () => leer<PersonaConTurno[]>("/personas");
 export const asignarTurno = (personaId: string, turnoId: number | null) =>
@@ -685,8 +690,8 @@ export const personasDeFatiga = async () => {
   return (await res.json()) as { id: string; nombre: string }[];
 };
 /** Todas las de un día (hasta 100), para las alertas de arriba. */
-export const fatigasDelDia = (dia: string) =>
-  listarFatigas(`?pageSize=100&desde=${dia}&hasta=${dia}`).then((r) => r.filas);
+export const fatigasDelDia = (desde: string, hasta: string = desde) =>
+  listarFatigas(`?pageSize=100&desde=${desde}&hasta=${hasta}`).then((r) => r.filas);
 export const leerFatiga = async (id: number) => {
   const res = await apiFetch(`/api/erp/fatiga/${id}`);
   if (!res.ok) throw new Error(await mensajeDeError(res));
