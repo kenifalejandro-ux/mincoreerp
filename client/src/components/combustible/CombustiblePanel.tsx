@@ -1626,9 +1626,15 @@ export interface CombustiblePanelProps {
     | "proveedores"
     | "auditoria"
     | "bitacora";
+  /** La pantalla va dentro de un ecosistema que ya pone su encabezado: acá no se repiten el título del
+   *  panel, el de la sección ni el margen de la página. */
+  sinEncabezado?: boolean;
 }
 
-export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelProps = {}) {
+export default function CombustiblePanel({
+  pestanaInicial,
+  sinEncabezado = false,
+}: CombustiblePanelProps = {}) {
   const { usuario } = useAuth();
   const esAdmin = usuario?.rol === "admin";
   const esGrifero = usuario?.rol === "grifero";
@@ -3837,7 +3843,7 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
     (esAdmin || usuario?.rol === "operador");
 
   return (
-    <div className="p-2 sm:p-4 lg:p-8 animate-in fade-in duration-500">
+    <div className={`${sinEncabezado ? "" : "p-2 sm:p-4 lg:p-8"} animate-in fade-in duration-500`}>
       {/* Urea tiene su propio encabezado con su barra de herramientas
           (UreaPanel), como Tanques tiene el suyo acá: dos títulos apilados
           confundían de qué pantalla se trataba. */}
@@ -3849,7 +3855,8 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
           pestanaCombustible === "despacho_grifo" ||
           pestanaCombustible === "compra_ruta" ||
           pestanaCombustible === "precios" ||
-          pestanaCombustible === "proveedores"
+          pestanaCombustible === "proveedores" ||
+          sinEncabezado
             ? "hidden!"
             : ""
         }`}
@@ -6740,14 +6747,16 @@ export default function CombustiblePanel({ pestanaInicial }: CombustiblePanelPro
           sola persona hace y controla, ningún control interno alcanza. */}
       {pestanaCombustible === "auditoria" && (
         <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
-          <div className="px-6 pt-5">
-            <h2 className="text-base sm:text-lg font-bold text-slate-800 tracking-tight">
-              Auditoría del período
-            </h2>
-            <p className="text-sm text-slate-500">
-              Qué controles estuvieron flojos mientras salía combustible, y quién revisa a quién.
-            </p>
-          </div>
+          {!sinEncabezado && (
+            <div className="px-6 pt-5">
+              <h2 className="text-base sm:text-lg font-bold text-slate-800 tracking-tight">
+                Auditoría del período
+              </h2>
+              <p className="text-sm text-slate-500">
+                Qué controles estuvieron flojos mientras salía combustible, y quién revisa a quién.
+              </p>
+            </div>
+          )}
           <div className="px-6 py-4 bg-slate-50 border-b flex flex-wrap items-end gap-3 shrink-0">
             <div>
               <label

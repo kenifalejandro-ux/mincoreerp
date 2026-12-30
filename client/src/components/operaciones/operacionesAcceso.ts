@@ -6,6 +6,7 @@
 // siempre. No es un módulo del servidor: lo abre tener cualquiera de los módulos cuyas pantallas reúne.
 
 import type { SeccionDeRuta } from "./rutaOperaciones";
+import { puedeVerAuditoria } from "../combustible/auditoriaAcceso";
 
 const PERFILES_DE_OPERACIONES: readonly string[] = ["admin", "operador", "lectura"];
 const MODULOS_DE_OPERACIONES: readonly string[] = ["flota", "viajes", "combustible"];
@@ -21,7 +22,7 @@ export function puedeVerOperaciones(
 }
 
 /** ¿Puede abrir esta sección? El Centro, quien ve el ecosistema. Cada pantalla trasladada, además, con su módulo y
- *  el mismo permiso por persona que tenía en el menú del ERP. */
+ *  el mismo permiso por persona que tenía en el menú del ERP. Auditoría, además, solo el administrador. */
 export function puedeAbrirSeccion(
   usuario:
     | { modulosPermitidos: string[]; rol?: string; permisosPestanas?: Record<string, boolean> }
@@ -31,6 +32,7 @@ export function puedeAbrirSeccion(
 ): boolean {
   if (!usuario || !puedeVerOperaciones(usuario)) return false;
   if (seccion === "centro") return true;
+  if (seccion === "auditoria") return puedeVerAuditoria(usuario);
   return (
     usuario.modulosPermitidos.includes("combustible") &&
     usuario.permisosPestanas?.["combustible:historico"] !== false

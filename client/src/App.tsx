@@ -12,6 +12,7 @@ import {
 
 import { puedeVerBandeja } from "./components/bandeja/bandejaAcceso";
 import { checklistsSoloEnEcosistema } from "./components/checklists/soloEnEcosistema";
+import { puedeVerAuditoria } from "./components/combustible/auditoriaAcceso";
 import { puedeVerCisternas } from "./components/combustible/cisternasAcceso";
 import {
   puedeCompraEnRuta,
@@ -157,6 +158,10 @@ function pestaniaDisponible(tab: string, usuario: UsuarioDeSesion): boolean {
 
     if (tab === "combustible:precios") {
       return puedeVerPrecios(usuario);
+    }
+
+    if (tab === "combustible:auditoria") {
+      return puedeVerAuditoria(usuario);
     }
 
     if (tab === "combustible:mi_viaje") {

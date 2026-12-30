@@ -100,10 +100,11 @@ describe("ecosistemas: el declarado hoy", () => {
   it("lo trasladado a Operaciones sale del menú solo a quien lo ve allá", () => {
     const todos = ["flota", "viajes", "combustible"];
     for (const rol of ["admin", "operador", "lectura"]) {
-      expect(
-        pestaniaTrasladada("combustible:historico", { rol, modulosPermitidos: todos }),
-        rol
-      ).toBe(true);
+      for (const tab of ["combustible:historico", "combustible:auditoria"]) {
+        expect(pestaniaTrasladada(tab, { rol, modulosPermitidos: todos }), `${rol} ${tab}`).toBe(
+          true
+        );
+      }
     }
     // Campo lo conserva en su menú de siempre (lo tenga o no por permiso).
     for (const rol of ["grifero", "conductor_ruta", "encargado_urea", "operario"]) {

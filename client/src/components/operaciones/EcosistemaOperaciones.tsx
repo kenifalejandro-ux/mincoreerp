@@ -5,8 +5,17 @@
 //
 // Las pantallas de Flota, Viajes y Combustible se suman una por una y hasta entonces siguen en el menú del ERP.
 // Se reutilizan tal cual: aquí solo cambian el encabezado y el menú.
-import { History, LayoutGrid, LogOut, Menu, Route, X, type LucideIcon } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
+import {
+  History,
+  LayoutGrid,
+  LogOut,
+  Menu,
+  Route,
+  SearchCheck,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 
 import { puedeAbrirSeccion } from "./operacionesAcceso";
 import {
@@ -20,6 +29,9 @@ import { useAuth } from "../../context/AuthContext";
 import { useBarraLima } from "../comunes/useBarraLima";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 import HistoricoCliente from "../HistoricoCliente";
+
+// Auditoría vive dentro del panel de Combustible, que es pesado: se descarga recién al abrirla.
+const CombustiblePanel = lazy(() => import("../combustible/CombustiblePanel"));
 
 /** El menú, agrupado como en la maqueta. `novedad` enciende la etiqueta «Nuevo» de lo recién trasladado. */
 const MENU: {
@@ -35,6 +47,12 @@ const MENU: {
         label: "Histórico",
         Icono: History,
         novedad: "operaciones-historico-2026-12",
+      },
+      {
+        seccion: "auditoria",
+        label: "Auditoría",
+        Icono: SearchCheck,
+        novedad: "operaciones-auditoria-2026-12",
       },
     ],
   },
@@ -294,6 +312,20 @@ export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => voi
                   sobre blanco, saldrían casi negras. */}
               <div className="mt-6 [&_tr]:border-slate-200">
                 <HistoricoCliente />
+              </div>
+            </>
+          )}
+          {visible === "auditoria" && (
+            <>
+              <Encabezado
+                ruta="Operaciones / Combustible"
+                titulo="Auditoría del período"
+                detalle="Qué controles estuvieron flojos mientras salía combustible, y quién revisa a quién."
+              />
+              <div className="mt-6 [&_.border-b]:border-slate-200">
+                <Suspense fallback={<p className="text-sm text-slate-500">Cargando…</p>}>
+                  <CombustiblePanel pestanaInicial="auditoria" sinEncabezado />
+                </Suspense>
               </div>
             </>
           )}
