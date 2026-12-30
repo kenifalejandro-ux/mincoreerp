@@ -308,6 +308,12 @@ describe("Mantenimiento: Centro de control (M6)", () => {
 
   it("hoy es el de Perú: lo de anoche a las 20:00 no cuenta, y lo pendiente de antes sí", async () => {
     const e = await empresaCon(TODO);
+    // Con turno de día, «hoy» empieza siempre a las 00:00. Sin turnos, antes de las 06:00 lo de anoche sí
+    // cuenta (#813, turno-noche-jornada.test.ts) y esta prueba fallaba si el CI corría de madrugada.
+    await e.sql(
+      `INSERT INTO mantenimiento_turnos (tenant_id, nombre, hora_inicio, hora_fin)
+       VALUES ($1, 'Día', '07:00', '19:00')`
+    );
     const { id } = await unidad(e.ag);
     const c = await llenar(e.ag, await formato(e.ag), { equipo_id: id }, ["Frenos"]);
     const mover = (desfase: string) =>
