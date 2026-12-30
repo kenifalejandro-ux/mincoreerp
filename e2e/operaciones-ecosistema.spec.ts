@@ -7,8 +7,9 @@
  * 2. «Volver al ERP» lo devuelve, y Combustible sigue en el menú: la base no quita nada.
  * 3. Abrir /operaciones directamente (F5 o un enlace guardado) se queda ahí.
  *
- * 4. Histórico vive dentro de Operaciones: sale del submenú de Combustible y abre la misma pantalla, con su
- *    dirección propia.
+ * 4. Histórico y Auditoría viven dentro de Operaciones: salen del submenú de Combustible y abren la misma
+ *    pantalla, cada una con su dirección propia. Auditoría es solo del administrador: Lectura no la ve en
+ *    ningún menú ni la abre escribiendo la dirección.
  *
  * Una empresa sin Flota, Viajes ni Combustible no ve la entrada ni entra escribiendo la dirección. Quién la ve por
  * perfil se prueba en tests/ecosistemas.test.ts.
@@ -84,6 +85,51 @@ test("Histórico se abre en Operaciones y ya no está en el menú de Combustible
   await expect(page.getByRole("heading", { name: "Histórico", level: 1 })).toBeVisible({
     timeout: 20_000,
   });
+});
+
+test("Auditoría se abre en Operaciones y ya no está en el menú de Combustible", async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120_000);
+  const empresa = await crearEmpresaSola(request, "combustible", "operaud");
+  const entrada = page.getByRole("button", { name: /Gestión de operaciones/ });
+  const menu = page.getByRole("complementary", { name: "Menú de Gestión de operaciones" });
+  await entrarPorPrimeraVez(page, empresa, entrada);
+
+  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
+  await expect(page.getByRole("button", { name: "Tanques", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Auditoría", exact: true })).toHaveCount(0);
+
+  await entrada.click();
+  await page.getByRole("button", { name: "Centro de operaciones" }).click();
+  await menu.getByRole("button", { name: /^Auditoría/ }).click();
+  await expect(
+    page.getByRole("heading", { name: "Auditoría del período", level: 1 })
+  ).toBeVisible();
+  // La misma pantalla, con sus datos pedidos al servidor y sin el título del panel de Combustible.
+  await expect(page.getByRole("button", { name: "Ver período" })).toBeEnabled({ timeout: 20_000 });
+  await expect(page.getByText("Nadie redujo ningún control en este período.")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Control de Combustible" })).toBeHidden();
+  await expect(page).toHaveURL(/\/operaciones\/auditoria$/);
+
+  // Lectura de la misma empresa: ni en el menú de Combustible, ni en Operaciones, ni por la dirección.
+  const email = `lectura-${empresa.tenantSlug}@mincoreerp.test`;
+  const temporal = `${empresa.password}Lec`;
+  const alta = await page.request.post("/api/erp/usuarios", {
+    data: { nombre: "Lectura Auditoria", email, password: temporal, rol: "lectura" },
+  });
+  expect(alta.status(), await alta.text()).toBe(201);
+  await page.request.post("/api/auth/logout");
+  await entrarPorPrimeraVez(page, { ...empresa, email, password: temporal }, entrada);
+
+  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
+  await expect(page.getByRole("button", { name: "Tanques", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Auditoría", exact: true })).toHaveCount(0);
+  await entrada.click();
+  await page.getByRole("button", { name: "Centro de operaciones" }).click();
+  await expect(menu.getByRole("button", { name: /^Histórico/ })).toBeVisible();
+  await expect(menu.getByRole("button", { name: /^Auditoría/ })).toHaveCount(0);
 });
 
 test("sin Flota, Viajes ni Combustible no hay Operaciones", async ({ page, request }) => {
