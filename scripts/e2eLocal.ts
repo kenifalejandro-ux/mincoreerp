@@ -1,7 +1,7 @@
 /** scripts/e2eLocal.ts
  *
  * Corre la suite e2e de Playwright en la máquina de desarrollo, replicando
- * lo que hace el job `e2e-tests` de ci.yml — y dejando el entorno como
+ * lo que hace el job `e2e` de ci.yml — y dejando el entorno como
  * estaba al terminar.
  *
  * ── Por qué existe ──────────────────────────────────────────────────────
@@ -48,7 +48,7 @@ import {
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const clientDir = path.join(raiz, "client");
 
-/** Mismos valores que el job e2e-tests de ci.yml. Si allá cambian, acá
+/** Mismos valores que el job e2e de ci.yml. Si allá cambian, acá
  *  también: los specs leen estos nombres de variable directamente. */
 const TENANTS = [
   {

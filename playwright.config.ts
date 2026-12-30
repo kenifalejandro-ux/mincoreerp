@@ -12,15 +12,16 @@
  *
  * ── Tags: qué corre dónde ───────────────────────────────────────────────
  *
- * En cada PR el CI corre todos los specs en chromium; firefox y webkit
- * completos, cada noche (ver ci.yml). Dos tags cambian eso:
+ * En cada PR el CI corre en chromium los specs de lo que el PR toca (ver
+ * scripts/e2eSeleccion.ts); en main, todos; firefox y webkit completos, cada
+ * noche (ver ci.yml). Dos tags cambian eso:
  *
  *   @celular    pantalla que se usa en el celular (conductor, gente de
- *               cancha): en cada PR corre además en webkit, que es el motor
+ *               cancha): corre además en webkit, que es el motor
  *               de Safari del iPhone. Un fallo ahí no puede esperar a la noche.
  *
  *   @inestable  cuarentena: el test falla a veces sin que cambie el código.
- *               Sigue corriendo en cada PR, pero aparte y sin bloquear el
+ *               Sigue corriendo, pero aparte y sin bloquear el
  *               merge: solo avisa. Lleva un comentario con la causa conocida
  *               y sale de cuarentena (se quita el tag) cuando se arregla.
  *               Es para un fallo intermitente ya visto, no para tapar uno nuevo.
