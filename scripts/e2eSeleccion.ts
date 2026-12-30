@@ -256,7 +256,7 @@ export interface Parte {
   minutos: number;
 }
 
-/** Specs por máquina: con ~45 (la suite en 3) cada una tarda ~10 min, como el job de backend. */
+/** Specs por máquina: con ~45 (la suite en 3) cada una tarda ~10 min. */
 const SPECS_POR_MAQUINA = 45;
 const MAX_CHROMIUM = 3;
 /** Los specs del PR se repiten 5 veces, de a uno y sin reintentos: el que pasa una vez por

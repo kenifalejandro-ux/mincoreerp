@@ -13,8 +13,19 @@ on:
   workflow_dispatch:
 
 jobs:
-  backend:
+  # Las pruebas del servidor, repartidas en 3 máquinas (cada una con su base y su
+  # Redis): en una sola tardaban de 12 a 17 min y eran lo más lento de cada PR.
+  # Vitest reparte los archivos por el hash de su ruta: cada uno cae en una sola
+  # parte. Para usar otra cantidad se cambian la lista y PARTES, aquí y en `backend`.
+  backend-tests:
+    name: backend-tests (${{ matrix.parte }}/3)
+    strategy:
+      # Que una parte falle no cancela a las otras: se ven todos los fallos juntos.
+      fail-fast: false
+      matrix:
+        parte: [1, 2, 3]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
 
     services:
       # Imágenes desde el espejo de Google de Docker Hub (mismas imágenes
@@ -131,14 +142,6 @@ jobs:
           # Ver el comentario del mismo paso en e2e.
           REDISMS_DISABLE_POSTINSTALL: 1
 
-      # AVISA, no frena: un aviso nuevo de una dependencia (que sale cualquier día) no tiene
-      # nada que ver con el cambio de un PR y lo dejaba rojo a todos. Queda como advertencia
-      # en el PR y lo vigila a diario auditoria-diaria.yml. Tolera los avisos con excepción
-      # vigente (scripts/auditoriaDependencias.ts): cada una lleva su motivo y su fecha.
-      - name: Auditoría de dependencias (avisa con high/critical, no frena)
-        continue-on-error: true
-        run: npm run auditoria
-
       - name: Crear el rol de la app (no superuser, como en producción)
         # La imagen oficial postgres:16 crea el rol de POSTGRES_USER como
         # SUPERUSER al inicializar — y un superuser en Postgres se salta
@@ -168,14 +171,100 @@ jobs:
         # no un loop de psql aparte que se puede desincronizar.
         run: npm run migrate
 
+      - name: Tests (incluye aislamiento entre tenants vía RLS)
+        # Cada parte mide solo un tercio de la cobertura: el mínimo se apaga aquí y
+        # se exige en `backend`, con las 3 unidas.
+        run: >-
+          npx vitest run --shard=${{ matrix.parte }}/3
+          --reporter=default --reporter=blob --outputFile.blob=resultados/parte-${{ matrix.parte }}.json
+          --coverage --coverage.reporter=json
+          --coverage.thresholds.statements=0 --coverage.thresholds.branches=0
+          --coverage.thresholds.functions=0 --coverage.thresholds.lines=0
+
+      - name: Guardar el resultado de esta parte
+        uses: actions/upload-artifact@v7
+        with:
+          name: backend-resultado-${{ matrix.parte }}
+          path: resultados/
+          if-no-files-found: error
+          retention-days: 1
+
+  # Tipos, lint y auditoría del servidor: no necesitan base, corren al mismo tiempo.
+  backend-calidad:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+        env:
+          # Ver el comentario del mismo paso en e2e.
+          REDISMS_DISABLE_POSTINSTALL: 1
+
+      # AVISA, no frena: un aviso nuevo de una dependencia (que sale cualquier día) no tiene
+      # nada que ver con el cambio de un PR y lo dejaba rojo a todos. Queda como advertencia
+      # en el PR y lo vigila a diario auditoria-diaria.yml. Tolera los avisos con excepción
+      # vigente (scripts/auditoriaDependencias.ts): cada una lleva su motivo y su fecha.
+      - name: Auditoría de dependencias (avisa con high/critical, no frena)
+        continue-on-error: true
+        run: npm run auditoria
+
       - name: Typecheck
         run: npx tsc --noEmit
 
       - name: Lint
         run: npm run lint
 
-      - name: Tests + coverage mínimo (incluye aislamiento entre tenants vía RLS)
-        run: npm run test:coverage
+  # El check obligatorio para mergear a main se llama así: junta las partes, exige
+  # el mínimo de cobertura sobre el total y lo sube a Codecov. Con `always()`,
+  # porque GitHub toma un check obligatorio saltado como aprobado.
+  backend:
+    needs: [backend-tests, backend-calidad]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Todas las partes en verde
+        run: |
+          echo "Tests: $TESTS · Tipos y lint: $CALIDAD"
+          [ "$TESTS" = "success" ] && [ "$CALIDAD" = "success" ]
+        env:
+          TESTS: ${{ needs.backend-tests.result }}
+          CALIDAD: ${{ needs.backend-calidad.result }}
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+        env:
+          # Ver el comentario del mismo paso en e2e.
+          REDISMS_DISABLE_POSTINSTALL: 1
+
+      - name: Traer el resultado de cada parte
+        uses: actions/download-artifact@v8
+        with:
+          pattern: backend-resultado-*
+          path: resultados
+          merge-multiple: true
+
+      - name: Unir las partes y exigir el coverage mínimo
+        # Si faltara una parte, la cobertura sería de menos pruebas: se comprueba antes.
+        run: |
+          [ "$(ls resultados/parte-*.json | wc -l)" = "$PARTES" ]
+          npx vitest run --merge-reports=resultados --reporter=default --coverage
+        env:
+          PARTES: 3
 
       - name: Subir cobertura a Codecov
         # Solo reporting: fail_ci_if_error en false a propósito. Este
@@ -326,7 +415,7 @@ jobs:
           --health-retries 5
 
     env:
-      # Mismos valores efímeros que el job "backend" — ver los comentarios
+      # Mismos valores efímeros que el job "backend-tests" — ver los comentarios
       # de ese job para el porqué de cada uno (rol no-superuser para RLS,
       # claves de cifrado de 32 bytes, etc.), no se repiten acá.
       NODE_ENV: development
@@ -385,7 +474,7 @@ jobs:
       # toma por «sin sesión»: la pestaña cae al login y el spec falla por algo
       # que no es lo que prueba (pasó en #538, #547 y #555; se vio en el trace
       # del reporte: `GET /api/auth/me 429`). Crece con cada spec que se suma,
-      # así que se sube al mismo valor que ya usa el job de backend.
+      # así que se sube al mismo valor que ya usa el job de backend-tests.
       RATE_LIMIT_MAX_REQUESTS: 1000
       # Mismo problema, otra causa: LOGIN_EMAIL_RATE_LIMIT_MAX_REQUESTS es
       # por tenantSlug+email, no por IP -- los 9 logins de arriba son casi
@@ -427,7 +516,7 @@ jobs:
       # al pasar de 5 el servidor responde «Demasiadas empresas creadas» y
       # fallan specs que no tocaron nada (pasó en #594 al sumar Mantenimiento:
       # fallaron también Proveedores y Combustible). Crece con cada spec de
-      # autonomía, así que se sube igual que en el job de backend; el limitador
+      # autonomía, así que se sube igual que en backend-tests; el limitador
       # tiene su propia cobertura en sus tests.
       PLATFORM_TENANT_CREATION_MAX_REQUESTS: 1000
       PLATFORM_TENANT_CREATION_WINDOW_MS: 60000
@@ -472,7 +561,7 @@ jobs:
 
       - name: Crear el rol de la app (no superuser, como en producción)
         # La imagen de Playwright no trae psql: se hace con el cliente `pg` del
-        # proyecto. Mismas tres sentencias que en el job "backend".
+        # proyecto. Mismas tres sentencias que en el job "backend-tests".
         run: |
           node --input-type=module -e "
             import pg from 'pg';
