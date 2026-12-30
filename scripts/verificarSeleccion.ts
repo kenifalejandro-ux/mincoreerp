@@ -26,8 +26,8 @@
  * Antes se corrían acá todos los e2e del módulo, en chromium y firefox. En
  * una laptop más lenta que el runner del CI eso tardaba mucho por push y a
  * veces fallaba por la máquina, no por el código. Ahora los e2e del módulo
- * los corre el CI en cada PR (todos los specs en chromium, y en webkit los de
- * celular) y los 3 navegadores cada noche: ver ci.yml.
+ * los corre el CI en cada PR (los elige e2eSeleccion.ts), todos en main, y los
+ * 3 navegadores cada noche: ver ci.yml.
  *
  * Lo que sí se corre acá es el spec que creaste o modificaste, una vez (ver
  * verificar.ts). Repetirlo 5 veces seguidas para cazar los inestables lo hace
@@ -55,7 +55,7 @@ export interface Seleccion {
   motivos: string[];
 }
 
-const SOLO_DOCS = /^(docs\/|\.claude\/)|\.md$/;
+export const SOLO_DOCS = /^(docs\/|\.claude\/)|\.md$/;
 const COMPARTIDO =
   /^(src\/server\/|migrations\/|package(-lock)?\.json$|vitest\.config|tests\/(helpers|setup)|tsconfig|server\.ts$|migrate\.ts$|scripts\/e2eLocal\.ts$)/;
 /** Lo que corre cualquier cambio compartido. */
