@@ -183,7 +183,7 @@ test("el líder y SSOMA aprueban el IPERC dentro de Gestión de mantenimiento (#
   page,
   request,
   browser,
-}) => {
+}, info) => {
   test.setTimeout(300_000);
   const empresa = await crearEmpresaSola(
     request,
@@ -221,14 +221,18 @@ test("el líder y SSOMA aprueban el IPERC dentro de Gestión de mantenimiento (#
     expect(new URL(p.url()).pathname).toBe("/mantenimiento/iperc");
   };
 
-  // ── El líder: solo lo de su gente, sin pestañas ni las cifras por orden de trabajo ──
+  // ── El líder: solo lo de su gente, sin lo que se configura ni las cifras por orden de trabajo ──
   const a = await entrarEnVentanaAparte(browser, empresa.tenantSlug, lider);
   try {
     await abrirIperc(a.pagina);
     await expect(entradaDelMenu(a.pagina, "Seguridad · IPERC")).toContainText("Nuevo");
     await expect(fila(a.pagina, `Frente suyo ${m}`)).toBeVisible({ timeout: 20_000 });
     await expect(fila(a.pagina, `Frente ajeno ${m}`)).toHaveCount(0);
-    await expect(a.pagina.getByRole("tab")).toHaveCount(0);
+    await expect(a.pagina.getByRole("tab")).toHaveText([
+      "IPERC continuo",
+      "IPERC de línea base",
+      /^IPERC específico/,
+    ]);
     await expect(a.pagina.getByRole("button", { name: /Abrir en IPERC/ })).toHaveCount(0);
     await expect(a.pagina.getByRole("button", { name: "Nuevo IPERC" })).toHaveCount(0);
 
@@ -239,6 +243,10 @@ test("el líder y SSOMA aprueban el IPERC dentro de Gestión de mantenimiento (#
     await aprobarFirmando(a.pagina, `Frente suyo ${m}`);
     await expect(fila(a.pagina, `Frente suyo ${m}`).getByText("aprobado")).toBeVisible({
       timeout: 20_000,
+    });
+    await info.attach("lider-en-mantenimiento", {
+      body: await a.pagina.screenshot(),
+      contentType: "image/png",
     });
     await a.pagina.setViewportSize({ width: 393, height: 851 });
     await expect(fila(a.pagina, `Frente en vivo ${m}`)).toBeVisible();
@@ -260,11 +268,19 @@ test("el líder y SSOMA aprueban el IPERC dentro de Gestión de mantenimiento (#
     await expect(fila(b.pagina, `Frente ajeno ${m}`).getByText("aprobado")).toBeVisible({
       timeout: 20_000,
     });
+    await info.attach("ssoma-en-mantenimiento", {
+      body: await b.pagina.screenshot(),
+      contentType: "image/png",
+    });
     await b.pagina.getByRole("tab", { name: "Por orden de trabajo" }).click();
     await expect(
       b.pagina.getByRole("heading", { name: "Seguridad · IPERC", level: 2 })
     ).toBeVisible();
     await expect(b.pagina.getByRole("button", { name: /Abrir en IPERC/ })).toHaveCount(0);
+    await info.attach("ssoma-por-orden", {
+      body: await b.pagina.screenshot(),
+      contentType: "image/png",
+    });
   } finally {
     await b.contexto.close();
   }

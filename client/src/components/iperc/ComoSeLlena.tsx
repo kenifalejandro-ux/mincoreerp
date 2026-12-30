@@ -1,12 +1,14 @@
 // client/src/components/iperc/ComoSeLlena.tsx
 //
-// «Llenado del IPERC continuo» (#837): para cada tarea aprobada, SSOMA o el administrador deciden qué ve el trabajador al llenar su
-// IPERC continuo y si puede usar lo de la última vez (#836). Los peligros de la tarea están aparte, en «Líneas Base».
+// «IPERC continuo · Qué se llena» (#837): para cada tarea aprobada, SSOMA o el administrador deciden qué ve el trabajador al llenar su
+// IPERC continuo y si puede usar lo de la última vez (#836). Los peligros de la tarea están aparte, en «IPERC de línea base».
 import { Pencil } from "lucide-react";
 import { useState } from "react";
 
 import ElegirQueSeMuestra from "./ElegirQueSeMuestra";
+import { cabecera, caja, celda } from "./formatoIperc";
 import { marcarUltimaVista, ultimaEsNueva } from "./novedadUltima";
+import { Nuevo } from "./PiezasIperc";
 import { resumenDeLoQueSeMuestra, type Ocultos } from "./queSeMuestra";
 import { useReglasDeSalida } from "./useReglasDeSalida";
 import { apiFetch } from "../../services/apiClient";
@@ -20,11 +22,6 @@ interface TareaAprobada {
   usar_ultima?: boolean;
   ocultos?: Ocultos;
 }
-
-const th =
-  "px-3 sm:px-4 py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest";
-const celda = "px-3 sm:px-4 py-2.5 sm:py-3.5 text-xs sm:text-sm";
-const td = `${celda} text-slate-500`;
 
 export default function ComoSeLlena({
   lineasBase,
@@ -59,44 +56,44 @@ export default function ComoSeLlena({
         Elige qué ve el trabajador en su celular al llenar el IPERC continuo de cada tarea.
       </p>
       {tareas.length === 0 ? (
-        <p className="rounded-3xl border border-slate-200 bg-white p-6 text-sm text-slate-500">
-          Todavía no hay tareas aprobadas. Se crean y se aprueban en «Líneas Base».
+        <p className={`${caja} p-8 text-center text-sm text-slate-500`}>
+          Todavía no hay tareas aprobadas. Se crean y se aprueban en «IPERC de línea base».
         </p>
       ) : (
-        <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+        <div className={caja}>
           <div className="overflow-x-auto">
             <table className="w-full min-w-max border-collapse text-left">
-              <thead className="bg-slate-50">
+              <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
-                  <th className={th}>tarea</th>
-                  <th className={th}>área/frente</th>
-                  <th className={th}>qué se muestra</th>
-                  <th className={th}>
-                    usar lo de la última vez
+                  <th className={cabecera}>Tarea</th>
+                  <th className={cabecera}>Área/frente</th>
+                  <th className={cabecera}>Qué se muestra</th>
+                  <th className={cabecera}>
+                    Usar lo de la última vez
                     {ultimaNueva && (
-                      <span className="ml-2 rounded-full bg-[#BADC1E] px-1.5 py-0.5 text-[9px] font-extrabold text-[#0A1014]">
-                        Nuevo
+                      <span className="ml-2 normal-case tracking-normal">
+                        <Nuevo />
                       </span>
                     )}
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100">
+              <tbody className="divide-y divide-slate-200">
                 {tareas.map((t) => {
                   const resumen = resumenDeLoQueSeMuestra(t.ocultos, reglas ?? undefined);
                   return (
-                    <tr key={t.id} className="transition-colors hover:bg-slate-50/50">
-                      <td className={`${celda} font-semibold text-slate-800`}>
+                    <tr key={t.id} className="hover:bg-slate-50">
+                      <td className={`${celda} font-semibold text-slate-900`}>
                         {t.proceso_actividad}
                       </td>
-                      <td className={td}>{t.area_frente || "---"}</td>
-                      <td className={td}>
+                      <td className={celda}>{t.area_frente || "—"}</td>
+                      <td className={celda}>
                         {puedeEditar ? (
                           <button
                             type="button"
                             aria-label={`Qué se muestra: ${t.proceso_actividad}`}
                             onClick={() => setEligiendo(t)}
-                            className="flex min-h-[36px] items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 font-semibold text-slate-700 hover:bg-slate-50"
+                            className="flex min-h-[44px] items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 font-semibold text-slate-700 hover:bg-slate-50 sm:min-h-9"
                           >
                             {resumen}
                             <Pencil className="h-3.5 w-3.5" aria-hidden />
@@ -105,7 +102,7 @@ export default function ComoSeLlena({
                           resumen
                         )}
                       </td>
-                      <td className={td}>
+                      <td className={celda}>
                         {puedeEditar ? (
                           <button
                             type="button"
@@ -113,7 +110,7 @@ export default function ComoSeLlena({
                             aria-checked={t.usar_ultima === true}
                             aria-label={`Usar lo de la última vez: ${t.proceso_actividad}`}
                             onClick={() => usarUltima(t.id, !t.usar_ultima)}
-                            className="flex min-h-[36px] items-center gap-2"
+                            className="flex min-h-[44px] items-center gap-2 sm:min-h-9"
                           >
                             <span
                               className={`flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${

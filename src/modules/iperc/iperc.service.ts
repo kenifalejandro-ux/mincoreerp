@@ -107,9 +107,10 @@ export const IpercService = {
     tenantId: string,
     desde: string,
     hasta: string,
-    visibilidad: Visibilidad | null = null
+    visibilidad: Visibilidad | null = null,
+    tipo?: "continuo" | "especifico"
   ) {
-    return IpercRepository.rango(client, tenantId, desde, hasta, visibilidad);
+    return IpercRepository.rango(client, tenantId, desde, hasta, visibilidad, tipo);
   },
 
   /** Devuelve `creado: false` cuando este IPERC ya se había creado con el

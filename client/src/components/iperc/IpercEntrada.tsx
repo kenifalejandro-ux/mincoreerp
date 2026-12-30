@@ -68,5 +68,13 @@ export default function IpercEntrada() {
       </div>
     );
   }
-  return <IpercView />;
+  // El resto lo ve en claro, con el formato de los ecosistemas, aunque el menú del ERP sea oscuro (#860). La zona clara
+  // tapa el margen del Layout y llega hasta abajo (57 y 81 px: la barra de arriba, en celular y en pantalla grande).
+  return (
+    <div className="tema-claro -m-3 min-h-[calc(100dvh-57px)] bg-[#f4f6f9] p-4 sm:-m-4 sm:min-h-[calc(100dvh-81px)] sm:p-6 lg:-m-6 lg:p-8">
+      <div className="max-w-[1500px]">
+        <IpercView />
+      </div>
+    </div>
+  );
 }

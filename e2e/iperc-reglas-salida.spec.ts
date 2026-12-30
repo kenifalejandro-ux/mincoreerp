@@ -63,7 +63,7 @@ test("el administrador cambia cuándo se sale y el conductor lo ve al firmar @ce
     await expect(c.getByRole("button", { name: "Llenar IPERC" })).toBeVisible();
 
     await page.getByRole("button", { name: "IPERC" }).first().click();
-    const pestana = page.getByRole("button", { name: /^Salida del conductor/ });
+    const pestana = page.getByRole("tab", { name: /^Salida del conductor/ });
     await expect(pestana).toContainText("Nuevo");
     await pestana.click();
     const epp = page.getByRole("region", { name: "Equipo de protección (EPP)" });
@@ -82,7 +82,7 @@ test("el administrador cambia cuándo se sale y el conductor lo ve al firmar @ce
     await expect(page.getByRole("status")).toHaveText("Reglas guardadas.");
 
     // Quedan guardadas: al salir y volver están.
-    await page.getByRole("button", { name: "Líneas Base" }).click();
+    await page.getByRole("tab", { name: "Registros" }).click();
     await pestana.click();
     await expect(casco).toHaveValue("no_sale");
     await page.setViewportSize({ width: 1366, height: 768 });

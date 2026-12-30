@@ -84,14 +84,15 @@ test("SSOMA elige qué se muestra y el conductor llena solo eso @celular", async
     await expect(d.getByRole("button", { name: "Agregar otro riesgo" })).toHaveCount(0);
     await d.getByRole("button", { name: "Cerrar" }).click();
 
-    // Se elige en su propia pestaña, no en Líneas Base: primero los riesgos y después el EPP.
+    // Se elige en su propia pestaña, no en la línea base: primero los riesgos y después el EPP.
     await page.getByRole("button", { name: "IPERC" }).first().click();
-    await page.getByRole("button", { name: "Líneas Base" }).click();
+    await page.getByRole("tab", { name: "IPERC de línea base" }).click();
     const abrir = page.getByRole("button", { name: "Qué se muestra: Carguío y transporte" });
     await expect(page.getByTitle("Eliminar")).toBeVisible();
     await expect(abrir).toHaveCount(0);
     await foto("0-lineas-base");
-    await page.getByRole("button", { name: "Llenado del IPERC continuo" }).click();
+    await page.getByRole("tab", { name: "IPERC continuo" }).click();
+    await page.getByRole("tab", { name: "Qué se llena" }).click();
     await expect(abrir).toHaveText("Todo");
     await foto("1-lista");
     await abrir.click();

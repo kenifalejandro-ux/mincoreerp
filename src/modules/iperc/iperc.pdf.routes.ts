@@ -4,13 +4,11 @@
  * (administrador, SSOMA y líderes, cada uno con lo que le toca ver: «solo lo suyo»).
  */
 import { Router, type Request, type Response } from "express";
+import { z } from "zod";
 
 import { withTenant } from "../../server/config/database";
 import { validateQuery } from "../../server/middleware/validate";
-import {
-  rangoDeFechasSchema,
-  type RangoDeFechasInput,
-} from "../../server/schemas/rangoDeFechas.schema";
+import { rangoDeFechasSchema } from "../../server/schemas/rangoDeFechas.schema";
 import { nombreDeEmpresa } from "../../server/services/pdfBase.service";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
@@ -24,6 +22,11 @@ import { IpercService } from "./iperc.service";
 
 const router = Router();
 
+/** El rango y, si se pide, solo los de un tipo: la pantalla tiene una lista por tipo (#860). */
+const resumenSchema = rangoDeFechasSchema.and(
+  z.object({ tipo: z.enum(["continuo", "especifico"]).optional() })
+);
+
 const enviarPdf = (res: Response, pdf: Buffer, nombre: string) => {
   res.setHeader("Content-Type", "application/pdf");
   res.setHeader("Content-Disposition", `attachment; filename="${nombre}"`);
@@ -33,23 +36,24 @@ const enviarPdf = (res: Response, pdf: Buffer, nombre: string) => {
 router.get(
   "/resumen/pdf",
   requireRole("admin", "supervisor_ssoma", ...ROLES_DE_LIDER),
-  validateQuery(rangoDeFechasSchema),
+  validateQuery(resumenSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
-    const { desde, hasta } = req.validatedQuery as RangoDeFechasInput;
+    const { desde, hasta, tipo } = req.validatedQuery as z.infer<typeof resumenSchema>;
     const { filas, empresa } = await withTenant(tenantId, async (client) => ({
       filas: await IpercService.rango(
         client,
         tenantId,
         desde,
         hasta,
-        await visibilidadDe(client, tenantId, req.usuario!)
+        await visibilidadDe(client, tenantId, req.usuario!),
+        tipo
       ),
       empresa: await nombreDeEmpresa(client, tenantId),
     }));
     enviarPdf(
       res,
-      await pdfDeResumenDeIpercs(filas as IpercParaPdf[], { desde, hasta }, empresa),
+      await pdfDeResumenDeIpercs(filas as IpercParaPdf[], { desde, hasta }, empresa, tipo),
       `iperc-${desde}-${hasta}.pdf`
     );
   })

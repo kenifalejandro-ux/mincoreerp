@@ -131,10 +131,12 @@ export const IpercRepository = {
     tenantId: string,
     desde: string,
     hasta: string,
-    visibilidad: Visibilidad | null = null
+    visibilidad: Visibilidad | null = null,
+    tipo?: "continuo" | "especifico"
   ) {
     const params: (string | number | string[] | number[] | null)[] = [tenantId, desde, hasta];
     const suyo = visibilidad ? ` AND ${condicionDeVisibilidad(params, visibilidad)}` : "";
+    const deTipo = tipo ? ` AND i.tipo = $${params.push(tipo)}` : "";
     const r = await client.query(
       `SELECT i.id, i.usuario_id, i.tipo, i.fecha, i.turno, i.area_frente, e.placa_codigo,
               i.tarea_especifica, u.nombre AS usuario_nombre, i.estado, ap.nombre AS aprobado_por_nombre,
@@ -149,7 +151,7 @@ export const IpercRepository = {
          LEFT JOIN equipos e ON e.id = i.equipo_id
          LEFT JOIN usuarios ap ON ap.id = i.aprobado_por
         WHERE i.tenant_id = $1
-          AND (i.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN $2::date AND $3::date${suyo}
+          AND (i.creado_en AT TIME ZONE 'America/Lima')::date BETWEEN $2::date AND $3::date${suyo}${deTipo}
         ORDER BY i.creado_en
         LIMIT 1000`,
       params

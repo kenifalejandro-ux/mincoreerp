@@ -73,14 +73,14 @@ export default function ReglasDeSalida({ puedeEditar }: { puedeEditar: boolean }
   };
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
+    <div className="max-w-3xl space-y-4">
       <p className="text-sm text-slate-600">
         Qué pasa cuando el conductor de mina firma su IPERC. <b>Sale</b>: empieza al firmar.{" "}
         <b>Espera</b>: lo confirma antes su líder o SSOMA. <b>No sale</b>: no empieza la tarea. Si
         hay varias cosas, manda la más estricta. Los IPERC ya llenados no cambian.
       </p>
 
-      <div className="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white">
+      <div className="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
         {CATALOGO_DE_SALIDA.map((grupo) => (
           <section key={grupo.id} aria-label={grupo.titulo}>
             <header className="flex flex-wrap items-baseline gap-x-2 bg-slate-50 px-4 py-2">
