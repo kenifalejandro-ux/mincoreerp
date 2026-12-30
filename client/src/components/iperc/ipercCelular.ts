@@ -31,6 +31,8 @@ export interface TareaParaLlenar {
   proceso_actividad: string;
   area_frente: string | null;
   items: PeligroParaLlenar[];
+  /** SSOMA permite reutilizar lo de la última vez en esta tarea (#836). */
+  usar_ultima?: boolean;
 }
 
 export interface IpercDeLaPersona {
@@ -63,6 +65,7 @@ export const EVENTOS_DE_LINEA_BASE = [
   "iperc.linea_base_reevaluada",
   "iperc.linea_base_estado_cambiado",
   "iperc.linea_base_eliminada",
+  "iperc.linea_base_usar_ultima",
 ] as const;
 
 /** Las líneas base aprobadas con sus peligros. null = no se pudo leer (sin señal y sin copia guardada). */
@@ -199,6 +202,100 @@ export function estadoDelIperc(
   return { texto: "Esperando aprobación", color: "a" };
 }
 
+/** La cabecera de un IPERC guardado, como la usa el formulario. */
+function datosDelIperc(i: {
+  lugar?: string | null;
+  clasificacion?: Clasificacion | null;
+  pets?: string | null;
+  requiere_petar?: boolean | null;
+  orden_trabajo?: string | null;
+  equipos_usados?: string | null;
+  herramientas_usadas?: string | null;
+  materiales_usados?: string | null;
+}): DatosDelTrabajo {
+  return {
+    lugar: i.lugar ?? "",
+    clasificacion: i.clasificacion ?? "",
+    pets: i.pets ?? "",
+    requierePetar: i.requiere_petar ?? null,
+    ordenTrabajo: i.orden_trabajo ?? "",
+    equipos: i.equipos_usados ?? "",
+    herramientas: i.herramientas_usadas ?? "",
+    materiales: i.materiales_usados ?? "",
+  };
+}
+
+// ── Como la última vez (#836) ───────────────────────────────────────────────────────────────────────────────────────
+
+/** Lo que la persona registró la última vez en una tarea. Los peligros NO vienen: se confirman cada día. */
+export interface UltimoRegistro {
+  lineaBaseId: number;
+  fecha: string;
+  /** false = el último fue rechazado: no se copia. */
+  sirve: boolean;
+  datos: DatosDelTrabajo;
+  verificacion: Verificacion;
+  otros: OtrosTextos;
+  /** Guardado sin señal, todavía en la cola del teléfono. */
+  pendiente?: boolean;
+}
+
+/** null = no se pudo leer (sin señal). */
+export async function leerUltimos(): Promise<UltimoRegistro[] | null> {
+  try {
+    const res = await apiFetch("/api/erp/iperc/ultimos");
+    if (!res.ok) return null;
+    const cuerpo = await res.json();
+    if (!Array.isArray(cuerpo.data)) return null;
+    return cuerpo.data.map(
+      (
+        i: Parameters<typeof datosDelIperc>[0] & {
+          linea_base_id: number;
+          creado_en: string;
+          sirve: boolean;
+          verificacion?: Verificacion | null;
+          verificacion_otros?: OtrosTextos | null;
+        }
+      ) => ({
+        lineaBaseId: i.linea_base_id,
+        fecha: i.creado_en,
+        sirve: i.sirve,
+        datos: datosDelIperc(i),
+        verificacion: i.verificacion ?? {},
+        otros: i.verificacion_otros ?? {},
+      })
+    );
+  } catch {
+    return null;
+  }
+}
+
+/** Lo del servidor manda, salvo lo que este teléfono guardó después sin señal y todavía no llegó. */
+export function juntarUltimos(
+  delServidor: UltimoRegistro[],
+  delTelefono: UltimoRegistro[]
+): UltimoRegistro[] {
+  const porTarea = new Map(delServidor.map((u) => [u.lineaBaseId, u]));
+  for (const u of delTelefono.filter((x) => x.pendiente)) {
+    const enServidor = porTarea.get(u.lineaBaseId);
+    if (!enServidor || Date.parse(enServidor.fecha) < Date.parse(u.fecha)) {
+      porTarea.set(u.lineaBaseId, u);
+    }
+  }
+  return [...porTarea.values()];
+}
+
+/** ¿Se ofrece «Como la última vez»? Solo si SSOMA lo permite en la tarea, fue rutinaria, sirve y está completo. */
+export function sePuedeCopiar(u: UltimoRegistro, tarea: TareaParaLlenar): boolean {
+  return (
+    tarea.usar_ultima === true &&
+    u.lineaBaseId === tarea.id &&
+    u.sirve &&
+    u.datos.clasificacion === "rutinaria" &&
+    faltanPorVerificar(u.verificacion, u.datos.requierePetar, u.otros) === 0
+  );
+}
+
 // ── Corregir un IPERC rechazado o que no deja salir (#803) ───────────────────────────────────────────────────────────
 
 /** Lo que se trae del IPERC anterior para corregirlo. Los peligros NO vienen: se marcan otra vez, y se firma de nuevo. */
@@ -232,16 +329,7 @@ export async function leerParaCorregir(
       correccion: {
         deId: i.id,
         tareaId: i.linea_base_id,
-        datos: {
-          lugar: i.lugar ?? "",
-          clasificacion: i.clasificacion ?? "",
-          pets: i.pets ?? "",
-          requierePetar: i.requiere_petar ?? null,
-          ordenTrabajo: i.orden_trabajo ?? "",
-          equipos: i.equipos_usados ?? "",
-          herramientas: i.herramientas_usadas ?? "",
-          materiales: i.materiales_usados ?? "",
-        },
+        datos: datosDelIperc(i),
         verificacion: i.verificacion ?? {},
         otros: i.verificacion_otros ?? {},
         motivos: i.motivo_rechazo ? [i.motivo_rechazo] : (i.salida_motivos ?? []),

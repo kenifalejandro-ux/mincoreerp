@@ -6,7 +6,8 @@
 // Se llena también SIN señal: la línea base viaja guardada en el teléfono, el `cliente_uuid` se fija al abrir y el POST
 // entra a la cola (apiFetch responde 202). La firma se pide al enviar; sin señal queda pendiente en «Mis IPERC».
 // Cada perfil llena lo suyo (el conductor no ve PETS, orden de trabajo ni materiales). Para todos, un peligro por pantalla
-// y un bloque de verificaciones por pantalla (ver llenadoPorBloques.ts).
+// y un bloque de verificaciones por pantalla (ver llenadoPorBloques.ts). Donde SSOMA lo permite, el conductor puede
+// partir de lo que registró la última vez (#836).
 import { ArrowLeft, Check, X } from "lucide-react";
 import { useState } from "react";
 
@@ -25,20 +26,24 @@ import {
   DATOS_VACIOS,
   cuerpoDelIperc,
   puedeEnviarIperc,
+  sePuedeCopiar,
   type Comprendidos,
   type Correccion,
   type DatosDelTrabajo,
   type TareaParaLlenar,
+  type UltimoRegistro,
 } from "./ipercCelular";
 import {
   confirmarLosDemas,
   faltanEnElGrupo,
   indicacionDelGrupo,
   llenadoCortoEsNuevo,
-  losQueAplican,
   marcarLlenadoCortoVisto,
   tocarConcepto,
 } from "./llenadoPorBloques";
+import LoDeLaUltimaVez from "./LoDeLaUltimaVez";
+import { marcarUltimaVista, ultimaEsNueva } from "./novedadUltima";
+import ResumenDeVerificaciones from "./ResumenDeVerificaciones";
 import { calcularSalida, type ReglasDeSalida } from "./salida";
 import TocarLosQueAplican from "./TocarLosQueAplican";
 import { useAuth } from "../../context/AuthContext";
@@ -47,8 +52,16 @@ import { apiFetch } from "../../services/apiClient";
 import FirmaDigital from "../firmas/FirmaDigital";
 import { unidadAsignadaGuardada } from "../jornada/unidadAsignada";
 
-type Paso = "tarea" | "datos" | "peligros" | "verificacion" | "revisar" | "enviado";
-const ORDEN: Paso[] = ["tarea", "datos", "peligros", "verificacion", "revisar", "enviado"];
+type Paso = "tarea" | "ultima" | "datos" | "peligros" | "verificacion" | "revisar" | "enviado";
+const ORDEN: Paso[] = [
+  "tarea",
+  "ultima",
+  "datos",
+  "peligros",
+  "verificacion",
+  "revisar",
+  "enviado",
+];
 
 const campo =
   "w-full min-h-[48px] rounded-xl border border-slate-300 bg-white px-3 text-base outline-none focus:ring-2 focus:ring-slate-900";
@@ -63,6 +76,8 @@ export default function IpercPorPasos({
   tareas,
   reglas,
   correccion,
+  ultimos,
+  onRecordar,
   onCerrar,
   onTerminado,
 }: {
@@ -71,6 +86,9 @@ export default function IpercPorPasos({
   reglas?: ReglasDeSalida;
   /** Se corrige un IPERC anterior: sale con sus respuestas, menos los peligros y la firma (#803). */
   correccion?: Correccion;
+  /** Lo que registró la última vez en cada tarea (#836). */
+  ultimos?: UltimoRegistro[];
+  onRecordar?: (u: UltimoRegistro) => void;
   onCerrar: () => void;
   /** Se envió (o quedó guardado sin señal): la lista de «Mis IPERC» se vuelve a leer. */
   onTerminado: () => void;
@@ -83,13 +101,18 @@ export default function IpercPorPasos({
   const [tareaId, setTareaId] = useState<number | null>(
     correccion?.tareaId ?? (tareas.length === 1 ? tareas[0].id : null)
   );
-  const [datos, setDatos] = useState<DatosDelTrabajo>(() => ({
+  const datosDeInicio = (): DatosDelTrabajo => ({
     ...DATOS_VACIOS,
     lugar: tareas.length === 1 ? (tareas[0].area_frente ?? "") : "",
     // El equipo del conductor es su unidad: sale puesta la que tiene asignada y la puede cambiar.
     equipos: esConductor ? (unidadAsignadaGuardada(usuario?.id)?.placa_codigo ?? "") : "",
     ...correccion?.datos,
-  }));
+  });
+  const [datos, setDatos] = useState<DatosDelTrabajo>(datosDeInicio);
+  // «Todo igual»: se salta datos y verificaciones. `copiado`: el formulario trae respuestas de la última vez.
+  const [igual, setIgual] = useState(false);
+  const [copiado, setCopiado] = useState(false);
+  const [ultimaNueva] = useState(ultimaEsNueva);
   const [comprendidos, setComprendidos] = useState<Comprendidos>({});
   const [verificacion, setVerificacion] = useState<Verificacion>(correccion?.verificacion ?? {});
   // Lo escrito en las líneas «Otros:» del formato (grupo → texto).
@@ -111,11 +134,15 @@ export default function IpercPorPasos({
   // La barra de avance: cada peligro y cada bloque de verificaciones es una pantalla.
   const peligro = tarea?.items[bloque];
   const dePeligros = Math.max(1, tarea?.items.length ?? 1);
+  // Lo de la última vez, si en esta tarea se puede usar.
+  const ultimo =
+    esConductor && !correccion && tarea ? ultimos?.find((u) => sePuedeCopiar(u, tarea)) : undefined;
   const pantallas: Record<Paso, number> = {
     tarea: 1,
-    datos: 1,
+    ultima: ultimo ? 1 : 0,
+    datos: igual ? 0 : 1,
     peligros: dePeligros,
-    verificacion: grupos.length,
+    verificacion: igual ? 0 : grupos.length,
     revisar: 1,
     enviado: 1,
   };
@@ -143,10 +170,13 @@ export default function IpercPorPasos({
 
   const elegirTarea = (id: number) => {
     const t = tareas.find((x) => x.id === id);
-    // Otra tarea no se responde con las respuestas de la que se estaba corrigiendo.
-    if (correccion && id !== tareaId) {
+    // Otra tarea no se responde con las respuestas de la que se estaba corrigiendo o copiando.
+    if (id !== tareaId && (correccion || copiado)) {
       setVerificacion({});
       setOtros({});
+      if (copiado) setDatos(datosDeInicio());
+      setCopiado(false);
+      setIgual(false);
     }
     setTareaId(id);
     setDatos((d) => ({ ...d, lugar: t?.area_frente ?? "" }));
@@ -171,7 +201,8 @@ export default function IpercPorPasos({
     setProblema(null);
     if (paso === "tarea") {
       if (!tarea) return setProblema("Elige la tarea que vas a hacer.");
-      return setPaso("datos");
+      if (!ultimo) setIgual(false);
+      return setPaso(ultimo ? "ultima" : "datos");
     }
     if (paso === "datos") {
       if (!datos.lugar.trim()) {
@@ -194,7 +225,7 @@ export default function IpercPorPasos({
       }
       if (bloque < dePeligros - 1) return setBloque(bloque + 1);
       setBloque(0);
-      return setPaso("verificacion");
+      return setPaso(igual ? "revisar" : "verificacion");
     }
     if (paso === "verificacion") {
       // En los bloques de tocar, «Siguiente» guarda como No lo que no tocó; en los demás faltan sus Sí o No.
@@ -216,18 +247,33 @@ export default function IpercPorPasos({
     }
   };
 
+  /** Parte de lo de la última vez: con «Todo igual» va directo a los peligros; si hay un cambio, recorre las pantallas. */
+  const usarUltimo = (u: UltimoRegistro, todoIgual: boolean) => {
+    marcarUltimaVista();
+    setProblema(null);
+    // La unidad de hoy (la asignada) pesa más que la de la última vez.
+    setDatos((d) => ({ ...u.datos, equipos: d.equipos || u.datos.equipos }));
+    setVerificacion(u.verificacion);
+    setOtros(u.otros);
+    setCopiado(true);
+    setIgual(todoIgual);
+    setBloque(0);
+    setPaso(todoIgual ? "peligros" : "datos");
+  };
+
   const atras = () => {
     setProblema(null);
     if (paso === "revisar") {
-      setBloque(grupos.length - 1);
-      setPaso("verificacion");
+      setBloque(igual ? dePeligros - 1 : grupos.length - 1);
+      setPaso(igual ? "peligros" : "verificacion");
     } else if ((paso === "peligros" || paso === "verificacion") && bloque > 0) {
       setBloque(bloque - 1);
     } else if (paso === "verificacion") {
       setBloque(dePeligros - 1);
       setPaso("peligros");
-    } else if (paso === "peligros") setPaso("datos");
-    else if (paso === "datos") setPaso("tarea");
+    } else if (paso === "peligros") setPaso(igual ? "ultima" : "datos");
+    else if (paso === "datos") setPaso(ultimo ? "ultima" : "tarea");
+    else if (paso === "ultima") setPaso("tarea");
   };
 
   const enviar = async () => {
@@ -254,6 +300,17 @@ export default function IpercPorPasos({
       } else {
         const registrado = await res.json().catch(() => ({}));
         setEnviado({ id: typeof registrado.id === "number" ? registrado.id : null, enCola: false });
+      }
+      if (esConductor) {
+        onRecordar?.({
+          lineaBaseId: tarea.id,
+          fecha: new Date().toISOString(),
+          sirve: true,
+          datos,
+          verificacion,
+          otros,
+          pendiente: res.status === 202,
+        });
       }
       setPaso("enviado");
     } finally {
@@ -328,6 +385,30 @@ export default function IpercPorPasos({
                 </button>
               ))}
             </div>
+          </>
+        )}
+
+        {paso === "ultima" && tarea && ultimo && (
+          <>
+            <p className={etiqueta}>{tarea.proceso_actividad}</p>
+            <h2 className="flex items-center text-xl font-bold">
+              Como la última vez
+              {ultimaNueva && (
+                <span className="ml-1.5 rounded-full bg-sky-500 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+                  Nuevo
+                </span>
+              )}
+            </h2>
+            <p className="text-sm text-slate-600">
+              Esto registraste el{" "}
+              {new Date(ultimo.fecha).toLocaleDateString("es-PE", {
+                timeZone: "America/Lima",
+                day: "numeric",
+                month: "long",
+              })}
+              . Si hoy algo cambió, toca «Hay un cambio».
+            </p>
+            <LoDeLaUltimaVez ultimo={ultimo} unidad={datos.equipos || ultimo.datos.equipos} />
           </>
         )}
 
@@ -577,28 +658,11 @@ export default function IpercPorPasos({
               {esConductor && datos.equipos.trim() && (
                 <p className="text-sm text-slate-600">Unidad: {datos.equipos.trim()}</p>
               )}
-              {grupos
-                .filter((g) => indicacionDelGrupo(g.id))
-                .map((g) => (
-                  <p key={g.id} className="text-sm text-slate-600">
-                    {g.titulo}:{" "}
-                    {losQueAplican(verificacion, g)
-                      .map((c) => c.texto)
-                      .join(", ") || "ninguno aplica"}
-                  </p>
-                ))}
-              {gruposSiNo.flatMap((g) =>
-                g.id === "petar"
-                  ? []
-                  : g.conceptos
-                      .filter((c) => verificacion[g.id]?.[c.id] === false)
-                      .map((c) => (
-                        <p key={`${g.id}-${c.id}`} className="text-sm text-amber-700">
-                          {g.titulo}:{" "}
-                          {c.abierto ? `Otros (${(otros[g.id] ?? "").trim()})` : c.texto} · No
-                        </p>
-                      ))
-              )}
+              <ResumenDeVerificaciones
+                verificacion={verificacion}
+                requierePetar={datos.requierePetar}
+                otros={otros}
+              />
             </div>
             <p className="text-sm text-slate-600">
               Al enviar declaras que comprendes los peligros y las medidas de control, y que eres
@@ -646,6 +710,20 @@ export default function IpercPorPasos({
       </div>
 
       <footer className="flex gap-3 border-t border-slate-200 px-4 py-3">
+        {paso === "ultima" && ultimo && (
+          <>
+            <button
+              type="button"
+              onClick={() => usarUltimo(ultimo, false)}
+              className="min-h-[52px] flex-1 rounded-2xl border-2 border-slate-300 bg-white text-base font-bold text-slate-800"
+            >
+              Hay un cambio
+            </button>
+            <button type="button" onClick={() => usarUltimo(ultimo, true)} className={boton}>
+              Todo igual
+            </button>
+          </>
+        )}
         {(paso === "tarea" ||
           paso === "datos" ||
           paso === "peligros" ||

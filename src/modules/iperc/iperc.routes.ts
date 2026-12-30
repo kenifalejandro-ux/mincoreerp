@@ -13,6 +13,7 @@ import {
   elegirFirmantesSchema,
   reevaluarLineaBaseSchema,
   reglasDeSalidaSchema,
+  usarUltimaSchema,
 } from "../../server/schemas/iperc.schema";
 import { IpercController } from "./iperc.controller";
 import pdfRouter from "./iperc.pdf.routes";
@@ -42,6 +43,13 @@ router.patch(
   validate(cambiarEstadoLineaBaseSchema),
   asyncHandler(IpercController.cambiarEstadoLineaBase)
 );
+// «Usar lo de la última vez» (#836): lo decide SSOMA (o el administrador), tarea por tarea.
+router.patch(
+  "/lineas-base/:id/usar-ultima",
+  requireRole("admin", "supervisor_ssoma"),
+  validate(usarUltimaSchema),
+  asyncHandler(IpercController.cambiarUsarUltima)
+);
 router.delete(
   "/lineas-base/:id",
   requireRole("admin"),
@@ -70,6 +78,9 @@ router.get(
   requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
   asyncHandler(IpercController.firmantesPosibles)
 );
+
+// Lo último que el conductor de mina registró en cada tarea que permite reutilizarlo (#836). ANTES de "/:id".
+router.get("/ultimos", requireRole("conductor_mina"), asyncHandler(IpercController.ultimos));
 
 // Cuándo el conductor sale, espera o no sale en esta empresa (#817). Las lee quien use IPERC (el celular las necesita
 // para decirlo sin señal) y las cambia solo el administrador. ANTES de "/:id".
