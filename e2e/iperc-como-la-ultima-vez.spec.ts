@@ -104,9 +104,9 @@ test("SSOMA o el administrador lo encienden y el conductor envía con «Todo igu
     await expect(titulo("Datos del trabajo")).toBeVisible();
     await d.getByRole("button", { name: "Cerrar" }).click();
 
-    // Se enciende en la lista de líneas base.
+    // Se enciende en la pestaña «Llenado del IPERC continuo».
     await page.getByRole("button", { name: "IPERC" }).first().click();
-    await page.getByRole("button", { name: "Líneas Base" }).click();
+    await page.getByRole("button", { name: "Llenado del IPERC continuo" }).click();
     const interruptor = page.getByRole("switch", {
       name: "Usar lo de la última vez: Carguío y transporte",
     });

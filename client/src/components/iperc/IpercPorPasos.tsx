@@ -408,7 +408,12 @@ export default function IpercPorPasos({
               })}
               . Si hoy algo cambió, toca «Hay un cambio».
             </p>
-            <LoDeLaUltimaVez ultimo={ultimo} unidad={datos.equipos || ultimo.datos.equipos} />
+            <LoDeLaUltimaVez
+              ultimo={ultimo}
+              unidad={datos.equipos || ultimo.datos.equipos}
+              ocultos={tarea.ocultos}
+              reglas={reglas}
+            />
           </>
         )}
 
@@ -585,6 +590,8 @@ export default function IpercPorPasos({
               <TocarLosQueAplican
                 grupo={enPantalla}
                 verificacion={verificacion}
+                ocultos={tarea?.ocultos}
+                reglas={reglas}
                 onTocar={(id) => setVerificacion((v) => tocarConcepto(v, enPantalla, id))}
               />
             ) : (

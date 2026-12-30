@@ -1,6 +1,7 @@
 import { z } from "zod";
 import {
   CLASIFICACIONES,
+  GRUPOS_SIEMPRE,
   faltanPorVerificar,
   verificacionValida,
   otrosValidos,
@@ -206,3 +207,25 @@ export type ReglasDeSalidaInput = z.infer<typeof reglasDeSalidaSchema>;
 /** «Usar lo de la última vez» (#836), por tarea. */
 export const usarUltimaSchema = z.object({ usar: z.boolean() });
 export type UsarUltimaInput = z.infer<typeof usarUltimaSchema>;
+
+/** Los ítems de un bloque del formato que no se le muestran a quien llena: existen y queda al menos uno a la vista. */
+const ocultosDelGrupo = (grupoId: "riesgos_criticos" | "epp") => {
+  const ids = GRUPOS_SIEMPRE.find((g) => g.id === grupoId)!.conceptos.map((c) => c.id);
+  return (
+    z
+      .array(z.string())
+      .refine((o) => o.every((id) => ids.includes(id)), "Hay un ítem que no existe en el formato")
+      .refine((o) => ids.some((id) => !o.includes(id)), "Deja al menos uno marcado en cada bloque")
+      // En el orden del formato y sin repetidos: guardar dos veces lo mismo no cuenta como un cambio.
+      .transform((o) => ids.filter((id) => o.includes(id)))
+  );
+};
+
+/** «Qué se muestra» (#837), por tarea: solo en riesgos críticos y EPP; lo demás del formato se llena siempre completo. */
+export const queSeMuestraSchema = z.object({
+  ocultos: z.strictObject({
+    riesgos_criticos: ocultosDelGrupo("riesgos_criticos"),
+    epp: ocultosDelGrupo("epp"),
+  }),
+});
+export type QueSeMuestraInput = z.infer<typeof queSeMuestraSchema>;

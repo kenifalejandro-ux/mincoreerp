@@ -9,14 +9,21 @@ import type { ReactNode } from "react";
 import { gruposAResponder } from "./formatoSic013";
 import type { UltimoRegistro } from "./ipercCelular";
 import { indicacionDelGrupo } from "./llenadoPorBloques";
+import { seMuestra, type Ocultos } from "./queSeMuestra";
+import type { ReglasDeSalida } from "./salida";
 
 export default function LoDeLaUltimaVez({
   ultimo,
   unidad,
+  ocultos,
+  reglas,
 }: {
   ultimo: UltimoRegistro;
   /** La de hoy, si tiene una asignada; si no, la de la última vez. */
   unidad: string;
+  /** Lo que SSOMA no muestra en la tarea (#837): no se cuenta ni se lista como «sin marcar». */
+  ocultos?: Ocultos;
+  reglas?: ReglasDeSalida;
 }) {
   const { datos, verificacion, otros } = ultimo;
   return (
@@ -34,7 +41,9 @@ export default function LoDeLaUltimaVez({
         const nombre = (c: (typeof g.conceptos)[number]) =>
           c.abierto ? `Otros: ${(otros[g.id] ?? "").trim()}` : c.texto;
         const enSi = g.conceptos.filter((c) => respuestas[c.id] === true);
-        const enNo = g.conceptos.filter((c) => respuestas[c.id] === false);
+        const enNo = g.conceptos.filter(
+          (c) => respuestas[c.id] === false && seMuestra(g.id, c.id, ocultos, reglas)
+        );
         // En riesgos, EPP y PETAR se marca lo que aplica: que lo demás esté en No es lo normal y no se resalta.
         const seMarca = indicacionDelGrupo(g.id) !== undefined || g.id === "petar";
         return (

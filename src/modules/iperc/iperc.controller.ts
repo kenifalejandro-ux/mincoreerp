@@ -16,6 +16,7 @@ import { guardarReglasDeSalida, leerReglasDeSalida } from "./iperc.reglas";
 import type {
   ReglasDeSalidaInput,
   UsarUltimaInput,
+  QueSeMuestraInput,
   CrearIpercInput,
   CambiarEstadoIpercInput,
   CambiarEstadoLineaBaseInput,
@@ -140,6 +141,35 @@ export const IpercController = {
     // Los celulares abiertos vuelven a leer las tareas.
     await publicarEventoTenant(tenantId, "iperc.linea_base_usar_ultima", { lineaBaseId: id });
     res.json(fila);
+  },
+
+  async cambiarQueSeMuestra(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const id = Number(req.params.id);
+    const { ocultos } = req.validatedBody as QueSeMuestraInput;
+    const resultado = await withTenant(tenantId, (client) =>
+      IpercService.cambiarQueSeMuestra(client, tenantId, id, ocultos)
+    );
+    if (resultado.frenan.length > 0) {
+      res.status(409).json({
+        message: `No se puede ocultar: ${resultado.frenan.join(", ")}. Sin ese EPP el conductor no sale o espera, según «Salida del conductor».`,
+      });
+      return;
+    }
+    if (!resultado.fila) {
+      res.status(404).json({ message: "Línea base no encontrada" });
+      return;
+    }
+    await registrarAuditoria({
+      accion: "iperc.linea_base_que_se_muestra",
+      tenantId,
+      usuarioId: req.usuario!.id,
+      detalle: { lineaBaseId: id, ocultos },
+      contexto: contextoAuditoriaModulo(req),
+    });
+    // Los celulares abiertos vuelven a leer las tareas.
+    await publicarEventoTenant(tenantId, "iperc.linea_base_que_se_muestra", { lineaBaseId: id });
+    res.json(resultado.fila);
   },
 
   async ultimos(req: Request, res: Response) {

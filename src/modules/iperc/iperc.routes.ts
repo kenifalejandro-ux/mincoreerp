@@ -14,6 +14,7 @@ import {
   reevaluarLineaBaseSchema,
   reglasDeSalidaSchema,
   usarUltimaSchema,
+  queSeMuestraSchema,
 } from "../../server/schemas/iperc.schema";
 import { IpercController } from "./iperc.controller";
 import pdfRouter from "./iperc.pdf.routes";
@@ -49,6 +50,13 @@ router.patch(
   requireRole("admin", "supervisor_ssoma"),
   validate(usarUltimaSchema),
   asyncHandler(IpercController.cambiarUsarUltima)
+);
+// «Qué se muestra» (#837): qué riesgos y qué EPP ve quien llena esa tarea. También SSOMA o el administrador.
+router.patch(
+  "/lineas-base/:id/que-se-muestra",
+  requireRole("admin", "supervisor_ssoma"),
+  validate(queSeMuestraSchema),
+  asyncHandler(IpercController.cambiarQueSeMuestra)
 );
 router.delete(
   "/lineas-base/:id",
