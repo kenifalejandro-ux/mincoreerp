@@ -15,12 +15,16 @@
 //
 // IMPORTANTE:
 // - Un ecosistema no exige ningún otro módulo.
-// - puedeVer() evalúa únicamente los módulos propios.
+// - puedeVer() evalúa únicamente los módulos propios. «Operaciones» no tiene módulo en el servidor: reúne pantallas
+//   de Flota, Viajes y Combustible, y sus pestañas llevan nombre propio (`operaciones:…`) para no llevarse las de
+//   esos módulos, que el personal de campo sigue usando desde el menú del ERP.
 // - Las pestañas internas gestionan sus dependencias por separado.
 // - La seguridad real también debe validarse en el backend.
 
 import { puedeVerMantenimiento } from "../components/mantenimiento/mantenimientoAcceso";
 import { PREFIJO_DE_RUTA as PREFIJO_DE_MANTENIMIENTO } from "../components/mantenimiento/rutaMantenimiento";
+import { puedeVerOperaciones } from "../components/operaciones/operacionesAcceso";
+import { PREFIJO_DE_RUTA as PREFIJO_DE_OPERACIONES } from "../components/operaciones/rutaOperaciones";
 import { puedeVerProveedores } from "../components/proveedores/proveedoresAcceso";
 import { PREFIJO_DE_RUTA as PREFIJO_DE_PROVEEDORES } from "../components/proveedores/rutaProveedores";
 
@@ -31,6 +35,7 @@ import { PREFIJO_DE_RUTA as PREFIJO_DE_PROVEEDORES } from "../components/proveed
 type UsuarioDeEcosistema =
   | {
       modulosPermitidos: string[];
+      rol?: string;
     }
   | null
   | undefined;
@@ -39,7 +44,7 @@ type UsuarioDeEcosistema =
  * Íconos disponibles para los ecosistemas.
  * Se resuelven centralmente desde iconos.ts.
  */
-export type NombreDeIcono = "edificio" | "panel" | "herramienta" | "engranaje";
+export type NombreDeIcono = "edificio" | "panel" | "herramienta" | "engranaje" | "ruta";
 
 /**
  * Identidad cromática de cada ecosistema.
@@ -164,6 +169,33 @@ export const ECOSISTEMAS = [
     novedad: "gestion-mantenimiento-2026-11",
 
     puedeVer: puedeVerMantenimiento,
+  },
+
+  {
+    id: "operaciones",
+    titulo: "Gestión de operaciones",
+
+    icono: "ruta",
+    acento: "azul",
+
+    // Módulo solo del cliente (ver modules/registry.tsx): no se contrata ni se asigna.
+    modulos: ["operaciones"],
+
+    prefijoDeRuta: PREFIJO_DE_OPERACIONES,
+
+    pestaniaDeEntrada: "operaciones:centro",
+
+    submenu: [
+      {
+        tab: "operaciones:centro",
+        label: "Centro de operaciones",
+        icono: "panel",
+      },
+    ],
+
+    novedad: "gestion-operaciones-2026-12",
+
+    puedeVer: puedeVerOperaciones,
   },
 ] as const satisfies readonly DefinicionDeEcosistema[];
 
