@@ -46,7 +46,7 @@ describe("ecosistemas: el declarado hoy", () => {
   });
 
   it("Proveedores sigue con sus datos de siempre", () => {
-    expect(ECOSISTEMAS.map((e) => e.id)).toEqual(["proveedores", "mantenimiento"]);
+    expect(ECOSISTEMAS.map((e) => e.id)).toEqual(["proveedores", "mantenimiento", "operaciones"]);
     const [p] = ECOSISTEMAS;
     expect(p.titulo).toBe("Gestión de proveedores");
     expect(p.icono).toBe("edificio");
@@ -54,6 +54,46 @@ describe("ecosistemas: el declarado hoy", () => {
     expect(p.prefijoDeRuta).toBe("/proveedores");
     expect(p.pestaniaDeEntrada).toBe("proveedores:centro");
     expect(p.submenu.map((s) => s.tab)).toEqual(["proveedores:centro"]);
+  });
+
+  it("Operaciones es de la oficina: administrador, operador y Lectura con Flota, Viajes o Combustible", () => {
+    const o = ECOSISTEMAS.find((e) => e.id === "operaciones")!;
+    expect(o.prefijoDeRuta).toBe("/operaciones");
+    expect(o.pestaniaDeEntrada).toBe("operaciones:centro");
+    for (const rol of ["admin", "operador", "lectura"]) {
+      for (const modulo of ["flota", "viajes", "combustible"]) {
+        expect(o.puedeVer({ rol, modulosPermitidos: [modulo] }), `${rol} ${modulo}`).toBe(true);
+      }
+      expect(o.puedeVer({ rol, modulosPermitidos: ["mantenimiento", "proveedores"] }), rol).toBe(
+        false
+      );
+    }
+    expect(o.puedeVer(null)).toBe(false);
+  });
+
+  it("Operaciones no lo ven los perfiles de campo ni los de los demás equipos", () => {
+    const o = ECOSISTEMAS.find((e) => e.id === "operaciones")!;
+    const todos = ["flota", "viajes", "combustible"];
+    for (const rol of [
+      "grifero",
+      "conductor_ruta",
+      "conductor_mina",
+      "operario",
+      "encargado_urea",
+      "mecanico",
+      "leader_mina",
+      "leader_mina2",
+      "supervisor_ssoma",
+      "jefe_mantenimiento",
+    ]) {
+      expect(o.puedeVer({ rol, modulosPermitidos: todos }), rol).toBe(false);
+    }
+  });
+
+  it("Operaciones no se lleva las pestañas de Flota ni de Combustible", () => {
+    for (const tab of ["flota", "flota:viajes", "combustible", "combustible:urea"]) {
+      expect(ecosistemaDeLaPestana(tab), tab).toBeUndefined();
+    }
   });
 
   it("cada módulo declarado existe en el registro del cliente y su pestaña de entrada es suya", () => {

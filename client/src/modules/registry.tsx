@@ -23,6 +23,7 @@ import {
   Fuel,
   Hammer,
   LayoutDashboard,
+  Route,
   ShieldAlert,
   Tractor,
   Wrench,
@@ -114,6 +115,15 @@ export const MODULOS_CLIENTE: ModuloCliente[] = [
     label: "Gestión de mantenimiento",
     icono: Wrench,
     componente: lazy(() => import("../components/mantenimiento/EcosistemaMantenimiento")),
+  },
+  {
+    // Ecosistema «Gestión de operaciones». Es la excepción a la regla del `id`: no existe como módulo en el
+    // servidor (no se contrata ni se asigna), solo reúne pantallas de Flota, Viajes y Combustible. Quién lo ve:
+    // components/operaciones/operacionesAcceso.ts.
+    id: "operaciones",
+    label: "Gestión de operaciones",
+    icono: Route,
+    componente: lazy(() => import("../components/operaciones/EcosistemaOperaciones")),
   },
   {
     id: "firmas",
