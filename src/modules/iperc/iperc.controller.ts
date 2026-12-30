@@ -15,6 +15,7 @@ import { publicarEventoTenant } from "../../server/services/realtimeEvents.servi
 import { guardarReglasDeSalida, leerReglasDeSalida } from "./iperc.reglas";
 import type {
   ReglasDeSalidaInput,
+  UsarUltimaInput,
   CrearIpercInput,
   CambiarEstadoIpercInput,
   CambiarEstadoLineaBaseInput,
@@ -116,6 +117,37 @@ export const IpercController = {
     // Los celulares abiertos las releen en el momento.
     await publicarEventoTenant(tenantId, "iperc.reglas_salida_cambiadas", {});
     res.json({ reglas });
+  },
+
+  async cambiarUsarUltima(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const id = Number(req.params.id);
+    const { usar } = req.validatedBody as UsarUltimaInput;
+    const fila = await withTenant(tenantId, (client) =>
+      IpercService.cambiarUsarUltima(client, tenantId, id, usar)
+    );
+    if (!fila) {
+      res.status(404).json({ message: "Línea base no encontrada" });
+      return;
+    }
+    await registrarAuditoria({
+      accion: "iperc.linea_base_usar_ultima",
+      tenantId,
+      usuarioId: req.usuario!.id,
+      detalle: { lineaBaseId: id, usar },
+      contexto: contextoAuditoriaModulo(req),
+    });
+    // Los celulares abiertos vuelven a leer las tareas.
+    await publicarEventoTenant(tenantId, "iperc.linea_base_usar_ultima", { lineaBaseId: id });
+    res.json(fila);
+  },
+
+  async ultimos(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const data = await withTenant(tenantId, (client) =>
+      IpercService.ultimosDeLaPersona(client, tenantId, req.usuario!.id)
+    );
+    res.json({ data });
   },
 
   async porResponder(req: Request, res: Response) {

@@ -178,6 +178,14 @@ export const IpercService = {
     return IpercRepository.lineasBaseParaLlenar(client, tenantId);
   },
 
+  cambiarUsarUltima(client: PoolClient, tenantId: string, id: number, usar: boolean) {
+    return IpercRepository.cambiarUsarUltima(client, tenantId, id, usar);
+  },
+
+  ultimosDeLaPersona(client: PoolClient, tenantId: string, usuarioId: string) {
+    return IpercRepository.ultimosDeLaPersona(client, tenantId, usuarioId);
+  },
+
   getLineasBase(client: PoolClient, tenantId: string, paginacion: Paginacion) {
     return IpercRepository.findLineasBase(client, tenantId, paginacion);
   },

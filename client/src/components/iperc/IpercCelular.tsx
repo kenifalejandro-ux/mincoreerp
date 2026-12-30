@@ -26,6 +26,7 @@ import IpercPorPasos from "./IpercPorPasos";
 import { firmantesEsNuevo, marcarFirmantesVistos } from "./novedadFirmantes";
 import { marcarSalidaVista, salidaEsNueva } from "./novedadSalida";
 import { useReglasDeSalida } from "./useReglasDeSalida";
+import { useUltimos } from "./useUltimos";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
@@ -68,6 +69,8 @@ export default function IpercCelular() {
   const usuarioId = usuario?.id;
   // Las reglas de salida de la empresa (#817): quedan en el teléfono para decirlo también sin señal.
   const { reglas } = useReglasDeSalida();
+  // Lo que registró la última vez en cada tarea (#836), para las que SSOMA permite reutilizar.
+  const { ultimos, recordar: recordarUltimo } = useUltimos();
   const [tareas, setTareas] = useState<TareaParaLlenar[] | null>(null);
   const [mis, setMis] = useState<IpercDeLaPersona[] | null>(null);
   // Los IPERC de los compañeros que esperan MI firma.
@@ -384,6 +387,8 @@ export default function IpercCelular() {
           tareas={tareas}
           reglas={reglas ?? undefined}
           correccion={correccion ?? undefined}
+          ultimos={ultimos}
+          onRecordar={recordarUltimo}
           onCerrar={cerrarLlenado}
           onTerminado={() => {
             cerrarLlenado();
