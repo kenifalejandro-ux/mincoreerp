@@ -45,6 +45,7 @@ import {
   ecosistemaDeLaPestana,
   ecosistemaDeLaRuta,
   ecosistemaDeModulo,
+  imagenesDeEcosistemas,
   moduloDeLaPestana,
   type DefinicionDeEcosistema,
 } from "./ecosistemas/ecosistemas";
@@ -368,6 +369,17 @@ function App() {
     [activeTab]
   );
 
+  // Las imágenes de las pantallas de carga se bajan apenas hay sesión: pedidas recién al hacer clic llegaban tarde,
+  // con la transición ya a medias.
+  useEffect(() => {
+    for (const imagen of imagenesDeEcosistemas(usuario)) {
+      const adelantada = new Image();
+      adelantada.src = imagen;
+      // Además de bajarla, se deja lista para dibujar. Si no se puede, se pedirá al abrir el ecosistema.
+      adelantada.decode?.().catch(() => {});
+    }
+  }, [usuario]);
+
   // ---------------------------------------------------------------------------
   // EVENTOS DE NAVEGACIÓN INTERNA
   // ---------------------------------------------------------------------------
@@ -582,6 +594,7 @@ function App() {
               Icono: iconoDe(transicion.ecosistema.icono),
 
               imagen: transicion.ecosistema.imagen,
+              vistaPrevia: transicion.ecosistema.vistaPrevia,
 
               // NUEVO:
               // Cada ecosistema conserva su identidad cromática.

@@ -4,7 +4,7 @@
  * una pestaña, un módulo o una dirección, y quién lo ve. Es lo que permite que App.tsx y el menú no nombren a
  * ningún ecosistema. Se prueba con el real (Proveedores) y con uno ficticio: sumar otro es agregarlo a la lista.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 
 import { describe, it, expect } from "vitest";
@@ -14,6 +14,7 @@ import {
   ecosistemaDeLaPestana,
   ecosistemaDeLaRuta,
   ecosistemaDeModulo,
+  imagenesDeEcosistemas,
   moduloDeLaPestana,
   modulosDeEcosistemas,
   pestaniaTrasladada,
@@ -213,5 +214,32 @@ describe("guardián: App.tsx no nombra ningún ecosistema", () => {
     expect(app).toContain('from "./ecosistemas/ecosistemas"');
     expect(app).toContain("ecosistemaDeLaPestana");
     expect(app).toContain("ecosistemaDeLaRuta");
+  });
+});
+
+describe("imágenes de los ecosistemas", () => {
+  it("cada una existe, es WebP y pesa poco: la pantalla de carga dura segundos", () => {
+    for (const { id, imagen } of ECOSISTEMAS) {
+      if (!imagen) continue;
+      expect(imagen, id).toMatch(/\.webp$/);
+      expect(statSync(resolve("client/public", `.${imagen}`)).size, id).toBeLessThan(300 * 1024);
+    }
+  });
+
+  it("cada una trae su miniatura escrita en el código, para pintar algo al instante", () => {
+    for (const { id, imagen, vistaPrevia } of ECOSISTEMAS) {
+      if (!imagen) continue;
+      expect(vistaPrevia, id).toMatch(/^data:image\/webp;base64,/);
+      expect(vistaPrevia!.length, id).toBeLessThan(2500);
+    }
+  });
+
+  it("se adelantan solo las de los ecosistemas que la persona puede abrir", () => {
+    const admin = { rol: "admin", modulosPermitidos: ["combustible"] };
+    expect(imagenesDeEcosistemas(admin)).toContain("/ecosistemas/ecosistema_operaciones.webp");
+    expect(imagenesDeEcosistemas({ rol: "grifero", modulosPermitidos: ["combustible"] })).toEqual(
+      []
+    );
+    expect(imagenesDeEcosistemas(null)).toEqual([]);
   });
 });
