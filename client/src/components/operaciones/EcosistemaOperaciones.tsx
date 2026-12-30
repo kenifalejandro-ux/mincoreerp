@@ -13,11 +13,13 @@ import {
   Route,
   ScrollText,
   SearchCheck,
+  Tag,
   X,
   type LucideIcon,
 } from "lucide-react";
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 
+import Encabezado from "./Encabezado";
 import { puedeAbrirSeccion } from "./operacionesAcceso";
 import {
   leerSeccion,
@@ -31,7 +33,7 @@ import { useBarraLima } from "../comunes/useBarraLima";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 import HistoricoCliente from "../HistoricoCliente";
 
-// Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga recién al abrirlas.
+// Precios, Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga al abrirlas.
 const CombustiblePanel = lazy(() => import("../combustible/CombustiblePanel"));
 
 /** El menú, agrupado como en la maqueta. `novedad` enciende la etiqueta «Nuevo» de lo recién trasladado. */
@@ -43,6 +45,7 @@ const MENU: {
   {
     grupo: "Combustible",
     entradas: [
+      { seccion: "precios", label: "Precios", Icono: Tag, novedad: "operaciones-precios-2026-12" },
       {
         seccion: "historico",
         label: "Histórico",
@@ -89,16 +92,6 @@ function inicialesDe(nombre: string | undefined): string {
   if (partes.length === 0) return "?";
   if (partes.length === 1) return partes[0].slice(0, 2).toUpperCase();
   return (partes[0][0] + partes[1][0]).toUpperCase();
-}
-
-function Encabezado({ ruta, titulo, detalle }: { ruta: string; titulo: string; detalle?: string }) {
-  return (
-    <header>
-      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">{ruta}</p>
-      <h1 className="mt-1 text-2xl font-bold text-slate-900">{titulo}</h1>
-      {detalle && <p className="mt-1 text-sm text-slate-500">{detalle}</p>}
-    </header>
-  );
 }
 
 export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => void }) {
@@ -333,6 +326,12 @@ export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => voi
                 <HistoricoCliente />
               </div>
             </>
+          )}
+          {/* Precios pone su propio encabezado: el botón «Nuevo precio» es suyo. */}
+          {visible === "precios" && (
+            <Suspense fallback={<p className="text-sm text-slate-500">Cargando…</p>}>
+              <CombustiblePanel pestanaInicial="precios" sinEncabezado />
+            </Suspense>
           )}
           {(visible === "auditoria" || visible === "bitacora") && (
             <>

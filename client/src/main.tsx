@@ -23,6 +23,7 @@ import PlatformApp from "./platform/PlatformApp";
 import "./styles/globals.css"; // estilos globales
 import "./styles/index.css"; // si lo necesitas
 import "./styles/tema-oscuro.css"; // paleta oscura del ERP (ver el archivo)
+import "./styles/dialogos-claros.css"; // ventanas en claro dentro de Operaciones
 import "./styles/responsive.css"; // adaptación a pantalla común a todo el ERP
 
 // El Control TV (pantalla de la gerencia) se carga aparte: el ERP de todos los días no la baja.

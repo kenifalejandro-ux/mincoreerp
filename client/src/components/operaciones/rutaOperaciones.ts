@@ -4,13 +4,14 @@
 
 export const PREFIJO_DE_RUTA = "/operaciones";
 
-export type SeccionDeRuta = "centro" | "historico" | "auditoria" | "bitacora";
+export type SeccionDeRuta = "centro" | "historico" | "auditoria" | "bitacora" | "precios";
 
 const SLUG_DE_SECCION: Record<SeccionDeRuta, string> = {
   centro: "",
   historico: "historico",
   auditoria: "auditoria",
   bitacora: "bitacora",
+  precios: "precios",
 };
 
 const ETIQUETA_DE_SECCION: Record<SeccionDeRuta, string> = {
@@ -18,6 +19,7 @@ const ETIQUETA_DE_SECCION: Record<SeccionDeRuta, string> = {
   historico: "Histórico",
   auditoria: "Auditoría",
   bitacora: "Bitácora",
+  precios: "Precios",
 };
 
 /** La sección que describe una dirección, o `null` si no es del ecosistema. */
