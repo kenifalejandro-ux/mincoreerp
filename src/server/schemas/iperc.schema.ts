@@ -202,3 +202,7 @@ export const reglasDeSalidaSchema = z.object({
     ),
 });
 export type ReglasDeSalidaInput = z.infer<typeof reglasDeSalidaSchema>;
+
+/** «Usar lo de la última vez» (#836), por tarea. */
+export const usarUltimaSchema = z.object({ usar: z.boolean() });
+export type UsarUltimaInput = z.infer<typeof usarUltimaSchema>;

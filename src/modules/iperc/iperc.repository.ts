@@ -589,7 +589,7 @@ export const IpercRepository = {
   async findLineasBase(client: PoolClient, tenantId: string, { pageSize, offset }: Paginacion) {
     const result = await client.query(
       `
-      SELECT id, proceso_actividad, area_frente, estado, aprobado_por, aprobado_en, creado_por, creado_en,
+      SELECT id, proceso_actividad, area_frente, estado, aprobado_por, aprobado_en, creado_por, creado_en, usar_ultima,
         EXISTS (SELECT 1 FROM iperc_linea_base_items i
                  WHERE i.linea_base_id = iperc_lineas_base.id AND i.tenant_id = iperc_lineas_base.tenant_id
                    AND i.prob_inicial IS NULL) AS por_reevaluar,
@@ -608,7 +608,7 @@ export const IpercRepository = {
    *  guarda para llenar sin señal). */
   async lineasBaseParaLlenar(client: PoolClient, tenantId: string) {
     const bases = await client.query(
-      `SELECT id, proceso_actividad, area_frente
+      `SELECT id, proceso_actividad, area_frente, usar_ultima
          FROM iperc_lineas_base
         WHERE tenant_id = $1 AND estado = 'aprobado'
           AND NOT EXISTS (SELECT 1 FROM iperc_linea_base_items x
@@ -633,6 +633,35 @@ export const IpercRepository = {
         .filter((i) => i.linea_base_id === b.id)
         .map(({ linea_base_id: _l, ...i }) => i),
     }));
+  },
+
+  async cambiarUsarUltima(client: PoolClient, tenantId: string, id: number, usar: boolean) {
+    const r = await client.query<{ id: number; usar_ultima: boolean }>(
+      `UPDATE iperc_lineas_base SET usar_ultima = $3 WHERE tenant_id = $1 AND id = $2
+       RETURNING id, usar_ultima`,
+      [tenantId, id, usar]
+    );
+    return r.rows[0] ?? null;
+  },
+
+  /**
+   * El último IPERC de la persona en cada tarea que permite reutilizarlo (#836). `sirve` es false si el último fue
+   * rechazado: no se copia y no se salta a uno anterior. Si no lo dejaba salir sí se copia: la salida se calcula de nuevo.
+   */
+  async ultimosDeLaPersona(client: PoolClient, tenantId: string, usuarioId: string) {
+    const r = await client.query(
+      `SELECT DISTINCT ON (i.linea_base_id)
+              i.linea_base_id, i.creado_en,
+              (i.estado <> 'rechazado') AS sirve,
+              i.lugar, i.clasificacion, i.pets, i.requiere_petar, i.orden_trabajo, i.equipos_usados,
+              i.herramientas_usadas, i.materiales_usados, i.verificacion, i.verificacion_otros
+         FROM ipercs i
+         JOIN iperc_lineas_base b ON b.id = i.linea_base_id AND b.tenant_id = i.tenant_id
+        WHERE i.tenant_id = $1 AND i.usuario_id = $2 AND b.estado = 'aprobado' AND b.usar_ultima
+        ORDER BY i.linea_base_id, i.id DESC`,
+      [tenantId, usuarioId]
+    );
+    return r.rows;
   },
 
   /** ¿La línea base está aprobada y cada ítem es suyo? El IPERC del celular no admite otra cosa. */

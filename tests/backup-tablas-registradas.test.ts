@@ -20,8 +20,16 @@
  * Este test recorre la base (igual que rls-coverage) y falla si aparece una
  * tabla con `tenant_id` que ningún módulo declara.
  */
-import { describe, it, expect, afterAll } from "vitest";
+import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { pool, closeDatabase } from "../src/server/config/database";
+
+// El registry arrastra las rutas de todos los módulos: cargarlo tarda ~11 s
+// con la máquina libre y pasa de los 15 s del límite cuando corre junto a
+// otros archivos. Se carga acá, con su propio límite, para que ese tiempo no
+// cuente contra las pruebas.
+beforeAll(async () => {
+  await import("../src/modules/registry");
+}, 60_000);
 
 afterAll(async () => {
   await closeDatabase();
