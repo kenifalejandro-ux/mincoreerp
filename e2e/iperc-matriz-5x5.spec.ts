@@ -56,7 +56,9 @@ test("una línea base se arma con la matriz 5×5: banda al elegir y ranking de l
   await expect(modal.getByText("BAJO · 23")).toBeVisible();
   await modal.getByRole("button", { name: "Crear Línea Base" }).click();
 
-  await expect(page.getByRole("cell", { name: "Carguío 5x5" })).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByRole("cell", { name: "Carguío 5x5", exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   const lista = await (await page.request.get("/api/erp/iperc/lineas-base")).json();
   const detalle = await (
     await page.request.get(`/api/erp/iperc/lineas-base/${lista.data[0].id}`)

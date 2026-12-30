@@ -1,10 +1,30 @@
 // client/src/components/iperc/PiezasIperc.tsx
 //
 // Las piezas que repiten las pestañas de IPERC (#860). Solo dibujan.
-import { Pencil, X } from "lucide-react";
+import {
+  Building2,
+  Factory,
+  Flame,
+  Fuel,
+  HardHat,
+  MapPin,
+  Mountain,
+  Package,
+  Pencil,
+  Pickaxe,
+  Route,
+  ShieldCheck,
+  Tractor,
+  Truck,
+  User,
+  Users,
+  Wrench,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
 
-import type { Aspecto } from "./aspectoDeChips";
+import type { Aspecto, NombreDeIcono } from "./aspectoDeChips";
 
 export function Nuevo({ sobreLima = false }: { sobreLima?: boolean }) {
   return (
@@ -36,9 +56,28 @@ export function Estado({ estado }: { estado: string }) {
   );
 }
 
+const ICONOS: Record<NombreDeIcono, LucideIcon> = {
+  Building2,
+  Factory,
+  Flame,
+  Fuel,
+  HardHat,
+  MapPin,
+  Mountain,
+  Package,
+  Pickaxe,
+  Route,
+  ShieldCheck,
+  Tractor,
+  Truck,
+  User,
+  Users,
+  Wrench,
+};
+
 /** Un dato de la fila como chip, con su ícono y su color. */
 export function Chip({ aspecto, children }: { aspecto: Aspecto; children: ReactNode }) {
-  const Icono = aspecto.icono;
+  const Icono = ICONOS[aspecto.icono];
   return (
     <span
       className={`inline-flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${aspecto.color}`}
