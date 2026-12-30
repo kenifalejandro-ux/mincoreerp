@@ -50,6 +50,8 @@ import { descargarChecklistPdf } from "../mantenimiento/mantenimientoApi";
 
 type Paso = "datos" | "preguntas" | "revisar" | "enviado";
 const ORDEN: Paso[] = ["datos", "preguntas", "revisar", "enviado"];
+// Las preguntas van por partes, para que entren en la pantalla del celular sin una lista larga.
+const PREGUNTAS_POR_PANTALLA = 4;
 
 const COLOR = {
   g: "border-emerald-500 bg-emerald-50 text-emerald-900",
@@ -87,6 +89,7 @@ export default function ChecklistPorPasos({
   const formatos = formatosParaLlenar(plantillas);
 
   const [paso, setPaso] = useState<Paso>("datos");
+  const [bloque, setBloque] = useState(0);
   const [equipoId, setEquipoId] = useState(
     equipoIdInicial !== null && equipos.some((e) => e.id === equipoIdInicial)
       ? String(equipoIdInicial)
@@ -153,6 +156,7 @@ export default function ChecklistPorPasos({
       return;
     }
     if (plantilla && String(plantilla.id) === plantillaElegida) {
+      setBloque(0);
       setPaso("preguntas");
       return;
     }
@@ -163,6 +167,7 @@ export default function ChecklistPorPasos({
       setPlantilla(p);
       setRespuestas({});
       setFotos({});
+      setBloque(0);
       setPaso("preguntas");
     } catch {
       // Sin señal y sin este formato en el caché del teléfono: no hay preguntas que mostrar.
@@ -177,8 +182,12 @@ export default function ChecklistPorPasos({
   const marcar = (id: number, estado: Respuesta) =>
     setRespuestas((r) => ({ ...r, [id]: { estado, observacion: r[id]?.observacion ?? "" } }));
 
-  const faltanRespuestas = criticasSinResponder(preguntas, respuestas);
-  const faltanFotos = criticasSinFoto(preguntas, respuestas, fotos);
+  const bloques = Math.max(1, Math.ceil(preguntas.length / PREGUNTAS_POR_PANTALLA));
+  const desde = bloque * PREGUNTAS_POR_PANTALLA;
+  const enPantalla = preguntas.slice(desde, desde + PREGUNTAS_POR_PANTALLA);
+  // Lo obligatorio se exige en cada pantalla: no se pasa a la siguiente con una crítica sin responder o sin su foto.
+  const faltanRespuestas = criticasSinResponder(enPantalla, respuestas);
+  const faltanFotos = criticasSinFoto(enPantalla, respuestas, fotos);
 
   const bajarPdf = async (id: number) => {
     setBajando(true);
@@ -258,10 +267,13 @@ export default function ChecklistPorPasos({
     }
   };
 
+  // La barra de avance: cada tanda de preguntas es una pantalla.
   const indice = ORDEN.indexOf(paso);
+  const progreso = indice === 0 ? 0 : indice === 1 ? 1 + bloque : indice + bloques - 1;
   const atras = () => {
     setProblema(null);
-    if (paso === "preguntas") irADatos();
+    if (paso === "preguntas" && bloque > 0) setBloque(bloque - 1);
+    else if (paso === "preguntas") irADatos();
     else if (paso === "revisar") setPaso("preguntas");
   };
 
@@ -293,15 +305,16 @@ export default function ChecklistPorPasos({
         </button>
       </header>
       <div className="flex gap-1 px-4 pt-3" aria-hidden>
-        {ORDEN.map((p, i) => (
+        {Array.from({ length: ORDEN.length + bloques - 1 }, (_, i) => (
           <i
-            key={p}
-            className={`h-1.5 flex-1 rounded-full ${i <= indice ? "bg-[#BADC1E]" : "bg-slate-200"}`}
+            key={i}
+            className={`h-1.5 flex-1 rounded-full ${i <= progreso ? "bg-[#BADC1E]" : "bg-slate-200"}`}
           />
         ))}
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+      {/* La clave hace que cada pantalla empiece arriba. */}
+      <div key={`${paso}-${bloque}`} className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
         {paso === "datos" && (
           <>
             <h2 className="text-xl font-bold">Datos de la inspección</h2>
@@ -450,13 +463,18 @@ export default function ChecklistPorPasos({
         {paso === "preguntas" && (
           <>
             <h2 className="text-xl font-bold">Preguntas</h2>
-            <ul className="space-y-3">
-              {preguntas.map((p) => {
+            {bloques > 1 && (
+              <p className={etiqueta}>
+                {desde + 1} a {desde + enPantalla.length} de {preguntas.length}
+              </p>
+            )}
+            <ul className="space-y-2">
+              {enPantalla.map((p) => {
                 const r = respuestaDe(p, respuestas);
                 return (
                   <li
                     key={p.id}
-                    className={`space-y-3 rounded-2xl border p-3 ${
+                    className={`space-y-2 rounded-2xl border p-2.5 ${
                       r === "malo" ? "border-red-400" : "border-slate-200"
                     }`}
                   >
@@ -471,7 +489,7 @@ export default function ChecklistPorPasos({
                     <div className="grid grid-cols-3 gap-2">
                       {(
                         [
-                          ["bien", "OK"],
+                          ["bien", "Bien"],
                           ["malo", "Malo"],
                           ["na", "N/A"],
                         ] as const
@@ -482,7 +500,7 @@ export default function ChecklistPorPasos({
                           aria-label={`${texto}: ${p.descripcion}`}
                           aria-pressed={r === valor}
                           onClick={() => marcar(p.id, valor)}
-                          className={`min-h-[48px] rounded-xl border-2 font-bold ${
+                          className={`min-h-[44px] rounded-xl border-2 font-bold ${
                             r === valor
                               ? valor === "malo"
                                 ? "border-red-500 bg-red-100 text-red-800"
@@ -642,11 +660,12 @@ export default function ChecklistPorPasos({
             disabled={faltanRespuestas.length > 0 || faltanFotos.length > 0}
             onClick={() => {
               setProblema(null);
-              setPaso("revisar");
+              if (bloque < bloques - 1) setBloque(bloque + 1);
+              else setPaso("revisar");
             }}
             className="min-h-[52px] flex-1 rounded-2xl bg-[#BADC1E] font-bold text-[#0A1014] disabled:opacity-40"
           >
-            Revisar
+            {bloque < bloques - 1 ? "Siguiente" : "Revisar"}
           </button>
         )}
         {paso === "revisar" && (

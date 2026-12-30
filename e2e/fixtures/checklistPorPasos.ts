@@ -32,7 +32,7 @@ export async function llenarDatos(page: Page, activo: string) {
   await expect(f.getByRole("heading", { name: "Preguntas" })).toBeVisible();
 }
 
-export const responder = (page: Page, pregunta: string, respuesta: "OK" | "Malo" | "N/A") =>
+export const responder = (page: Page, pregunta: string, respuesta: "Bien" | "Malo" | "N/A") =>
   checklist(page)
     .getByRole("button", { name: `${respuesta}: ${pregunta}` })
     .click();

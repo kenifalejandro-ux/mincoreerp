@@ -18,10 +18,9 @@ import {
 import {
   confirmarLosDemas,
   grupoConfirmado,
-  grupoSinConfirmar,
   losQueAplican,
   tocarConcepto,
-} from "../client/src/components/iperc/llenadoConductor";
+} from "../client/src/components/iperc/llenadoPorBloques";
 
 const tarea: TareaParaLlenar = {
   id: 7,
@@ -221,15 +220,15 @@ describe("el llenado corto del conductor de mina", () => {
     herramientas_equipos: TODO_SI.herramientas_equipos,
   };
 
-  it("tocar no responde por él lo que no tocó: hasta confirmar no se puede enviar", () => {
+  it("tocar no responde lo que no tocó: hasta pasar de pantalla no se puede enviar", () => {
     let v: Verificacion = tocarConcepto(SI_NO, riesgos, "equipos_moviles_pesados");
     v = confirmarLosDemas(tocarConcepto(v, epp, "casco"), epp);
     expect(v.riesgos_criticos).toEqual({ equipos_moviles_pesados: true });
-    expect(grupoSinConfirmar(v)?.id).toBe("riesgos_criticos");
+    expect(grupoConfirmado(v, riesgos)).toBe(false);
     expect(puedeEnviarIperc(tarea, DATOS, { 1: true, 2: true }, v)).toBe(false);
 
     v = confirmarLosDemas(v, riesgos);
-    expect(grupoSinConfirmar(v)).toBeUndefined();
+    expect(grupoConfirmado(v, riesgos)).toBe(true);
     expect(puedeEnviarIperc(tarea, DATOS, { 1: true, 2: true }, v)).toBe(true);
   });
 

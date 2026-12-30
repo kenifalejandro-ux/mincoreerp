@@ -27,7 +27,11 @@ const marca = () => randomBytes(2).toString("hex").toUpperCase();
 async function conductorEnJornada(
   page: Page,
   request: Parameters<typeof crearEmpresaSola>[0],
-  browser: Parameters<typeof entrarEnVentanaAparte>[0]
+  browser: Parameters<typeof entrarEnVentanaAparte>[0],
+  items: { descripcion: string; critica?: boolean }[] = [
+    { descripcion: "Frenos", critica: true },
+    { descripcion: "Luces" },
+  ]
 ) {
   const empresa = await crearEmpresaSola(request, "checklists", "pasos");
   await entrarPorPrimeraVez(
@@ -36,10 +40,7 @@ async function conductorEnJornada(
     page.getByRole("button", { name: "Checklists" }).first()
   );
   const formato = await page.request.post("/api/erp/checklists/plantillas", {
-    data: {
-      nombre: "Pre-uso",
-      items: [{ descripcion: "Frenos", critica: true }, { descripcion: "Luces" }],
-    },
+    data: { nombre: "Pre-uso", items },
   });
   expect(formato.status(), await formato.text()).toBe(201);
   const conductor = await crearPersonaDeMina(page, "conductor_mina", "96");
@@ -59,11 +60,11 @@ test("la crítica sin responder o con falla y sin foto no deja revisar; con la f
     const f = checklist(pagina);
     const revisar = f.getByRole("button", { name: "Revisar" });
 
-    // La crítica nace sin responder; la otra, en OK.
+    // La crítica nace sin responder; la otra, en Bien.
     await expect(f.getByText("♦♦♦ Crítica")).toBeVisible();
     await expect(revisar).toBeDisabled();
     await expect(f.getByText("Falta responder: Frenos")).toBeVisible();
-    await expect(f.getByRole("button", { name: "OK: Luces" })).toHaveAttribute(
+    await expect(f.getByRole("button", { name: "Bien: Luces" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
@@ -123,7 +124,7 @@ test("una falla menor no pide foto y dice que la unidad espera autorización; si
     await expect(f.getByRole("heading", { name: "Preguntas" })).toHaveCount(0);
 
     await llenarDatos(pagina, `Volquete ${marca()}`);
-    await responder(pagina, "Frenos", "OK");
+    await responder(pagina, "Frenos", "Bien");
     await responder(pagina, "Luces", "Malo");
     await expect(f.getByText("Opcional")).toBeVisible();
     const revisar = f.getByRole("button", { name: "Revisar" });
@@ -157,7 +158,7 @@ test("sin señal el checklist queda en el teléfono y llega una sola vez al volv
     await abrirChecklist(pagina);
     const unidad = `Volquete ${marca()}`;
     await llenarDatos(pagina, unidad);
-    await responder(pagina, "Frenos", "OK");
+    await responder(pagina, "Frenos", "Bien");
     const f = checklist(pagina);
     await f.getByRole("button", { name: "Revisar" }).click();
 
@@ -195,7 +196,7 @@ test("un doble toque en «Enviar checklist» crea un solo checklist", async ({
     await abrirChecklist(pagina);
     const unidad = `Volquete ${marca()}`;
     await llenarDatos(pagina, unidad);
-    await responder(pagina, "Frenos", "OK");
+    await responder(pagina, "Frenos", "Bien");
     const f = checklist(pagina);
     await f.getByRole("button", { name: "Revisar" }).click();
 
@@ -210,6 +211,54 @@ test("un doble toque en «Enviar checklist» crea un solo checklist", async ({
       (c) => c.activo_texto === unidad
     );
     expect(delActivo).toHaveLength(1);
+  } finally {
+    await contexto.close();
+  }
+});
+
+test("con muchas preguntas van de 4 en 4 y la crítica sin responder no deja seguir @celular", async ({
+  page,
+  request,
+  browser,
+}) => {
+  test.setTimeout(240_000);
+  const { contexto, pagina } = await conductorEnJornada(page, request, browser, [
+    { descripcion: "Luces" },
+    { descripcion: "Espejos" },
+    { descripcion: "Claxon" },
+    { descripcion: "Extintor" },
+    { descripcion: "Frenos", critica: true },
+    { descripcion: "Llantas" },
+  ]);
+  try {
+    await abrirChecklist(pagina);
+    await llenarDatos(pagina, `Volquete ${marca()}`);
+    const f = checklist(pagina);
+
+    await expect(f.getByText("1 a 4 de 6")).toBeVisible();
+    await expect(f.getByRole("button", { name: "Bien: Frenos" })).toHaveCount(0);
+    await expect(f.getByRole("button", { name: "Revisar" })).toHaveCount(0);
+    await f.getByRole("button", { name: "Siguiente", exact: true }).click();
+
+    await expect(f.getByText("5 a 6 de 6")).toBeVisible();
+    await expect(f.getByRole("button", { name: "Revisar" })).toBeDisabled();
+    await responder(pagina, "Frenos", "Bien");
+    // Atrás vuelve a la tanda anterior, y lo marcado se conserva.
+    await f.getByRole("button", { name: "Volver al paso anterior" }).click();
+    await expect(f.getByText("1 a 4 de 6")).toBeVisible();
+    await f.getByRole("button", { name: "Siguiente", exact: true }).click();
+    await expect(f.getByRole("button", { name: "Bien: Frenos" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(await pagina.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      393
+    );
+    await f.getByRole("button", { name: "Revisar" }).click();
+    await f.getByRole("button", { name: "Enviar checklist" }).click();
+    await expect(f.getByRole("heading", { name: "Checklist enviado" })).toBeVisible({
+      timeout: 20_000,
+    });
   } finally {
     await contexto.close();
   }

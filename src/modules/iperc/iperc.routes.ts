@@ -12,6 +12,7 @@ import {
   crearLineaBaseSchema,
   elegirFirmantesSchema,
   reevaluarLineaBaseSchema,
+  reglasDeSalidaSchema,
 } from "../../server/schemas/iperc.schema";
 import { IpercController } from "./iperc.controller";
 import pdfRouter from "./iperc.pdf.routes";
@@ -68,6 +69,16 @@ router.get(
   "/firmantes-posibles",
   requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
   asyncHandler(IpercController.firmantesPosibles)
+);
+
+// Cuándo el conductor sale, espera o no sale en esta empresa (#817). Las lee quien use IPERC (el celular las necesita
+// para decirlo sin señal) y las cambia solo el administrador. ANTES de "/:id".
+router.get("/reglas-salida", asyncHandler(IpercController.reglasDeSalida));
+router.put(
+  "/reglas-salida",
+  requireRole("admin"),
+  validate(reglasDeSalidaSchema),
+  asyncHandler(IpercController.guardarReglasDeSalida)
 );
 
 // Los que un conductor de mina llenó y no puede empezar sin una respuesta (#803). ANTES de "/:id".

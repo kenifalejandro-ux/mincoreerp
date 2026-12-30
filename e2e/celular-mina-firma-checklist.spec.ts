@@ -57,7 +57,7 @@ test("con señal el conductor firma su checklist al enviarlo y «Mi jornada» lo
   try {
     await abrirChecklist(pagina);
     await llenarDatos(pagina, `Volquete ${marca()}`);
-    await responder(pagina, "Frenos", "OK");
+    await responder(pagina, "Frenos", "Bien");
     const f = checklist(pagina);
     await f.getByRole("button", { name: "Revisar" }).click();
     await f.getByRole("button", { name: "Enviar checklist" }).click();
@@ -91,7 +91,7 @@ test("sin señal no se ofrece firmar y se firma después desde «Mi jornada»", 
   try {
     await abrirChecklist(pagina);
     await llenarDatos(pagina, `Volquete ${marca()}`);
-    await responder(pagina, "Frenos", "OK");
+    await responder(pagina, "Frenos", "Bien");
     const f = checklist(pagina);
     await f.getByRole("button", { name: "Revisar" }).click();
 

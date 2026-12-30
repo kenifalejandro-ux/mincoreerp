@@ -13,9 +13,11 @@ import {
   type IpercQueEspera,
 } from "./ipercCelular";
 import IpercPorResponder from "./IpercPorResponder";
+import { marcarReglasVistas, reglasEsNuevo } from "./novedadReglas";
 import { marcarSalidaVista, salidaEsNueva } from "./novedadSalida";
 import RechazarIperc from "./RechazarIperc";
 import ReevaluarLineaBase from "./ReevaluarLineaBase";
+import ReglasDeSalida from "./ReglasDeSalida";
 import { useAuth } from "../../context/AuthContext";
 import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
@@ -194,7 +196,10 @@ export default function IpercView({ incrustado = false }: { incrustado?: boolean
   const puedeEscribirIperc = puedeEscribir && !rolDeCampo;
   const puedeEscribirLineaBase =
     puedeEscribir && (!rolDeCampo || usuario?.rol === "supervisor_ssoma");
-  const [subTab, setSubTab] = useState<"iperc" | "lineasBase">("iperc");
+  // «Salida del conductor» (#817): la cambia el administrador y SSOMA la mira.
+  const veReglas = usuario?.rol === "admin" || usuario?.rol === "supervisor_ssoma";
+  const [reglasNuevas, setReglasNuevas] = useState(reglasEsNuevo);
+  const [subTab, setSubTab] = useState<"iperc" | "lineasBase" | "salida">("iperc");
   const [ipercs, setIpercs] = useState<Iperc[]>([]);
   const [lineasBase, setLineasBase] = useState<LineaBase[]>([]);
   const [equipos, setEquipos] = useState<Equipo[]>([]);
@@ -486,7 +491,7 @@ export default function IpercView({ incrustado = false }: { incrustado?: boolean
             Identificación de peligros, evaluación de riesgos y controles
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => setSubTab("iperc")}
             className={`px-4 py-2 rounded-xl font-medium text-sm ${subTab === "iperc" ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600"}`}
@@ -499,6 +504,29 @@ export default function IpercView({ incrustado = false }: { incrustado?: boolean
           >
             Líneas Base
           </button>
+          {veReglas && (
+            <button
+              onClick={() => {
+                marcarReglasVistas();
+                setReglasNuevas(reglasEsNuevo());
+                setSubTab("salida");
+              }}
+              className={`px-4 py-2 rounded-xl font-medium text-sm ${subTab === "salida" ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600"}`}
+            >
+              Salida del conductor
+              {reglasNuevas && (
+                <span
+                  className={`ml-2 rounded-full px-1.5 py-0.5 text-[9px] font-extrabold ${
+                    subTab === "salida"
+                      ? "bg-[#0A1014] text-[#BADC1E]"
+                      : "bg-[#BADC1E] text-[#0A1014]"
+                  }`}
+                >
+                  Nuevo
+                </span>
+              )}
+            </button>
+          )}
         </div>
       </div>
 
@@ -680,6 +708,10 @@ export default function IpercView({ incrustado = false }: { incrustado?: boolean
             </button>
           </div>
         </>
+      )}
+
+      {subTab === "salida" && (
+        <ReglasDeSalida puedeEditar={usuario?.rol === "admin" && puedeEscribir} />
       )}
 
       {subTab === "lineasBase" && (

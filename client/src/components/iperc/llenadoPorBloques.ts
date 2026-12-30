@@ -1,10 +1,10 @@
-// client/src/components/iperc/llenadoConductor.ts
+// client/src/components/iperc/llenadoPorBloques.ts
 //
-// El llenado corto del conductor de mina (#771): cada perfil llena solo lo que le corresponde. En «Riesgos críticos» y
-// «Verificación del EPP» no responde Sí o No uno por uno (31 respuestas): toca los que aplican y CONFIRMA que los demás no.
-// Hasta que confirma, lo que no tocó queda sin respuesta y no se puede enviar: el sistema no responde por él. Lo que se
-// guarda es lo mismo de siempre, un Sí o un No en cada concepto del formato.
-import { GRUPOS_SIEMPRE, type GrupoDeVerificacion, type Verificacion } from "./formatoSic013";
+// El llenado por bloques del IPERC en el celular, igual para todos los perfiles: un bloque por pantalla. En «Riesgos críticos» y
+// «Verificación del EPP» no responde Sí o No uno por uno (31 respuestas): toca los que aplican y, al pasar de pantalla, lo
+// que no tocó queda en No (se le dice en la pantalla). Lo que se guarda es lo mismo de siempre, un Sí o un No en cada
+// concepto del formato.
+import type { GrupoDeVerificacion, OtrosTextos, Verificacion } from "./formatoSic013";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 
 const NOVEDAD = "iperc-llenado-conductor-2026-12";
@@ -13,13 +13,13 @@ export const marcarLlenadoCortoVisto = () => marcarNovedadVista(Date.now(), unde
 
 /** Los grupos en los que el conductor toca solo los que aplican, con lo que se le pide en cada uno. */
 const INDICACION: Partial<Record<GrupoDeVerificacion["id"], string>> = {
-  riesgos_criticos: "Toca solo los que hay en tu tarea.",
-  epp: "Toca solo los que vas a usar.",
+  riesgos_criticos: "Toca solo los que hay en tu tarea. Lo que no toques queda como No.",
+  epp: "Toca solo los que vas a usar. Lo que no toques queda como No.",
 };
 
 export const indicacionDelGrupo = (grupoId: GrupoDeVerificacion["id"]) => INDICACION[grupoId];
 
-/** ¿Ya confirmó los demás? Lo está cuando cada concepto del grupo tiene su Sí o su No. */
+/** ¿Ya pasó por este bloque? Sí cuando cada concepto del grupo tiene su Sí o su No. */
 export const grupoConfirmado = (v: Verificacion, g: GrupoDeVerificacion) =>
   g.conceptos.every((c) => typeof v[g.id]?.[c.id] === "boolean");
 
@@ -38,7 +38,7 @@ export function tocarConcepto(
   return { ...v, [g.id]: grupoConfirmado(v, g) ? { ...resto, [conceptoId]: false } : resto };
 }
 
-/** «Los demás no aplican»: lo que no tocó queda en No. */
+/** Al pasar de pantalla: lo que no tocó queda en No. */
 export function confirmarLosDemas(v: Verificacion, g: GrupoDeVerificacion): Verificacion {
   return {
     ...v,
@@ -46,6 +46,8 @@ export function confirmarLosDemas(v: Verificacion, g: GrupoDeVerificacion): Veri
   };
 }
 
-/** El primer grupo que le falta confirmar, o undefined. */
-export const grupoSinConfirmar = (v: Verificacion) =>
-  GRUPOS_SIEMPRE.find((g) => indicacionDelGrupo(g.id) && !grupoConfirmado(v, g));
+/** Cuántos Sí o No faltan en un bloque; «Otros:» solo cuenta si escribió cuál. */
+export const faltanEnElGrupo = (v: Verificacion, g: GrupoDeVerificacion, otros: OtrosTextos) =>
+  g.conceptos.filter(
+    (c) => (!c.abierto || (otros[g.id] ?? "").trim() !== "") && typeof v[g.id]?.[c.id] !== "boolean"
+  ).length;

@@ -112,13 +112,18 @@ async function llenar(page: Page, riesgo: string, herramientasBien = true) {
   await seguir(page);
   const riesgos = d.getByRole("region", { name: "Riesgos críticos" });
   await riesgos.getByRole("button", { name: riesgo }).click();
-  await riesgos.getByRole("button", { name: /Los demás no aplican/ }).click();
+  await seguir(page);
   const epp = d.getByRole("region", { name: "Verificación del EPP" });
   await epp.getByRole("button", { name: "Casco" }).click();
-  await epp.getByRole("button", { name: /Los demás no aplican/ }).click();
-  for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
-  if (!herramientasBien) await d.getByRole("button", { name: "En perfecto estado: No" }).click();
   await seguir(page);
+  for (const bloque of ["Orden y limpieza", "Herramientas y equipos"]) {
+    await expect(d.getByRole("heading", { name: bloque })).toBeVisible();
+    for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
+    if (bloque === "Herramientas y equipos" && !herramientasBien) {
+      await d.getByRole("button", { name: "En perfecto estado: No" }).click();
+    }
+    await seguir(page);
+  }
   await d.getByRole("button", { name: "Enviar IPERC" }).click();
   await expect(d.getByRole("heading", { name: "IPERC enviado" })).toBeVisible({ timeout: 20_000 });
 }
@@ -177,7 +182,7 @@ test("lo delicado espera al líder: rechazo con motivo, corrección y confirmaci
     await foto(c, "5-conductor-corrige");
     await seguir(c);
     await seguir(c);
-    await expect(d.getByRole("alert")).toContainText("Falta un peligro por responder");
+    await expect(d.getByRole("alert")).toContainText("Toca «Comprendo y cumpliré»");
     await d.getByRole("button", { name: "Comprendo y cumpliré: Caída de rocas" }).click();
     await seguir(c);
     await expect(
@@ -185,10 +190,14 @@ test("lo delicado espera al líder: rechazo con motivo, corrección y confirmaci
         .getByRole("region", { name: "Riesgos críticos" })
         .getByRole("button", { name: "Trabajos en altura", pressed: true })
     ).toBeVisible();
+    await seguir(c);
     await d
       .getByRole("region", { name: "Verificación del EPP" })
       .getByRole("button", { name: "Arnés" })
       .click();
+    // EPP, orden y limpieza, herramientas: lo demás ya viene respondido.
+    await seguir(c);
+    await seguir(c);
     await seguir(c);
     await expect(d.getByText("Verificación del EPP: Casco, Arnés")).toBeVisible();
     await d.getByRole("button", { name: "Enviar IPERC" }).click();

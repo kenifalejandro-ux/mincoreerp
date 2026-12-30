@@ -90,7 +90,7 @@ test("el formato sale del área de la unidad; sin área se elige a mano y avisa 
     await f.getByLabel("Área de la unidad").selectOption({ label: `Mina ${m}` });
     await expect(f.locator("p#jornada-formato")).toHaveText(`Pre-uso mina ${m}`);
     await f.getByRole("button", { name: "Empezar", exact: true }).click();
-    await responder(pagina, "Frenos", "OK");
+    await responder(pagina, "Frenos", "Bien");
     await revisarYEnviar(pagina);
     await expect(f.getByRole("heading", { name: "Checklist enviado" })).toBeVisible({
       timeout: 20_000,

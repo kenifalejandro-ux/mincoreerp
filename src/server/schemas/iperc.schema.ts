@@ -7,6 +7,7 @@ import {
   MAX_TEXTO_OTROS,
 } from "../../modules/iperc/formatoSic013";
 import { PROBABILIDADES, type Severidad } from "../../modules/iperc/matrizRiesgo";
+import { CLAVES_EDITABLES, SALIDAS } from "../../modules/iperc/salida";
 
 // La evaluación del formato de la mina (matriz 5×5): lo que marca la persona, inicial y residual. El ranking y la banda
 // los calcula el servidor con la tabla de consulta; nunca se aceptan del cliente.
@@ -190,3 +191,14 @@ export const elegirFirmantesSchema = z.object({
 });
 
 export type ElegirFirmantesInput = z.infer<typeof elegirFirmantesSchema>;
+
+/** Las reglas de salida de la empresa (#817): la lista entera de lo que cambia respecto de lo de fábrica. */
+export const reglasDeSalidaSchema = z.object({
+  reglas: z
+    .record(z.string(), z.enum(SALIDAS))
+    .refine(
+      (r) => Object.keys(r).every((clave) => CLAVES_EDITABLES.has(clave)),
+      "Hay un ítem que no existe o que no se puede cambiar"
+    ),
+});
+export type ReglasDeSalidaInput = z.infer<typeof reglasDeSalidaSchema>;

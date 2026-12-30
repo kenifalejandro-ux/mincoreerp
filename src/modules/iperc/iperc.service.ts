@@ -11,6 +11,7 @@ import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { IpercRepository } from "./iperc.repository";
+import { leerReglasDeSalida } from "./iperc.reglas";
 import { calcularSalida } from "./salida";
 
 export const IpercService = {
@@ -147,7 +148,8 @@ export const IpercService = {
         const { salida, motivos } = calcularSalida(
           fila.verificacion,
           fila.requiere_petar,
-          fila.items
+          fila.items,
+          await leerReglasDeSalida(client, tenantId)
         );
         await IpercRepository.guardarSalida(client, tenantId, fila.id, salida, motivos);
         return { id: fila.id as number, fila: { ...fila, salida, salida_motivos: motivos } };
