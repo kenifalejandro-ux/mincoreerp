@@ -5,6 +5,8 @@
 // Va por perfil: es el espacio de la oficina. Los perfiles de campo y los de los demás equipos conservan su menú de
 // siempre. No es un módulo del servidor: lo abre tener cualquiera de los módulos cuyas pantallas reúne.
 
+import type { SeccionDeRuta } from "./rutaOperaciones";
+
 const PERFILES_DE_OPERACIONES: readonly string[] = ["admin", "operador", "lectura"];
 const MODULOS_DE_OPERACIONES: readonly string[] = ["flota", "viajes", "combustible"];
 
@@ -15,5 +17,22 @@ export function puedeVerOperaciones(
     !!usuario &&
     PERFILES_DE_OPERACIONES.includes(usuario.rol ?? "") &&
     MODULOS_DE_OPERACIONES.some((modulo) => usuario.modulosPermitidos.includes(modulo))
+  );
+}
+
+/** ¿Puede abrir esta sección? El Centro, quien ve el ecosistema. Cada pantalla trasladada, además, con su módulo y
+ *  el mismo permiso por persona que tenía en el menú del ERP. */
+export function puedeAbrirSeccion(
+  usuario:
+    | { modulosPermitidos: string[]; rol?: string; permisosPestanas?: Record<string, boolean> }
+    | null
+    | undefined,
+  seccion: SeccionDeRuta
+): boolean {
+  if (!usuario || !puedeVerOperaciones(usuario)) return false;
+  if (seccion === "centro") return true;
+  return (
+    usuario.modulosPermitidos.includes("combustible") &&
+    usuario.permisosPestanas?.["combustible:historico"] !== false
   );
 }

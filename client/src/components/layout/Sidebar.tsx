@@ -27,6 +27,7 @@ import {
   ecosistemaDeLaPestana,
   ecosistemaDeModulo,
   modulosDeEcosistemas,
+  pestaniaTrasladada,
 } from "../../ecosistemas/ecosistemas";
 import { iconoDe } from "../../ecosistemas/iconos";
 import { MODULOS_CLIENTE } from "../../modules/registry";
@@ -140,6 +141,8 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
       )
     : SUBMENU_COMBUSTIBLE_BASE;
   const submenusVisibles = submenuCombustible.filter(({ tab }) => {
+    // Lo que ya vive dentro de un ecosistema no se repite en este menú (ver ecosistemas.ts).
+    if (pestaniaTrasladada(tab, usuario)) return false;
     // El conductor de mina y el operario solo tienen «Tanquetas», y solo si su empresa la enciende.
     if (esPerfilSoloTanqueta(usuario?.rol)) return tab === "combustible" && tanquetasOn;
     // «Tanquetas» del conductor de ruta (la pestaña «Tanques» para él): depende del interruptor, aunque
