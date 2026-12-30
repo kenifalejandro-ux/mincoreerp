@@ -137,7 +137,9 @@ test("cada perfil ve solo los formatos que llena @celular", async ({
     const losSuyos = async () =>
       (await (await c.request.get("/api/erp/checklists?pageSize=20")).json()).data.length;
     await expect.poll(losSuyos, { timeout: 60_000 }).toBe(1);
-    await abrirChecklist(c);
+    // Con el checklist ya registrado, el botón pasa a «Más opciones»: se espera a ese cambio antes de tocarlo.
+    await c.getByText("Más opciones", { exact: true }).click({ timeout: 60_000 });
+    await c.getByRole("button", { name: "Hacer otro checklist" }).click();
     await esperarFormatos(c, ["Pre-uso general"]);
     await checklist(c).getByRole("button", { name: "Cerrar" }).click();
 
@@ -147,7 +149,7 @@ test("cada perfil ve solo los formatos que llena @celular", async ({
       data: { perfiles: ["operario"] },
     });
     expect(sinNada.status(), await sinNada.text()).toBe(200);
-    const aviso = c.waitForEvent("dialog");
+    const aviso = c.waitForEvent("dialog", { timeout: 30_000 });
     const abrir = abrirChecklist(c).catch(() => undefined);
     const dialogo = await aviso;
     expect(dialogo.message()).toContain("para tu perfil");
