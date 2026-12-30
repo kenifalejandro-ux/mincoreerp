@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pagination";
 import type {
   CrearIpercInput,
+  CorregirTareaInput,
   CrearLineaBaseInput,
   QueSeMuestraInput,
   ReevaluarLineaBaseInput,
@@ -14,6 +15,7 @@ import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { GRUPOS_SIEMPRE } from "./formatoSic013";
 import { IpercRepository } from "./iperc.repository";
 import { leerReglasDeSalida } from "./iperc.reglas";
+import { perfilParaTareas, puedeLlenarLaTarea } from "./quienLaHace";
 import { calcularSalida, eppQueFrena } from "./salida";
 
 export const IpercService = {
@@ -144,6 +146,13 @@ export const IpercService = {
               "La línea base no está aprobada o sus peligros no coinciden con los enviados"
             );
           }
+          const tarea = await IpercRepository.quienLaHace(client, tenantId, data.linea_base_id!);
+          if (!tarea || !puedeLlenarLaTarea(usuario.rol, tarea, data.perfiles_vistos_en)) {
+            throw new AppError(
+              403,
+              "Esa tarea no está asignada a tu perfil. Elige otra o avisa a SSOMA."
+            );
+          }
         }
         const fila = await IpercRepository.crear(client, tenantId, usuario.id, data);
         // Solo el del conductor de mina dice si puede empezar (#803): el líder y la oficina siguen como hoy.
@@ -177,8 +186,16 @@ export const IpercService = {
   },
 
   // ── Línea Base ───────────────────────────────────────────────────────
-  lineasBaseParaLlenar(client: PoolClient, tenantId: string) {
-    return IpercRepository.lineasBaseParaLlenar(client, tenantId);
+  lineasBaseParaLlenar(client: PoolClient, tenantId: string, rol: string) {
+    return IpercRepository.lineasBaseParaLlenar(client, tenantId, perfilParaTareas(rol));
+  },
+
+  corregirTarea(client: PoolClient, tenantId: string, id: number, data: CorregirTareaInput) {
+    return IpercRepository.corregirTarea(client, tenantId, id, data);
+  },
+
+  cambiarQuienLaHace(client: PoolClient, tenantId: string, id: number, perfiles: string[]) {
+    return IpercRepository.cambiarQuienLaHace(client, tenantId, id, perfiles);
   },
 
   cambiarUsarUltima(client: PoolClient, tenantId: string, id: number, usar: boolean) {

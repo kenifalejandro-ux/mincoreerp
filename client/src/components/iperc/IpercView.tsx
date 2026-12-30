@@ -154,6 +154,7 @@ export default function IpercView({ porOrden }: { porOrden?: ReactNode }) {
           <LineasBase
             lineasBase={lineasBase}
             puedeArmar={puedeEscribir && (!rolDeCampo || usuario?.rol === "supervisor_ssoma")}
+            puedeCorregir={veReglas && puedeEscribir}
             puedeEliminar={puedeCrear}
             onCambio={cargarLineasBase}
           />

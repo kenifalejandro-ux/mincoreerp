@@ -96,7 +96,7 @@ export default function IpercCelular() {
 
   const recargar = useCallback(async () => {
     const [t, m, p] = await Promise.all([
-      leerTareasParaLlenar(),
+      leerTareasParaLlenar(rol),
       leerMisIperc(),
       puedeFirmar ? leerPorFirmar() : Promise.resolve(null),
       // Queda guardada en el teléfono: el llenado del conductor la propone, también sin señal.
@@ -128,7 +128,7 @@ export default function IpercCelular() {
   // los peligros que ya respondió no pueden cambiar debajo de sus dedos.
   useEnVivo(EVENTOS, async () => {
     const [t, m, p] = await Promise.all([
-      abierto ? null : leerTareasParaLlenar(),
+      abierto ? null : leerTareasParaLlenar(rol),
       leerMisIperc(),
       puedeFirmar ? leerPorFirmar() : null,
     ]);
@@ -187,7 +187,7 @@ export default function IpercCelular() {
       )}
       {sinTareas && (
         <p role="status" className="rounded-xl bg-slate-50 p-4 text-sm text-slate-700">
-          Todavía no hay tareas aprobadas para llenar el IPERC. Avisa a SSOMA.
+          Todavía no hay tareas aprobadas para tu perfil. Avisa a SSOMA.
         </p>
       )}
 
