@@ -731,8 +731,12 @@ export const descargarResumenDeChecklistsPdf = (desde: string, hasta: string) =>
 export const rutaDelPdfDeIperc = (id: number) => `/api/erp/iperc/${id}/pdf`;
 export const descargarIpercPdf = (id: number) =>
   bajarPdf(`/api/erp/iperc/${id}/pdf`, `iperc-${id}.pdf`);
-export const descargarResumenDeIpercsPdf = (desde: string, hasta: string) =>
+export const descargarResumenDeIpercsPdf = (
+  desde: string,
+  hasta: string,
+  tipo: "continuo" | "especifico"
+) =>
   bajarPdf(
-    `/api/erp/iperc/resumen/pdf?desde=${desde}&hasta=${hasta}`,
-    `iperc-${desde}-${hasta}.pdf`
+    `/api/erp/iperc/resumen/pdf?desde=${desde}&hasta=${hasta}&tipo=${tipo}`,
+    `iperc-${tipo === "especifico" ? "especifico-" : ""}${desde}-${hasta}.pdf`
   );

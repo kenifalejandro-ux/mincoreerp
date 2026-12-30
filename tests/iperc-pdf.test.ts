@@ -8,6 +8,7 @@ import request from "supertest";
 import { describe, it, expect, afterAll, beforeAll } from "vitest";
 
 import { app, crearTenantDePrueba, borrarTenantDePrueba, dniUnico } from "./helpers";
+import { IpercService } from "../src/modules/iperc/iperc.service";
 import { MODULOS } from "../src/modules/registry";
 import { closeDatabase, withTenant } from "../src/server/config/database";
 import { env } from "../src/server/config/env";
@@ -166,6 +167,37 @@ describe("resumen en PDF del IPERC", () => {
       esPdf(await pdf(quien, `/resumen/pdf${rango}`));
     }
     expect((await pdf(conductor, `/resumen/pdf${rango}`)).status).toBe(403);
+  });
+
+  it("el resumen se puede pedir de un solo tipo, y solo de los que existen", async () => {
+    const especifico = await admin.post(IPERC).send({
+      tipo: "especifico",
+      tarea_especifica: "Cambio de talud",
+      area_frente: "Frente específico",
+      items: [
+        {
+          etapa_actividad: "Traslado",
+          peligro: "Vuelco",
+          riesgo: "Lesión",
+          prob_inicial: "B",
+          sev_inicial: 3,
+          prob_residual: "D",
+          sev_residual: 4,
+          medidas_control: "Cinturón",
+        },
+      ],
+    });
+    expect(especifico.status, JSON.stringify(especifico.body)).toBe(201);
+    const tiposDe = async (tipo?: "continuo" | "especifico") =>
+      withTenant(tenantId, async (c) => {
+        const filas = await IpercService.rango(c, tenantId, hoy, hoy, null, tipo);
+        return [...new Set(filas.map((f: { tipo: string }) => f.tipo))].sort();
+      });
+    expect(await tiposDe()).toEqual(["continuo", "especifico"]);
+    expect(await tiposDe("continuo")).toEqual(["continuo"]);
+    expect(await tiposDe("especifico")).toEqual(["especifico"]);
+    esPdf(await pdf(admin, `/resumen/pdf${rango}&tipo=especifico`));
+    expect((await pdf(admin, `/resumen/pdf${rango}&tipo=otro`)).status).toBe(400);
   });
 
   it("el resumen valida el rango", async () => {

@@ -182,10 +182,12 @@ export function pdfDeIperc(i: IpercParaPdf, empresa: string): Promise<Buffer> {
 export function pdfDeResumenDeIpercs(
   filas: IpercParaPdf[],
   rango: { desde: string; hasta: string },
-  empresa: string
+  empresa: string,
+  tipo?: "continuo" | "especifico"
 ): Promise<Buffer> {
   return armarPdf((doc) => {
-    doc.fontSize(16).text("Resumen de IPERC", { align: "center" });
+    const deTipo = tipo ? ` ${TEXTO_DE_TIPO[tipo].toLowerCase()}` : "";
+    doc.fontSize(16).text(`Resumen de IPERC${deTipo}`, { align: "center" });
     doc
       .fontSize(9)
       .fillColor("#555")

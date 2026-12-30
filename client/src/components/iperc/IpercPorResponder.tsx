@@ -21,7 +21,7 @@ export default function IpercPorResponder({
   if (lista.length === 0) return null;
   const boton = "min-h-[44px] rounded-xl px-4 text-sm font-bold";
   return (
-    <section aria-labelledby="iperc-por-responder" className="mb-6">
+    <section aria-labelledby="iperc-por-responder">
       <h2
         id="iperc-por-responder"
         className="mb-2 flex items-center text-xs font-semibold uppercase tracking-widest text-slate-500"

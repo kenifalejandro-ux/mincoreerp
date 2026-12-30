@@ -100,7 +100,7 @@ test("el perfil Lectura no ve los botones de acciones de Órdenes de Trabajo ni 
     await expect(filaIperc.getByRole("button", { name: "Aprobar" })).toBeVisible({
       timeout: 20_000,
     });
-    await page.getByRole("button", { name: "Líneas Base" }).click();
+    await page.getByRole("tab", { name: "IPERC de línea base" }).click();
     const filaLb = page.getByRole("row", { name: new RegExp(procesoLb) });
     await expect(filaLb.getByRole("button", { name: "Aprobar" })).toBeVisible();
 
@@ -129,7 +129,7 @@ test("el perfil Lectura no ve los botones de acciones de Órdenes de Trabajo ni 
     for (const boton of ["Aprobar", "Rechazar"]) {
       await expect(ipercLectura.getByRole("button", { name: boton })).toHaveCount(0);
     }
-    await lectura.getByRole("button", { name: "Líneas Base" }).click();
+    await lectura.getByRole("tab", { name: "IPERC de línea base" }).click();
     const lbLectura = lectura.getByRole("row", { name: new RegExp(procesoLb) });
     await expect(lbLectura).toBeVisible();
     for (const boton of ["Aprobar", "Rechazar"]) {

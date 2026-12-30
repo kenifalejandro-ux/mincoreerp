@@ -106,7 +106,7 @@ export function SelectorBuscable({
       </button>
 
       {abierto && (
-        <div className="absolute z-20 mt-1 w-full rounded-xl border border-slate-200 bg-[#0D1719] shadow-xl">
+        <div className="lista-buscable absolute z-20 mt-1 w-full rounded-xl border border-slate-200 bg-[#0D1719] shadow-xl">
           <div className="flex items-center gap-2 border-b border-slate-200 px-3 py-2">
             <Search className="w-4 h-4 text-slate-400" aria-hidden />
             <input
@@ -134,6 +134,7 @@ export function SelectorBuscable({
                 id={`${id}-op-${i}`}
                 role="option"
                 aria-selected={o.valor === valor}
+                data-resaltada={i === indice}
                 onClick={() => elegir(o)}
                 onMouseEnter={() => setResaltada(i)}
                 className={`px-3 py-2 text-sm cursor-pointer flex items-center justify-between gap-2 ${

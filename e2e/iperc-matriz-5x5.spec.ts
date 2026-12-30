@@ -17,7 +17,7 @@ test.use({ serviceWorkers: "block" });
 
 async function irALineasBase(page: Page) {
   await page.getByRole("button", { name: "IPERC" }).first().click();
-  await page.getByRole("button", { name: "Líneas Base" }).click();
+  await page.getByRole("tab", { name: "IPERC de línea base" }).click();
 }
 
 const marcar = async (page: Page, cruce: string, prob: string, sev: string) => {

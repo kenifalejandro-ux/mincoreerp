@@ -136,7 +136,7 @@ export default function ReevaluarLineaBase({
             <button
               type="submit"
               disabled={guardando || !items || faltan.length > 0}
-              className="rounded-xl bg-slate-900 px-6 py-2 text-sm font-medium text-white disabled:opacity-40"
+              className="rounded-xl bg-[#BADC1E] px-6 py-2 text-sm font-semibold text-[#0A1014] disabled:opacity-40"
             >
               {guardando ? "Guardando…" : "Guardar evaluación"}
             </button>
