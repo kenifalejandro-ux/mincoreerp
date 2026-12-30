@@ -38,10 +38,10 @@ test("con ambos módulos «Proveedores» sale del menú de Combustible y el alta
   const alta = await page.request.post("/api/erp/combustible/grifos", { data: { nombre } });
   expect(alta.ok(), await alta.text()).toBeTruthy();
 
-  // El submenú de Combustible ya no trae «Proveedores» (sí «Precios», con la venta interna).
+  // El submenú de Combustible ya no trae «Proveedores» («Precios», con la venta interna, está en Operaciones).
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   const submenu = page.locator('div[aria-hidden="false"] button');
-  await expect(submenu.filter({ hasText: /^Precios$/ })).toBeVisible();
+  await expect(submenu.filter({ hasText: /^Tanques$/ })).toBeVisible();
   await expect(submenu.filter({ hasText: /^Proveedores$/ })).toHaveCount(0);
 
   // El proveedor existe y se maneja en el ecosistema, con su dirección.

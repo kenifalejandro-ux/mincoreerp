@@ -3970,6 +3970,7 @@ export default function CombustiblePanel({
             puedeUrea={!!puedePreciosUrea && !proveedoresEnElEcosistema}
             puedeEscribir={esAdmin || usuario?.rol === "operador"}
             soloVentaInterna={proveedoresEnElEcosistema}
+            enOperaciones={sinEncabezado}
           />
         )}
       {pestanaCombustible === "tanquetas" && <TanquetasPanel />}

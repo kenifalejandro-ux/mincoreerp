@@ -22,8 +22,13 @@ const unico = () => randomBytes(3).toString("hex").toUpperCase();
 async function abrirPrecios(page: Page) {
   const mostrar = page.getByRole("button", { name: "Mostrar menú" });
   if (await mostrar.isVisible()) await mostrar.click();
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Precios", exact: true }).click();
+  // Precios vive dentro de «Gestión de operaciones» (#845).
+  await page.getByRole("button", { name: /Gestión de operaciones/ }).click();
+  await page.getByRole("button", { name: "Centro de operaciones" }).click();
+  await page
+    .getByRole("complementary", { name: "Menú de Gestión de operaciones" })
+    .getByRole("button", { name: /^Precios/ })
+    .click();
   await expect(page.getByRole("heading", { name: "Precios", exact: true })).toBeVisible();
 }
 
@@ -129,7 +134,10 @@ test.describe("Precios unificados", () => {
       );
     await expect(dialogo.getByText(/Quedará como programado/)).toBeVisible();
     await cargar.click();
-    await expect(fila(page, tanqueNombre)).toContainText("Programado: S/ 26.50");
+    // El programado es otra fila del mismo tanque; la primera sigue siendo la que rige.
+    await expect(
+      page.locator("tbody tr").filter({ hasText: tanqueNombre }).filter({ hasText: "programado" })
+    ).toContainText("S/ 26.50");
     await expect(fila(page, tanqueNombre)).toContainText("S/ 24.80");
 
     // ── 5. Anular exige motivo y vuelve a regir el anterior ─────────────────
@@ -137,8 +145,8 @@ test.describe("Precios unificados", () => {
     await dialogo.locator("#precio-valor").fill("27");
     await dialogo.getByRole("button", { name: "Cargar precio" }).click();
     await expect(fila(page, proveedores[0])).toContainText("S/ 27.00");
-    await fila(page, proveedores[0]).getByRole("button", { name: "Historial" }).click();
-    await page.getByRole("button", { name: "Anular", exact: true }).first().click();
+    // Cada precio cargado es una fila: la primera del proveedor es la que rige.
+    await fila(page, proveedores[0]).getByRole("button", { name: "Anular", exact: true }).click();
     const anular = page.getByRole("dialog", { name: "Anular precio" });
     const confirmar = anular.getByRole("button", { name: "Anular precio" });
     await expect(confirmar).toBeDisabled();

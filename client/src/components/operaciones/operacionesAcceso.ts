@@ -8,6 +8,7 @@
 import type { SeccionDeRuta } from "./rutaOperaciones";
 import { puedeVerAuditoria } from "../combustible/auditoriaAcceso";
 import { puedeVerBitacora } from "../combustible/bitacoraAcceso";
+import { puedeVerPrecios } from "../combustible/preciosAcceso";
 
 const PERFILES_DE_OPERACIONES: readonly string[] = ["admin", "operador", "lectura"];
 const MODULOS_DE_OPERACIONES: readonly string[] = ["flota", "viajes", "combustible"];
@@ -26,7 +27,12 @@ export function puedeVerOperaciones(
  *  el mismo permiso por persona que tenía en el menú del ERP. Auditoría, además, solo el administrador; Bitácora, administrador y operador. */
 export function puedeAbrirSeccion(
   usuario:
-    | { modulosPermitidos: string[]; rol?: string; permisosPestanas?: Record<string, boolean> }
+    | {
+        modulosPermitidos: string[];
+        modulosConsulta?: string[];
+        rol?: string;
+        permisosPestanas?: Record<string, boolean>;
+      }
     | null
     | undefined,
   seccion: SeccionDeRuta
@@ -35,6 +41,7 @@ export function puedeAbrirSeccion(
   if (seccion === "centro") return true;
   if (seccion === "auditoria") return puedeVerAuditoria(usuario);
   if (seccion === "bitacora") return puedeVerBitacora(usuario);
+  if (seccion === "precios") return puedeVerPrecios({ ...usuario, rol: usuario.rol ?? "" });
   return (
     usuario.modulosPermitidos.includes("combustible") &&
     usuario.permisosPestanas?.["combustible:historico"] !== false

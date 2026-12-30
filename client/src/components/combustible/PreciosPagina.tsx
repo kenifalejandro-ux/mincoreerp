@@ -44,6 +44,7 @@ import type {
   TipoCombustible,
   TipoPrecio,
 } from "./preciosUnificados";
+import PreciosVistaOperaciones from "./PreciosVistaOperaciones";
 import { irAGestionDeProveedores } from "./proveedoresEnEcosistema";
 import { apiFetch } from "../../services/apiClient";
 import { mensajeDeError } from "../../utils/mensajeDeError";
@@ -203,6 +204,8 @@ interface Props {
   /** Con Gestión de proveedores, los precios de proveedor y de urea se cargan allá: acá queda solo la venta
    *  interna del tanque, con un aviso que lleva a Gestión comercial. */
   soloVentaInterna?: boolean;
+  /** Dentro de «Gestión de operaciones»: fondo claro y el formato de la maqueta (PreciosVistaOperaciones). */
+  enOperaciones?: boolean;
 }
 
 export default function PreciosPagina({
@@ -213,6 +216,7 @@ export default function PreciosPagina({
   puedeUrea,
   puedeEscribir,
   soloVentaInterna = false,
+  enOperaciones = false,
 }: Props) {
   const [datos, setDatos] = useState<Datos>(DATOS_VACIOS);
   const [cargado, setCargado] = useState(false);
@@ -550,6 +554,440 @@ export default function PreciosPagina({
         d.nombre.toLowerCase().includes(form!.buscaDestino.trim().toLowerCase())
       )
     : destinosForm;
+
+  const ventanas = (
+    <>
+      {form && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Precio"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !guardando) setForm(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D1719]/90 p-4 backdrop-blur-sm"
+        >
+          <form
+            onSubmit={guardar}
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-[#2a2e37] bg-[#192526] shadow-2xl"
+          >
+            <div className="flex items-center justify-between border-b border-[#2a2e37] bg-[#1d2d30] px-5 py-4">
+              <h3 className="text-lg font-bold text-white">Precio</h3>
+              <button
+                type="button"
+                onClick={() => setForm(null)}
+                aria-label="Cerrar"
+                className="text-[#94a3b8] hover:text-white"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="space-y-4 p-5">
+              <div className={escribeComb && escribeUrea ? "" : "hidden"}>
+                <label htmlFor="precio-producto" className={claseEtiqueta}>
+                  Producto
+                </label>
+                <select
+                  id="precio-producto"
+                  value={form.producto}
+                  onChange={(e) => cambiarForm({ producto: e.target.value as ProductoPrecio })}
+                  className={claseInput}
+                >
+                  <option value="combustible">Combustible</option>
+                  <option value="urea">Urea</option>
+                </select>
+              </div>
+
+              {form.producto === "combustible" ? (
+                <>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="precio-tipo" className={claseEtiqueta}>
+                        Tipo de precio
+                      </label>
+                      <select
+                        id="precio-tipo"
+                        value={form.tipo}
+                        onChange={(e) => cambiarForm({ tipo: e.target.value as TipoPrecio })}
+                        className={claseInput}
+                      >
+                        <option value="interna">Venta interna (tanque → flotas)</option>
+                        {!soloVentaInterna && (
+                          <option value="externa">Compra a un proveedor de ruta</option>
+                        )}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="precio-combustible" className={claseEtiqueta}>
+                        Combustible
+                      </label>
+                      <select
+                        id="precio-combustible"
+                        value={form.comb}
+                        onChange={(e) => cambiarForm({ comb: e.target.value as TipoCombustible })}
+                        className={claseInput}
+                      >
+                        {(Object.keys(ETIQUETA_COMBUSTIBLE) as TipoCombustible[]).map((c) => (
+                          <option key={c} value={c}>
+                            {ETIQUETA_COMBUSTIBLE[c]}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <fieldset>
+                    <legend className={claseEtiqueta}>
+                      {form.tipo === "interna"
+                        ? "Aplicar a estos tanques"
+                        : "Aplicar a estos proveedores"}
+                    </legend>
+                    {conBuscador && (
+                      <input
+                        type="text"
+                        value={form.buscaDestino}
+                        onChange={(e) => cambiarForm({ buscaDestino: e.target.value })}
+                        placeholder={form.tipo === "interna" ? "Buscar tanque" : "Buscar proveedor"}
+                        aria-label="Buscar en la lista"
+                        className="mb-2 w-full rounded-lg border border-[#2a2e37] bg-[#0D1719] px-3 py-2 text-sm text-white outline-none focus:border-[#BADC1E]"
+                      />
+                    )}
+                    <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-[#2a2e37] bg-[#0D1719] p-2 text-sm text-white">
+                      {destinosForm.length === 0 ? (
+                        <p className="p-2 text-xs text-[#94a3b8]">
+                          {form.tipo === "interna"
+                            ? `No hay tanques activos de ${ETIQUETA_COMBUSTIBLE[form.comb]}.`
+                            : "No hay proveedores de ruta activos."}
+                        </p>
+                      ) : destinosVisibles.length === 0 ? (
+                        <p className="p-2 text-xs text-[#94a3b8]">
+                          Ninguno coincide con la búsqueda.
+                        </p>
+                      ) : (
+                        <>
+                          <label className="flex cursor-pointer items-center gap-2 border-b border-[#2a2e37] p-1.5 font-semibold text-[#BADC1E]">
+                            <input
+                              type="checkbox"
+                              checked={destinosVisibles.every((d) => form.destinos.includes(d.id))}
+                              onChange={(e) => {
+                                const ids = destinosVisibles.map((d) => d.id);
+                                cambiarForm({
+                                  destinos: e.target.checked
+                                    ? [...new Set([...form.destinos, ...ids])]
+                                    : form.destinos.filter((x) => !ids.includes(x)),
+                                });
+                              }}
+                              className="h-4 w-4 accent-[#BADC1E]"
+                            />
+                            {buscando
+                              ? `Marcar los ${destinosVisibles.length} que se ven`
+                              : "Todos"}
+                          </label>
+                          {destinosVisibles.map((d) => (
+                            <label
+                              key={d.id}
+                              className="flex cursor-pointer items-center gap-2 p-1.5"
+                            >
+                              <input
+                                type="checkbox"
+                                checked={form.destinos.includes(d.id)}
+                                onChange={(e) =>
+                                  cambiarForm({
+                                    destinos: e.target.checked
+                                      ? [...form.destinos, d.id]
+                                      : form.destinos.filter((x) => x !== d.id),
+                                  })
+                                }
+                                className="h-4 w-4 accent-[#BADC1E]"
+                              />
+                              {d.nombre}
+                            </label>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                    {conBuscador && (
+                      <p className="mt-1 text-xs text-[#64748b]">
+                        {form.destinos.length} de {destinosForm.length} marcados
+                      </p>
+                    )}
+                  </fieldset>
+                </>
+              ) : (
+                <>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="precio-prov-urea" className={claseEtiqueta}>
+                        Proveedor
+                      </label>
+                      <select
+                        id="precio-prov-urea"
+                        value={form.grifoUrea}
+                        onChange={(e) => cambiarForm({ grifoUrea: e.target.value })}
+                        className={claseInput}
+                      >
+                        {datos.proveedoresUrea.map((g) => (
+                          <option key={g.id} value={g.id}>
+                            {g.nombre}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label htmlFor="precio-presentacion" className={claseEtiqueta}>
+                        Presentación
+                      </label>
+                      <select
+                        id="precio-presentacion"
+                        value={form.presentacion}
+                        onChange={(e) => cambiarForm({ presentacion: e.target.value })}
+                        className={claseInput}
+                      >
+                        {activasUrea.map((p) => (
+                          <option key={p.codigo} value={p.codigo}>
+                            {p.litros ? `${p.nombre} (${Number(p.litros)} L)` : p.nombre}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  </div>
+                  <div>
+                    <label htmlFor="precio-marca" className={claseEtiqueta}>
+                      Marca (opcional)
+                    </label>
+                    <input
+                      id="precio-marca"
+                      type="text"
+                      maxLength={80}
+                      placeholder="Green 32"
+                      value={form.marca}
+                      onChange={(e) => cambiarForm({ marca: e.target.value })}
+                      className={claseInput}
+                    />
+                  </div>
+                </>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="precio-valor" className={claseEtiqueta}>
+                    Precio por {UNIDAD_PRECIO[form.producto]} (S/)
+                  </label>
+                  <input
+                    id="precio-valor"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    inputMode="decimal"
+                    autoFocus
+                    required
+                    value={form.precio}
+                    onChange={(e) => cambiarForm({ precio: e.target.value })}
+                    className={claseInput}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="precio-desde" className={claseEtiqueta}>
+                    Vigente desde
+                  </label>
+                  <input
+                    id="precio-desde"
+                    type="datetime-local"
+                    required
+                    value={form.desde}
+                    onChange={(e) => cambiarForm({ desde: e.target.value })}
+                    className={claseInput}
+                  />
+                </div>
+              </div>
+
+              <div
+                aria-live="polite"
+                className={`rounded-lg px-3 py-2.5 text-sm ${
+                  pideConfirmar
+                    ? "border border-amber-500/40 bg-amber-500/10 text-amber-300"
+                    : "bg-[#1d2d30] text-[#94a3b8]"
+                }`}
+              >
+                {sinDestino ? (
+                  <p>
+                    Elige al menos un {form.producto === "urea" ? "proveedor" : "destino"} para
+                    cargar el precio.
+                  </p>
+                ) : (
+                  <p>
+                    {vigentesObjetivo.length > 0 ? (
+                      <>
+                        Vigente hoy:{" "}
+                        <b className="font-mono text-white">{textoRango(vigentesObjetivo)}</b> en{" "}
+                        {vigentesObjetivo.length} de {objetivos.length}.
+                      </>
+                    ) : (
+                      "Todavía no tiene precio cargado."
+                    )}
+                    {variaciones.length > 0 && (
+                      <>
+                        {" "}
+                        Con el precio nuevo:{" "}
+                        <b className="font-mono text-white">
+                          {Math.min(...variaciones) === Math.max(...variaciones)
+                            ? textoVariacion(variaciones[0])
+                            : `${textoVariacion(Math.min(...variaciones))} a ${textoVariacion(Math.max(...variaciones))}`}
+                        </b>
+                        .
+                      </>
+                    )}
+                    {programadoFuturo && (
+                      <>
+                        {" "}
+                        Quedará como <b>programado</b> hasta esa fecha.
+                      </>
+                    )}
+                  </p>
+                )}
+                {pideConfirmar && (
+                  <label className="mt-2 flex cursor-pointer items-center gap-2 font-semibold">
+                    <input
+                      type="checkbox"
+                      checked={confirmado}
+                      onChange={(e) =>
+                        cambiarForm({
+                          confirmadoPara: e.target.checked ? claveConfirmacion(form) : "",
+                        })
+                      }
+                      className="h-4 w-4 accent-[#BADC1E]"
+                    />
+                    Confirmo que el precio nuevo es correcto
+                  </label>
+                )}
+              </div>
+              {errorForm && <p className="text-sm text-red-400">{errorForm}</p>}
+            </div>
+            <div className="flex justify-end gap-2 border-t border-[#2a2e37] px-5 py-4">
+              <button
+                type="button"
+                onClick={() => setForm(null)}
+                disabled={guardando}
+                className="rounded-lg border border-[#334155] px-4 py-2 text-sm font-medium text-[#94a3b8] hover:text-white disabled:opacity-40"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={botonBloqueado}
+                className="rounded-lg bg-[#BADC1E] px-4 py-2 text-sm font-bold text-[#0D1719] hover:brightness-110 disabled:opacity-40"
+              >
+                {guardando ? "Guardando..." : "Cargar precio"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {porAnular && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Anular precio"
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && !anulando) setPorAnular(null);
+          }}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D1719]/90 p-4 backdrop-blur-sm"
+        >
+          <form
+            onSubmit={anular}
+            className="w-full max-w-sm rounded-xl border border-[#2a2e37] bg-[#192526] shadow-2xl"
+          >
+            <div className="space-y-3 p-5">
+              <h3 className="text-lg font-bold text-white">Anular precio</h3>
+              <p className="text-sm text-[#94a3b8]">
+                {porAnular.fila.destino} · {porAnular.fila.detalle}:{" "}
+                <b className="font-mono text-white">{fmtPrecio(porAnular.precio)}</b> desde{" "}
+                {fmtFecha(porAnular.desde)}
+              </p>
+              <div>
+                <label htmlFor="precio-motivo" className={claseEtiqueta}>
+                  Motivo (obligatorio)
+                </label>
+                <input
+                  id="precio-motivo"
+                  type="text"
+                  autoFocus
+                  required
+                  maxLength={500}
+                  placeholder="Ej.: se digitó mal la coma"
+                  value={motivo}
+                  onChange={(e) => setMotivo(e.target.value)}
+                  className={claseInput}
+                />
+              </div>
+              <p className="text-xs text-[#64748b]">
+                El precio no se borra: queda en el historial como anulado y vuelve a regir el
+                anterior.
+              </p>
+              {errorAnular && <p className="text-sm text-red-400">{errorAnular}</p>}
+            </div>
+            <div className="flex justify-end gap-2 border-t border-[#2a2e37] px-5 py-4">
+              <button
+                type="button"
+                onClick={() => setPorAnular(null)}
+                disabled={anulando}
+                className="rounded-lg border border-[#334155] px-4 py-2 text-sm font-medium text-[#94a3b8] hover:text-white disabled:opacity-40"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={anulando || !motivo.trim()}
+                className="rounded-lg bg-[#BADC1E] px-4 py-2 text-sm font-bold text-[#0D1719] hover:brightness-110 disabled:opacity-40"
+              >
+                {anulando ? "Anulando..." : "Anular precio"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </>
+  );
+
+  const pedirAnular = (fila: FilaPrecio, e: { id: number; precio: number; desde: string }) => {
+    setMotivo("");
+    setErrorAnular(null);
+    setPorAnular({ fila, id: e.id, precio: e.precio, desde: e.desde });
+  };
+
+  if (enOperaciones) {
+    return (
+      <>
+        <PreciosVistaOperaciones
+          filas={visibles}
+          hayFilas={filas.length > 0}
+          ahora={ahora}
+          soloVentaInterna={soloVentaInterna}
+          puedeCombustible={puedeCombustible}
+          puedeUrea={puedeUrea}
+          hayEscritura={hayEscritura}
+          escribeFila={escribeFila}
+          ultimoGrifero={ultimoGriferoDe}
+          fallos={fallos}
+          reintentar={() => void cargar()}
+          aviso={aviso}
+          sinPrecio={sinPrecio.length}
+          soloSin={soloSin}
+          verSoloSin={() => setSoloSin((v) => !v)}
+          producto={producto}
+          elegirProducto={setProducto}
+          tipo={tipo}
+          elegirTipo={setTipo}
+          busca={busca}
+          buscar={setBusca}
+          nuevo={() => abrirModal(null)}
+          cambiar={abrirModal}
+          anular={pedirAnular}
+        />
+        <div className="dialogos-claros">{ventanas}</div>
+      </>
+    );
+  }
 
   return (
     <div className="space-y-5">
@@ -995,395 +1433,7 @@ export default function PreciosPagina({
         </table>
       </div>
 
-      {form && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Precio"
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && !guardando) setForm(null);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D1719]/90 p-4 backdrop-blur-sm"
-        >
-          <form
-            onSubmit={guardar}
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl border border-[#2a2e37] bg-[#192526] shadow-2xl"
-          >
-            <div className="flex items-center justify-between border-b border-[#2a2e37] bg-[#1d2d30] px-5 py-4">
-              <h3 className="text-lg font-bold text-white">Precio</h3>
-              <button
-                type="button"
-                onClick={() => setForm(null)}
-                aria-label="Cerrar"
-                className="text-[#94a3b8] hover:text-white"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
-            <div className="space-y-4 p-5">
-              <div className={escribeComb && escribeUrea ? "" : "hidden"}>
-                <label htmlFor="precio-producto" className={claseEtiqueta}>
-                  Producto
-                </label>
-                <select
-                  id="precio-producto"
-                  value={form.producto}
-                  onChange={(e) => cambiarForm({ producto: e.target.value as ProductoPrecio })}
-                  className={claseInput}
-                >
-                  <option value="combustible">Combustible</option>
-                  <option value="urea">Urea</option>
-                </select>
-              </div>
-
-              {form.producto === "combustible" ? (
-                <>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="precio-tipo" className={claseEtiqueta}>
-                        Tipo de precio
-                      </label>
-                      <select
-                        id="precio-tipo"
-                        value={form.tipo}
-                        onChange={(e) => cambiarForm({ tipo: e.target.value as TipoPrecio })}
-                        className={claseInput}
-                      >
-                        <option value="interna">Venta interna (tanque → flotas)</option>
-                        {!soloVentaInterna && (
-                          <option value="externa">Compra a un proveedor de ruta</option>
-                        )}
-                      </select>
-                    </div>
-                    <div>
-                      <label htmlFor="precio-combustible" className={claseEtiqueta}>
-                        Combustible
-                      </label>
-                      <select
-                        id="precio-combustible"
-                        value={form.comb}
-                        onChange={(e) => cambiarForm({ comb: e.target.value as TipoCombustible })}
-                        className={claseInput}
-                      >
-                        {(Object.keys(ETIQUETA_COMBUSTIBLE) as TipoCombustible[]).map((c) => (
-                          <option key={c} value={c}>
-                            {ETIQUETA_COMBUSTIBLE[c]}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <fieldset>
-                    <legend className={claseEtiqueta}>
-                      {form.tipo === "interna"
-                        ? "Aplicar a estos tanques"
-                        : "Aplicar a estos proveedores"}
-                    </legend>
-                    {conBuscador && (
-                      <input
-                        type="text"
-                        value={form.buscaDestino}
-                        onChange={(e) => cambiarForm({ buscaDestino: e.target.value })}
-                        placeholder={form.tipo === "interna" ? "Buscar tanque" : "Buscar proveedor"}
-                        aria-label="Buscar en la lista"
-                        className="mb-2 w-full rounded-lg border border-[#2a2e37] bg-[#0D1719] px-3 py-2 text-sm text-white outline-none focus:border-[#BADC1E]"
-                      />
-                    )}
-                    <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-[#2a2e37] bg-[#0D1719] p-2 text-sm text-white">
-                      {destinosForm.length === 0 ? (
-                        <p className="p-2 text-xs text-[#94a3b8]">
-                          {form.tipo === "interna"
-                            ? `No hay tanques activos de ${ETIQUETA_COMBUSTIBLE[form.comb]}.`
-                            : "No hay proveedores de ruta activos."}
-                        </p>
-                      ) : destinosVisibles.length === 0 ? (
-                        <p className="p-2 text-xs text-[#94a3b8]">
-                          Ninguno coincide con la búsqueda.
-                        </p>
-                      ) : (
-                        <>
-                          <label className="flex cursor-pointer items-center gap-2 border-b border-[#2a2e37] p-1.5 font-semibold text-[#BADC1E]">
-                            <input
-                              type="checkbox"
-                              checked={destinosVisibles.every((d) => form.destinos.includes(d.id))}
-                              onChange={(e) => {
-                                const ids = destinosVisibles.map((d) => d.id);
-                                cambiarForm({
-                                  destinos: e.target.checked
-                                    ? [...new Set([...form.destinos, ...ids])]
-                                    : form.destinos.filter((x) => !ids.includes(x)),
-                                });
-                              }}
-                              className="h-4 w-4 accent-[#BADC1E]"
-                            />
-                            {buscando
-                              ? `Marcar los ${destinosVisibles.length} que se ven`
-                              : "Todos"}
-                          </label>
-                          {destinosVisibles.map((d) => (
-                            <label
-                              key={d.id}
-                              className="flex cursor-pointer items-center gap-2 p-1.5"
-                            >
-                              <input
-                                type="checkbox"
-                                checked={form.destinos.includes(d.id)}
-                                onChange={(e) =>
-                                  cambiarForm({
-                                    destinos: e.target.checked
-                                      ? [...form.destinos, d.id]
-                                      : form.destinos.filter((x) => x !== d.id),
-                                  })
-                                }
-                                className="h-4 w-4 accent-[#BADC1E]"
-                              />
-                              {d.nombre}
-                            </label>
-                          ))}
-                        </>
-                      )}
-                    </div>
-                    {conBuscador && (
-                      <p className="mt-1 text-xs text-[#64748b]">
-                        {form.destinos.length} de {destinosForm.length} marcados
-                      </p>
-                    )}
-                  </fieldset>
-                </>
-              ) : (
-                <>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="precio-prov-urea" className={claseEtiqueta}>
-                        Proveedor
-                      </label>
-                      <select
-                        id="precio-prov-urea"
-                        value={form.grifoUrea}
-                        onChange={(e) => cambiarForm({ grifoUrea: e.target.value })}
-                        className={claseInput}
-                      >
-                        {datos.proveedoresUrea.map((g) => (
-                          <option key={g.id} value={g.id}>
-                            {g.nombre}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    <div>
-                      <label htmlFor="precio-presentacion" className={claseEtiqueta}>
-                        Presentación
-                      </label>
-                      <select
-                        id="precio-presentacion"
-                        value={form.presentacion}
-                        onChange={(e) => cambiarForm({ presentacion: e.target.value })}
-                        className={claseInput}
-                      >
-                        {activasUrea.map((p) => (
-                          <option key={p.codigo} value={p.codigo}>
-                            {p.litros ? `${p.nombre} (${Number(p.litros)} L)` : p.nombre}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                  <div>
-                    <label htmlFor="precio-marca" className={claseEtiqueta}>
-                      Marca (opcional)
-                    </label>
-                    <input
-                      id="precio-marca"
-                      type="text"
-                      maxLength={80}
-                      placeholder="Green 32"
-                      value={form.marca}
-                      onChange={(e) => cambiarForm({ marca: e.target.value })}
-                      className={claseInput}
-                    />
-                  </div>
-                </>
-              )}
-
-              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div>
-                  <label htmlFor="precio-valor" className={claseEtiqueta}>
-                    Precio por {UNIDAD_PRECIO[form.producto]} (S/)
-                  </label>
-                  <input
-                    id="precio-valor"
-                    type="number"
-                    step="0.01"
-                    min="0"
-                    inputMode="decimal"
-                    autoFocus
-                    required
-                    value={form.precio}
-                    onChange={(e) => cambiarForm({ precio: e.target.value })}
-                    className={claseInput}
-                  />
-                </div>
-                <div>
-                  <label htmlFor="precio-desde" className={claseEtiqueta}>
-                    Vigente desde
-                  </label>
-                  <input
-                    id="precio-desde"
-                    type="datetime-local"
-                    required
-                    value={form.desde}
-                    onChange={(e) => cambiarForm({ desde: e.target.value })}
-                    className={claseInput}
-                  />
-                </div>
-              </div>
-
-              <div
-                aria-live="polite"
-                className={`rounded-lg px-3 py-2.5 text-sm ${
-                  pideConfirmar
-                    ? "border border-amber-500/40 bg-amber-500/10 text-amber-300"
-                    : "bg-[#1d2d30] text-[#94a3b8]"
-                }`}
-              >
-                {sinDestino ? (
-                  <p>
-                    Elige al menos un {form.producto === "urea" ? "proveedor" : "destino"} para
-                    cargar el precio.
-                  </p>
-                ) : (
-                  <p>
-                    {vigentesObjetivo.length > 0 ? (
-                      <>
-                        Vigente hoy:{" "}
-                        <b className="font-mono text-white">{textoRango(vigentesObjetivo)}</b> en{" "}
-                        {vigentesObjetivo.length} de {objetivos.length}.
-                      </>
-                    ) : (
-                      "Todavía no tiene precio cargado."
-                    )}
-                    {variaciones.length > 0 && (
-                      <>
-                        {" "}
-                        Con el precio nuevo:{" "}
-                        <b className="font-mono text-white">
-                          {Math.min(...variaciones) === Math.max(...variaciones)
-                            ? textoVariacion(variaciones[0])
-                            : `${textoVariacion(Math.min(...variaciones))} a ${textoVariacion(Math.max(...variaciones))}`}
-                        </b>
-                        .
-                      </>
-                    )}
-                    {programadoFuturo && (
-                      <>
-                        {" "}
-                        Quedará como <b>programado</b> hasta esa fecha.
-                      </>
-                    )}
-                  </p>
-                )}
-                {pideConfirmar && (
-                  <label className="mt-2 flex cursor-pointer items-center gap-2 font-semibold">
-                    <input
-                      type="checkbox"
-                      checked={confirmado}
-                      onChange={(e) =>
-                        cambiarForm({
-                          confirmadoPara: e.target.checked ? claveConfirmacion(form) : "",
-                        })
-                      }
-                      className="h-4 w-4 accent-[#BADC1E]"
-                    />
-                    Confirmo que el precio nuevo es correcto
-                  </label>
-                )}
-              </div>
-              {errorForm && <p className="text-sm text-red-400">{errorForm}</p>}
-            </div>
-            <div className="flex justify-end gap-2 border-t border-[#2a2e37] px-5 py-4">
-              <button
-                type="button"
-                onClick={() => setForm(null)}
-                disabled={guardando}
-                className="rounded-lg border border-[#334155] px-4 py-2 text-sm font-medium text-[#94a3b8] hover:text-white disabled:opacity-40"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={botonBloqueado}
-                className="rounded-lg bg-[#BADC1E] px-4 py-2 text-sm font-bold text-[#0D1719] hover:brightness-110 disabled:opacity-40"
-              >
-                {guardando ? "Guardando..." : "Cargar precio"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {porAnular && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Anular precio"
-          onKeyDown={(e) => {
-            if (e.key === "Escape" && !anulando) setPorAnular(null);
-          }}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0D1719]/90 p-4 backdrop-blur-sm"
-        >
-          <form
-            onSubmit={anular}
-            className="w-full max-w-sm rounded-xl border border-[#2a2e37] bg-[#192526] shadow-2xl"
-          >
-            <div className="space-y-3 p-5">
-              <h3 className="text-lg font-bold text-white">Anular precio</h3>
-              <p className="text-sm text-[#94a3b8]">
-                {porAnular.fila.destino} · {porAnular.fila.detalle}:{" "}
-                <b className="font-mono text-white">{fmtPrecio(porAnular.precio)}</b> desde{" "}
-                {fmtFecha(porAnular.desde)}
-              </p>
-              <div>
-                <label htmlFor="precio-motivo" className={claseEtiqueta}>
-                  Motivo (obligatorio)
-                </label>
-                <input
-                  id="precio-motivo"
-                  type="text"
-                  autoFocus
-                  required
-                  maxLength={500}
-                  placeholder="Ej.: se digitó mal la coma"
-                  value={motivo}
-                  onChange={(e) => setMotivo(e.target.value)}
-                  className={claseInput}
-                />
-              </div>
-              <p className="text-xs text-[#64748b]">
-                El precio no se borra: queda en el historial como anulado y vuelve a regir el
-                anterior.
-              </p>
-              {errorAnular && <p className="text-sm text-red-400">{errorAnular}</p>}
-            </div>
-            <div className="flex justify-end gap-2 border-t border-[#2a2e37] px-5 py-4">
-              <button
-                type="button"
-                onClick={() => setPorAnular(null)}
-                disabled={anulando}
-                className="rounded-lg border border-[#334155] px-4 py-2 text-sm font-medium text-[#94a3b8] hover:text-white disabled:opacity-40"
-              >
-                Cancelar
-              </button>
-              <button
-                type="submit"
-                disabled={anulando || !motivo.trim()}
-                className="rounded-lg bg-[#BADC1E] px-4 py-2 text-sm font-bold text-[#0D1719] hover:brightness-110 disabled:opacity-40"
-              >
-                {anulando ? "Anulando..." : "Anular precio"}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      {ventanas}
     </div>
   );
 }

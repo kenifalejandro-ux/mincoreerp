@@ -1,0 +1,35 @@
+/* Las ventanas de las pantallas de Combustible están escritas en oscuro con colores a mano. Dentro de «Gestión de
+   operaciones», que es clara, se dibujan en claro sin reescribirlas: basta envolverlas en `.dialogos-claros`.
+   El botón lima y su texto oscuro no cambian. */
+.dialogos-claros [role="dialog"] {
+  background-color: rgb(15 23 42 / 0.45);
+}
+.dialogos-claros [role="dialog"] .bg-\[\#192526\],
+.dialogos-claros [role="dialog"] .bg-\[\#0D1719\] {
+  background-color: #ffffff;
+}
+.dialogos-claros [role="dialog"] .bg-\[\#1d2d30\] {
+  background-color: #f8fafc;
+}
+.dialogos-claros [role="dialog"] .border-\[\#2a2e37\],
+.dialogos-claros [role="dialog"] .border-\[\#334155\] {
+  border-color: #e2e8f0;
+}
+.dialogos-claros [role="dialog"] .text-white {
+  color: #0f172a;
+}
+.dialogos-claros [role="dialog"] .text-\[\#94a3b8\] {
+  color: #64748b;
+}
+.dialogos-claros [role="dialog"] .hover\:text-white:hover {
+  color: #0f172a;
+}
+.dialogos-claros [role="dialog"] .text-\[\#BADC1E\] {
+  color: #4d7c0f;
+}
+.dialogos-claros [role="dialog"] .text-amber-300 {
+  color: #92400e;
+}
+.dialogos-claros [role="dialog"] .text-red-400 {
+  color: #b91c1c;
+}
