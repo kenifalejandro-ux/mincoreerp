@@ -29,6 +29,7 @@ export interface EcosistemaEnCarga {
   titulo: string;
   Icono: LucideIcon;
   imagen?: string;
+  vistaPrevia?: string;
   acento?: AcentoDeEcosistema;
 }
 
@@ -105,6 +106,7 @@ export default function PantallaDeCarga({
   // Al volver, App.tsx entrega el ecosistema de origen.
   // Así podemos conservar también su imagen y su identidad visual.
   const imagen = ecosistema?.imagen;
+  const vistaPrevia = ecosistema?.vistaPrevia;
 
   const acento = COLORES_ACENTO[ecosistema?.acento ?? "lima"];
 
@@ -135,11 +137,24 @@ export default function PantallaDeCarga({
 
       {imagen && (
         <>
+          {/* Lo primero que se pinta: la miniatura, que ya viene dentro de la aplicación. La grande entra encima. */}
+          {vistaPrevia && (
+            <img
+              src={vistaPrevia}
+              alt=""
+              aria-hidden="true"
+              draggable={false}
+              decoding="sync"
+              className="absolute inset-0 z-0 h-full w-full object-cover"
+            />
+          )}
+
           <img
             src={imagen}
             alt=""
             aria-hidden="true"
             draggable={false}
+            fetchPriority="high"
             className="
               absolute inset-0 z-0
               h-full w-full
