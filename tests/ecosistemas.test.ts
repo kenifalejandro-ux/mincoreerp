@@ -100,7 +100,11 @@ describe("ecosistemas: el declarado hoy", () => {
   it("lo trasladado a Operaciones sale del menú solo a quien lo ve allá", () => {
     const todos = ["flota", "viajes", "combustible"];
     for (const rol of ["admin", "operador", "lectura"]) {
-      for (const tab of ["combustible:historico", "combustible:auditoria"]) {
+      for (const tab of [
+        "combustible:historico",
+        "combustible:auditoria",
+        "combustible:bitacora",
+      ]) {
         expect(pestaniaTrasladada(tab, { rol, modulosPermitidos: todos }), `${rol} ${tab}`).toBe(
           true
         );

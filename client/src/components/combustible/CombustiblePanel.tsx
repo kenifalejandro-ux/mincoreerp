@@ -7255,13 +7255,19 @@ export default function CombustiblePanel({
           cambió esto?" sin pedirle nada a nadie. */}
       {pestanaCombustible === "bitacora" && (
         <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
-          <div className="p-6 border-b flex justify-between items-start shrink-0">
-            <div>
-              <h3 className="text-xl font-bold">Bitácora del módulo</h3>
-              <p className="text-sm text-slate-500">
-                Quién cambió qué, y cuándo. Los cambios que reducen la vigilancia van marcados.
-              </p>
-            </div>
+          <div
+            className={`p-6 border-b flex items-start shrink-0 ${
+              sinEncabezado ? "justify-end" : "justify-between"
+            }`}
+          >
+            {!sinEncabezado && (
+              <div>
+                <h3 className="text-xl font-bold">Bitácora del módulo</h3>
+                <p className="text-sm text-slate-500">
+                  Quién cambió qué, y cuándo. Los cambios que reducen la vigilancia van marcados.
+                </p>
+              </div>
+            )}
             <button
               type="button"
               onClick={() =>

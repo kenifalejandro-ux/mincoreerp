@@ -11,6 +11,7 @@ import {
   LogOut,
   Menu,
   Route,
+  ScrollText,
   SearchCheck,
   X,
   type LucideIcon,
@@ -30,7 +31,7 @@ import { useBarraLima } from "../comunes/useBarraLima";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 import HistoricoCliente from "../HistoricoCliente";
 
-// Auditoría vive dentro del panel de Combustible, que es pesado: se descarga recién al abrirla.
+// Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga recién al abrirlas.
 const CombustiblePanel = lazy(() => import("../combustible/CombustiblePanel"));
 
 /** El menú, agrupado como en la maqueta. `novedad` enciende la etiqueta «Nuevo» de lo recién trasladado. */
@@ -54,9 +55,27 @@ const MENU: {
         Icono: SearchCheck,
         novedad: "operaciones-auditoria-2026-12",
       },
+      {
+        seccion: "bitacora",
+        label: "Bitácora",
+        Icono: ScrollText,
+        novedad: "operaciones-bitacora-2026-12",
+      },
     ],
   },
 ];
+
+/** Las pantallas que viven dentro del panel de Combustible, con el encabezado que ponemos aquí. */
+const DEL_PANEL = {
+  auditoria: {
+    titulo: "Auditoría del período",
+    detalle: "Qué controles estuvieron flojos mientras salía combustible, y quién revisa a quién.",
+  },
+  bitacora: {
+    titulo: "Bitácora del módulo",
+    detalle: "Quién cambió qué, y cuándo. Los cambios que reducen la vigilancia van marcados.",
+  },
+} as const;
 
 /** Los perfiles que entran aquí (ver operacionesAcceso.ts). */
 const NOMBRE_DEL_PERFIL: Record<string, string> = {
@@ -315,16 +334,12 @@ export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => voi
               </div>
             </>
           )}
-          {visible === "auditoria" && (
+          {(visible === "auditoria" || visible === "bitacora") && (
             <>
-              <Encabezado
-                ruta="Operaciones / Combustible"
-                titulo="Auditoría del período"
-                detalle="Qué controles estuvieron flojos mientras salía combustible, y quién revisa a quién."
-              />
+              <Encabezado ruta="Operaciones / Combustible" {...DEL_PANEL[visible]} />
               <div className="mt-6 [&_.border-b]:border-slate-200">
                 <Suspense fallback={<p className="text-sm text-slate-500">Cargando…</p>}>
-                  <CombustiblePanel pestanaInicial="auditoria" sinEncabezado />
+                  <CombustiblePanel pestanaInicial={visible} sinEncabezado />
                 </Suspense>
               </div>
             </>

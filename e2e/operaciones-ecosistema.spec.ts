@@ -7,9 +7,9 @@
  * 2. «Volver al ERP» lo devuelve, y Combustible sigue en el menú: la base no quita nada.
  * 3. Abrir /operaciones directamente (F5 o un enlace guardado) se queda ahí.
  *
- * 4. Histórico y Auditoría viven dentro de Operaciones: salen del submenú de Combustible y abren la misma
- *    pantalla, cada una con su dirección propia. Auditoría es solo del administrador: Lectura no la ve en
- *    ningún menú ni la abre escribiendo la dirección.
+ * 4. Histórico, Auditoría y Bitácora viven dentro de Operaciones: salen del submenú de Combustible y abren la misma
+ *    pantalla, cada una con su dirección propia. Auditoría es solo del administrador y Bitácora, del
+ *    administrador y el operador: Lectura no las ve en ningún menú.
  *
  * Una empresa sin Flota, Viajes ni Combustible no ve la entrada ni entra escribiendo la dirección. Quién la ve por
  * perfil se prueba en tests/ecosistemas.test.ts.
@@ -87,7 +87,7 @@ test("Histórico se abre en Operaciones y ya no está en el menú de Combustible
   });
 });
 
-test("Auditoría se abre en Operaciones y ya no está en el menú de Combustible", async ({
+test("Auditoría y Bitácora se abren en Operaciones y ya no están en el menú de Combustible", async ({
   page,
   request,
 }) => {
@@ -100,6 +100,7 @@ test("Auditoría se abre en Operaciones y ya no está en el menú de Combustible
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await expect(page.getByRole("button", { name: "Tanques", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Auditoría", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Bitácora", exact: true })).toHaveCount(0);
 
   await entrada.click();
   await page.getByRole("button", { name: "Centro de operaciones" }).click();
@@ -112,6 +113,12 @@ test("Auditoría se abre en Operaciones y ya no está en el menú de Combustible
   await expect(page.getByText("Nadie redujo ningún control en este período.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Control de Combustible" })).toBeHidden();
   await expect(page).toHaveURL(/\/operaciones\/auditoria$/);
+
+  await menu.getByRole("button", { name: /^Bitácora/ }).click();
+  await expect(page.getByRole("heading", { name: "Bitácora del módulo", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Exportar", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Bitácora del módulo" })).toHaveCount(1);
+  await expect(page).toHaveURL(/\/operaciones\/bitacora$/);
 
   // Lectura de la misma empresa: ni en el menú de Combustible, ni en Operaciones, ni por la dirección.
   const email = `lectura-${empresa.tenantSlug}@mincoreerp.test`;
@@ -130,6 +137,7 @@ test("Auditoría se abre en Operaciones y ya no está en el menú de Combustible
   await page.getByRole("button", { name: "Centro de operaciones" }).click();
   await expect(menu.getByRole("button", { name: /^Histórico/ })).toBeVisible();
   await expect(menu.getByRole("button", { name: /^Auditoría/ })).toHaveCount(0);
+  await expect(menu.getByRole("button", { name: /^Bitácora/ })).toHaveCount(0);
 });
 
 test("sin Flota, Viajes ni Combustible no hay Operaciones", async ({ page, request }) => {

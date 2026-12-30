@@ -199,7 +199,7 @@ export const ECOSISTEMAS = [
       },
     ],
 
-    trasladadas: ["combustible:historico", "combustible:auditoria"],
+    trasladadas: ["combustible:historico", "combustible:auditoria", "combustible:bitacora"],
 
     novedad: "gestion-operaciones-2026-12",
 

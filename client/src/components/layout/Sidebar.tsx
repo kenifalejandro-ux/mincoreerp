@@ -35,6 +35,7 @@ import { puedeVerBandeja } from "../bandeja/bandejaAcceso";
 import { useContadorBandeja } from "../bandeja/useContadorBandeja";
 import { checklistsSoloEnEcosistema } from "../checklists/soloEnEcosistema";
 import { puedeVerAuditoria } from "../combustible/auditoriaAcceso";
+import { puedeVerBitacora } from "../combustible/bitacoraAcceso";
 import { puedeVerCisternas } from "../combustible/cisternasAcceso";
 import { puedeCompraEnRuta, puedeVerDespachoGrifo } from "../combustible/compraEnRutaAcceso";
 import { puedeVerPrecios } from "../combustible/preciosAcceso";
@@ -154,8 +155,9 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
     if (tab === "combustible:compra_ruta") return puedeCompraEnRuta(usuario);
     // Cisternas tiene su permiso propio: el grifero la ve aunque su fallback solo muestre dos.
     if (tab === "combustible:cisternas") return puedeVerCisternas(usuario);
-    // Auditoría es solo del administrador (ver auditoriaAcceso.ts).
+    // Auditoría es solo del administrador y Bitácora, del administrador y el operador (ver sus *Acceso.ts).
     if (tab === "combustible:auditoria") return puedeVerAuditoria(usuario);
+    if (tab === "combustible:bitacora") return puedeVerBitacora(usuario);
     // Precios une combustible y urea: se decide con los dos permisos (no hay
     // un permiso "combustible:precios"), igual que la pantalla.
     if (tab === "combustible:precios") return puedeVerPrecios(usuario);
