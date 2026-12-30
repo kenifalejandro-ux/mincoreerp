@@ -1,0 +1,52 @@
+/** tests/operaciones-secciones.test.ts
+ *
+ * Quién puede abrir cada sección de «Gestión de operaciones» y cómo se leen sus direcciones.
+ */
+import { describe, it, expect } from "vitest";
+
+import { puedeAbrirSeccion } from "../client/src/components/operaciones/operacionesAcceso";
+import { leerSeccion, rutaDe } from "../client/src/components/operaciones/rutaOperaciones";
+
+const oficina = (rol: string, permisosPestanas?: Record<string, boolean>) => ({
+  rol,
+  modulosPermitidos: ["combustible"],
+  permisosPestanas,
+});
+
+describe("puedeAbrirSeccion", () => {
+  it("Histórico: la oficina con Combustible, salvo que a la persona se lo hayan quitado", () => {
+    for (const rol of ["admin", "operador", "lectura"]) {
+      expect(puedeAbrirSeccion(oficina(rol), "historico"), rol).toBe(true);
+      expect(
+        puedeAbrirSeccion(oficina(rol, { "combustible:historico": false }), "historico"),
+        rol
+      ).toBe(false);
+    }
+  });
+
+  it("sin el módulo Combustible no hay Histórico, pero sí Centro", () => {
+    const soloFlota = { rol: "admin", modulosPermitidos: ["flota"] };
+    expect(puedeAbrirSeccion(soloFlota, "centro")).toBe(true);
+    expect(puedeAbrirSeccion(soloFlota, "historico")).toBe(false);
+  });
+
+  it("campo no abre nada aquí, ni con el permiso puesto a mano", () => {
+    const grifero = oficina("grifero", { "combustible:historico": true });
+    expect(puedeAbrirSeccion(grifero, "centro")).toBe(false);
+    expect(puedeAbrirSeccion(grifero, "historico")).toBe(false);
+    expect(puedeAbrirSeccion(null, "centro")).toBe(false);
+  });
+});
+
+describe("direcciones", () => {
+  it("cada sección va y vuelve", () => {
+    for (const s of ["centro", "historico"] as const) expect(leerSeccion(rutaDe(s))).toBe(s);
+    expect(rutaDe("historico")).toBe("/operaciones/historico");
+  });
+
+  it("lo desconocido cae en el Centro y lo ajeno no es de aquí", () => {
+    expect(leerSeccion("/operaciones/no-existe")).toBe("centro");
+    expect(leerSeccion("/operacionesX")).toBeNull();
+    expect(leerSeccion("/mantenimiento")).toBeNull();
+  });
+});

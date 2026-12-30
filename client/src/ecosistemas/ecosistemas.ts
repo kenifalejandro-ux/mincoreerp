@@ -99,6 +99,12 @@ export interface DefinicionDeEcosistema {
   /** Elementos del menú interno. */
   readonly submenu: readonly EntradaDeSubmenu[];
 
+  /**
+   * Pestañas del menú del ERP que ya viven dentro de este ecosistema: a quien puede verlo, el menú deja de
+   * mostrárselas. Los demás perfiles las conservan.
+   */
+  readonly trasladadas?: readonly string[];
+
   /** Identificador de novedad, si corresponde. */
   readonly novedad?: string;
 
@@ -193,6 +199,8 @@ export const ECOSISTEMAS = [
       },
     ],
 
+    trasladadas: ["combustible:historico"],
+
     novedad: "gestion-operaciones-2026-12",
 
     puedeVer: puedeVerOperaciones,
@@ -276,6 +284,19 @@ export function ecosistemaDeLaRuta(
 
     return ruta === prefijo || (prefijo !== "/" && ruta.startsWith(`${prefijo}/`));
   });
+}
+
+/**
+ * ¿Esta pestaña del menú del ERP ya vive dentro de un ecosistema, para esta persona?
+ */
+export function pestaniaTrasladada(
+  tab: string,
+  usuario: UsuarioDeEcosistema,
+  ecosistemas: readonly DefinicionDeEcosistema[] = ECOSISTEMAS
+): boolean {
+  return ecosistemas.some(
+    (ecosistema) => ecosistema.trasladadas?.includes(tab) && ecosistema.puedeVer(usuario)
+  );
 }
 
 /**

@@ -59,8 +59,13 @@ test("el Histórico de Combustible ya no ofrece Consumo por viaje", async ({ pag
   const admin = adminA();
   await loginPorUI(page, admin.email, admin.password);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Histórico" }).click();
+  // Para el administrador, Histórico vive en «Gestión de operaciones» (#842).
+  await page.getByRole("button", { name: /Gestión de operaciones/ }).click();
+  await page.getByRole("button", { name: "Centro de operaciones" }).click();
+  await page
+    .getByRole("complementary", { name: "Menú de Gestión de operaciones" })
+    .getByRole("button", { name: /^Histórico/ })
+    .click();
   // Las vistas que sí siguen están (prueba que el selector se pintó)...
   await expect(page.getByRole("option", { name: /Ranking de consumo por conductor/ })).toHaveCount(
     1

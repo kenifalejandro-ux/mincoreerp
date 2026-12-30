@@ -16,6 +16,7 @@ import {
   ecosistemaDeModulo,
   moduloDeLaPestana,
   modulosDeEcosistemas,
+  pestaniaTrasladada,
   type DefinicionDeEcosistema,
 } from "../client/src/ecosistemas/ecosistemas";
 
@@ -94,6 +95,27 @@ describe("ecosistemas: el declarado hoy", () => {
     for (const tab of ["flota", "flota:viajes", "combustible", "combustible:urea"]) {
       expect(ecosistemaDeLaPestana(tab), tab).toBeUndefined();
     }
+  });
+
+  it("lo trasladado a Operaciones sale del menú solo a quien lo ve allá", () => {
+    const todos = ["flota", "viajes", "combustible"];
+    for (const rol of ["admin", "operador", "lectura"]) {
+      expect(
+        pestaniaTrasladada("combustible:historico", { rol, modulosPermitidos: todos }),
+        rol
+      ).toBe(true);
+    }
+    // Campo lo conserva en su menú de siempre (lo tenga o no por permiso).
+    for (const rol of ["grifero", "conductor_ruta", "encargado_urea", "operario"]) {
+      expect(
+        pestaniaTrasladada("combustible:historico", { rol, modulosPermitidos: todos }),
+        rol
+      ).toBe(false);
+    }
+    // Lo que todavía no se trasladó sigue en el menú para todos.
+    expect(pestaniaTrasladada("combustible:urea", { rol: "admin", modulosPermitidos: todos })).toBe(
+      false
+    );
   });
 
   it("cada módulo declarado existe en el registro del cliente y su pestaña de entrada es suya", () => {

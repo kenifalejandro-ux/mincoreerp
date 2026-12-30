@@ -3,14 +3,42 @@
 // El ecosistema «Gestión de operaciones»: un espacio aparte dentro del ERP, con su propia cabecera y su propio
 // menú, igual que los demás. Va FUERA del Layout del ERP (ver App.tsx).
 //
-// Por ahora es la base: solo el Centro. Las pantallas de Flota, Viajes y Combustible se suman una por una y hasta
-// entonces siguen en el menú del ERP.
-import { LayoutGrid, LogOut, Menu, Route, X } from "lucide-react";
-import { useEffect, useState } from "react";
+// Las pantallas de Flota, Viajes y Combustible se suman una por una y hasta entonces siguen en el menú del ERP.
+// Se reutilizan tal cual: aquí solo cambian el encabezado y el menú.
+import { History, LayoutGrid, LogOut, Menu, Route, X, type LucideIcon } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 
-import { PREFIJO_DE_RUTA, TITULO_DEL_CENTRO } from "./rutaOperaciones";
+import { puedeAbrirSeccion } from "./operacionesAcceso";
+import {
+  leerSeccion,
+  PREFIJO_DE_RUTA,
+  rutaDe,
+  tituloDeRuta,
+  type SeccionDeRuta,
+} from "./rutaOperaciones";
 import { useAuth } from "../../context/AuthContext";
 import { useBarraLima } from "../comunes/useBarraLima";
+import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
+import HistoricoCliente from "../HistoricoCliente";
+
+/** El menú, agrupado como en la maqueta. `novedad` enciende la etiqueta «Nuevo» de lo recién trasladado. */
+const MENU: {
+  grupo?: string;
+  entradas: { seccion: SeccionDeRuta; label: string; Icono: LucideIcon; novedad?: string }[];
+}[] = [
+  { entradas: [{ seccion: "centro", label: "Centro de operaciones", Icono: LayoutGrid }] },
+  {
+    grupo: "Combustible",
+    entradas: [
+      {
+        seccion: "historico",
+        label: "Histórico",
+        Icono: History,
+        novedad: "operaciones-historico-2026-12",
+      },
+    ],
+  },
+];
 
 /** Los perfiles que entran aquí (ver operacionesAcceso.ts). */
 const NOMBRE_DEL_PERFIL: Record<string, string> = {
@@ -26,27 +54,68 @@ function inicialesDe(nombre: string | undefined): string {
   return (partes[0][0] + partes[1][0]).toUpperCase();
 }
 
+function Encabezado({ ruta, titulo, detalle }: { ruta: string; titulo: string; detalle?: string }) {
+  return (
+    <header>
+      <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">{ruta}</p>
+      <h1 className="mt-1 text-2xl font-bold text-slate-900">{titulo}</h1>
+      {detalle && <p className="mt-1 text-sm text-slate-500">{detalle}</p>}
+    </header>
+  );
+}
+
 export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => void }) {
   const { usuario, logout } = useAuth();
   const [menuAbierto, setMenuAbierto] = useState(false);
   useBarraLima();
+  const [seccion, setSeccion] = useState<SeccionDeRuta>(
+    () => leerSeccion(window.location.pathname) ?? "centro"
+  );
+  // Una dirección guardada de algo que ya no puede ver cae en el Centro.
+  const visible = puedeAbrirSeccion(usuario, seccion) ? seccion : "centro";
 
   // Al abrir, la dirección queda bien escrita y al salir se devuelve el título del ERP.
   useEffect(() => {
     const tituloDelErp = document.title;
+    const ruta = rutaDe(visible);
     const actual = window.location.pathname;
-    if (actual !== PREFIJO_DE_RUTA) {
+    if (actual !== ruta) {
       // Una dirección de más adentro que no existe se corrige sin sumar un paso al historial.
-      if (actual.startsWith(`${PREFIJO_DE_RUTA}/`)) {
-        window.history.replaceState(null, "", PREFIJO_DE_RUTA);
+      if (actual === PREFIJO_DE_RUTA || actual.startsWith(`${PREFIJO_DE_RUTA}/`)) {
+        window.history.replaceState(null, "", ruta);
       } else {
-        window.history.pushState(null, "", PREFIJO_DE_RUTA);
+        window.history.pushState(null, "", ruta);
       }
     }
-    document.title = TITULO_DEL_CENTRO;
     return () => {
       document.title = tituloDelErp;
     };
+    // Solo al montar: de ahí en adelante la mueven el menú y el botón «atrás».
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    document.title = tituloDeRuta(visible);
+  }, [visible]);
+
+  // «Atrás» y «adelante» dentro del ecosistema. Si la dirección ya no es del ecosistema, lo atiende App.
+  useEffect(() => {
+    const alVolver = () => {
+      const destino = leerSeccion(window.location.pathname);
+      if (!destino) return;
+      setSeccion(destino);
+      setMenuAbierto(false);
+    };
+    window.addEventListener("popstate", alVolver);
+    return () => window.removeEventListener("popstate", alVolver);
+  }, []);
+
+  const mostrar = useCallback((destino: SeccionDeRuta) => {
+    setSeccion(destino);
+    setMenuAbierto(false);
+    if (window.location.pathname !== rutaDe(destino)) {
+      window.history.pushState(null, "", rutaDe(destino));
+    }
   }, []);
 
   return (
@@ -146,32 +215,88 @@ export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => voi
         </div>
 
         <nav className="flex-1 py-3 flex flex-col gap-0.5">
-          <button
-            onClick={() => setMenuAbierto(false)}
-            aria-current="page"
-            className="w-full text-left px-6 py-3 flex items-center gap-3 text-sm bg-[#BADC1E] text-[#0A1014] font-semibold"
-          >
-            <LayoutGrid size={18} strokeWidth={2} className="shrink-0" />
-            <span className="tracking-tight flex-1">Centro de operaciones</span>
-          </button>
+          {MENU.map(({ grupo, entradas }) => {
+            const suyas = entradas.filter((e) => puedeAbrirSeccion(usuario, e.seccion));
+            if (suyas.length === 0) return null;
+            return (
+              <div key={grupo ?? "inicio"} className="mb-2">
+                {grupo && (
+                  <p className="px-6 pt-3 pb-1.5 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-500">
+                    {grupo}
+                  </p>
+                )}
+                {suyas.map(({ seccion: destino, label, Icono, novedad }) => {
+                  const activo = visible === destino;
+                  return (
+                    <button
+                      key={destino}
+                      onClick={() => {
+                        if (novedad) marcarNovedadVista(undefined, undefined, novedad);
+                        mostrar(destino);
+                      }}
+                      aria-current={activo ? "page" : undefined}
+                      className={`group w-full text-left px-6 py-3 flex items-center gap-3 text-sm transition-all ${
+                        activo
+                          ? "bg-[#BADC1E] text-[#0A1014] font-semibold"
+                          : "text-slate-400 hover:bg-[#BADC1E] hover:text-[#0A1014] font-medium"
+                      }`}
+                    >
+                      <Icono
+                        size={18}
+                        strokeWidth={2}
+                        className={`shrink-0 ${
+                          activo ? "text-[#0A1014]" : "text-slate-500 group-hover:text-[#0A1014]"
+                        }`}
+                      />
+                      <span className="tracking-tight flex-1">{label}</span>
+                      {novedad && novedadVigente(undefined, undefined, novedad) && (
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold ${
+                            activo ? "bg-[#0A1014] text-[#BADC1E]" : "bg-[#BADC1E] text-[#0A1014]"
+                          }`}
+                        >
+                          Nuevo
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })}
         </nav>
       </aside>
 
       <main className="pt-16 lg:pl-64">
         <div className="p-4 sm:p-6 lg:p-8 max-w-[1500px]">
-          <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-            Operaciones
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-900">Centro de operaciones</h1>
-          <section className="mt-6 rounded-xl bg-white border border-slate-200 p-8 text-center">
-            <span className="mx-auto w-14 h-14 rounded-xl bg-[#BADC1E]/20 text-[#4d7c0f] grid place-items-center">
-              <Route size={26} />
-            </span>
-            <p className="mt-4 text-sm text-slate-600">
-              Aquí se irán sumando las pantallas de Operaciones. Mientras tanto siguen en el menú
-              del ERP.
-            </p>
-          </section>
+          {visible === "centro" && (
+            <>
+              <Encabezado ruta="Operaciones" titulo="Centro de operaciones" />
+              <section className="mt-6 rounded-xl bg-white border border-slate-200 p-8 text-center">
+                <span className="mx-auto w-14 h-14 rounded-xl bg-[#BADC1E]/20 text-[#4d7c0f] grid place-items-center">
+                  <Route size={26} />
+                </span>
+                <p className="mt-4 text-sm text-slate-600">
+                  Aquí se irán sumando las pantallas de Operaciones. Las que todavía no estén siguen
+                  en el menú del ERP.
+                </p>
+              </section>
+            </>
+          )}
+          {visible === "historico" && (
+            <>
+              <Encabezado
+                ruta="Operaciones / Combustible"
+                titulo="Histórico"
+                detalle="Lo despachado, recibido y comprado, por período."
+              />
+              {/* Las filas de la tabla no tienen color de línea propio: en el ERP oscuro salen claras y aquí,
+                  sobre blanco, saldrían casi negras. */}
+              <div className="mt-6 [&_tr]:border-slate-200">
+                <HistoricoCliente />
+              </div>
+            </>
+          )}
         </div>
       </main>
     </div>
