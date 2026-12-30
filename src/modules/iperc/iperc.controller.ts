@@ -12,11 +12,14 @@ import {
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
+import { leerAreasParaIperc } from "./iperc.areas";
 import { guardarReglasDeSalida, leerReglasDeSalida } from "./iperc.reglas";
 import type {
   ReglasDeSalidaInput,
   UsarUltimaInput,
   QueSeMuestraInput,
+  QuienLaHaceInput,
+  CorregirTareaInput,
   CrearIpercInput,
   CambiarEstadoIpercInput,
   CambiarEstadoLineaBaseInput,
@@ -28,6 +31,7 @@ import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { esLider } from "../../server/shared/utils/rolesDeLider";
 import { faltaLaFirmaDelAprobador, impideLaTarea, veredictoDeAprobacion } from "./iperc.aprobacion";
 import { IpercService } from "./iperc.service";
+import { perfilParaTareas } from "./quienLaHace";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { aniosDeRetencion } from "../../server/services/retencionRegistros.service";
 
@@ -170,6 +174,58 @@ export const IpercController = {
     // Los celulares abiertos vuelven a leer las tareas.
     await publicarEventoTenant(tenantId, "iperc.linea_base_que_se_muestra", { lineaBaseId: id });
     res.json(resultado.fila);
+  },
+
+  async areas(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    res.json(await withTenant(tenantId, (client) => leerAreasParaIperc(client, tenantId)));
+  },
+
+  async corregirTarea(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const id = Number(req.params.id);
+    const data = req.validatedBody as CorregirTareaInput;
+    const resultado = await withTenant(tenantId, (client) =>
+      IpercService.corregirTarea(client, tenantId, id, data)
+    );
+    if (!resultado) {
+      res.status(404).json({ message: "Línea base no encontrada" });
+      return;
+    }
+    const { antes, fila } = resultado;
+    await registrarAuditoria({
+      accion: "iperc.corregir_linea_base",
+      tenantId,
+      usuarioId: req.usuario!.id,
+      detalle: { lineaBaseId: id, antes, despues: fila },
+      contexto: contextoAuditoriaModulo(req),
+    });
+    // Los celulares abiertos vuelven a leer las tareas.
+    await publicarEventoTenant(tenantId, "iperc.linea_base_corregida", { lineaBaseId: id });
+    res.json(fila);
+  },
+
+  async cambiarQuienLaHace(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const id = Number(req.params.id);
+    const { perfiles } = req.validatedBody as QuienLaHaceInput;
+    const fila = await withTenant(tenantId, (client) =>
+      IpercService.cambiarQuienLaHace(client, tenantId, id, perfiles)
+    );
+    if (!fila) {
+      res.status(404).json({ message: "Línea base no encontrada" });
+      return;
+    }
+    await registrarAuditoria({
+      accion: "iperc.linea_base_quien_la_hace",
+      tenantId,
+      usuarioId: req.usuario!.id,
+      detalle: { lineaBaseId: id, perfiles },
+      contexto: contextoAuditoriaModulo(req),
+    });
+    // Los celulares abiertos vuelven a leer las tareas.
+    await publicarEventoTenant(tenantId, "iperc.linea_base_quien_la_hace", { lineaBaseId: id });
+    res.json(fila);
   },
 
   async ultimos(req: Request, res: Response) {
@@ -383,9 +439,10 @@ export const IpercController = {
     try {
       const tenantId = getTenantId(req);
       const data = await withTenant(tenantId, (client) =>
-        IpercService.lineasBaseParaLlenar(client, tenantId)
+        IpercService.lineasBaseParaLlenar(client, tenantId, req.usuario!.rol)
       );
-      res.json({ data });
+      // `perfil`: el teléfono guarda esta lista y no la usa para otra persona con otro perfil (#832).
+      res.json({ data, perfil: perfilParaTareas(req.usuario!.rol) });
     } catch {
       res.status(500).json({ message: "Error al leer las líneas base" });
     }

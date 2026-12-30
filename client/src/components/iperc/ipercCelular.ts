@@ -11,6 +11,7 @@ import {
   type Verificacion,
 } from "./formatoSic013";
 import type { Ocultos } from "./queSeMuestra";
+import { perfilDeTarea } from "./quienLaHace";
 import type { Salida } from "./salida";
 import { apiFetch } from "../../services/apiClient";
 
@@ -37,6 +38,8 @@ export interface TareaParaLlenar {
   /** Los riesgos y el EPP que SSOMA no muestra en esta tarea (#837), y desde cuándo. */
   ocultos?: Ocultos;
   ocultos_en?: string | null;
+  /** Cuándo cambió quién hace la tarea (#832); null = nunca. */
+  perfiles_en?: string | null;
 }
 
 export interface IpercDeLaPersona {
@@ -71,14 +74,21 @@ export const EVENTOS_DE_LINEA_BASE = [
   "iperc.linea_base_eliminada",
   "iperc.linea_base_usar_ultima",
   "iperc.linea_base_que_se_muestra",
+  "iperc.linea_base_quien_la_hace",
+  "iperc.linea_base_corregida",
 ] as const;
 
-/** Las líneas base aprobadas con sus peligros. null = no se pudo leer (sin señal y sin copia guardada). */
-export async function leerTareasParaLlenar(): Promise<TareaParaLlenar[] | null> {
+/** Las líneas base aprobadas que hace este perfil, con sus peligros. null = no se pudo leer (sin señal y sin copia
+ *  guardada, o la copia es de otra persona con otro perfil que usó este teléfono). */
+export async function leerTareasParaLlenar(
+  rol: string | undefined
+): Promise<TareaParaLlenar[] | null> {
   try {
     const res = await apiFetch("/api/erp/iperc/para-llenar");
     if (!res.ok) return null;
     const cuerpo = await res.json();
+    // Una copia de antes de #832 no trae `perfil`: sirve igual.
+    if (cuerpo.perfil && cuerpo.perfil !== perfilDeTarea(rol)) return null;
     return Array.isArray(cuerpo.data) ? cuerpo.data : [];
   } catch {
     return null;
@@ -184,6 +194,8 @@ export function cuerpoDelIperc(
         .map((g) => [g.id, otros[g.id].trim()])
     ),
     linea_base_id: tarea.id,
+    // Con qué lista de perfiles llenó: si cambió mientras no tenía señal, el servidor igual lo recibe.
+    perfiles_vistos_en: tarea.perfiles_en ?? null,
     iniciado_en: iniciadoEn,
     items: tarea.items.map((p) => ({
       linea_base_item_id: p.id,

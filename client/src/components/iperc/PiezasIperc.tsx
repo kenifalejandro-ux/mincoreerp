@@ -1,8 +1,30 @@
 // client/src/components/iperc/PiezasIperc.tsx
 //
 // Las piezas que repiten las pestañas de IPERC (#860). Solo dibujan.
-import { X } from "lucide-react";
+import {
+  Building2,
+  Factory,
+  Flame,
+  Fuel,
+  HardHat,
+  MapPin,
+  Mountain,
+  Package,
+  Pencil,
+  Pickaxe,
+  Route,
+  ShieldCheck,
+  Tractor,
+  Truck,
+  User,
+  Users,
+  Wrench,
+  X,
+  type LucideIcon,
+} from "lucide-react";
 import type { ReactNode } from "react";
+
+import type { Aspecto, NombreDeIcono } from "./aspectoDeChips";
 
 export function Nuevo({ sobreLima = false }: { sobreLima?: boolean }) {
   return (
@@ -31,6 +53,64 @@ export function Estado({ estado }: { estado: string }) {
     >
       {estado}
     </span>
+  );
+}
+
+const ICONOS: Record<NombreDeIcono, LucideIcon> = {
+  Building2,
+  Factory,
+  Flame,
+  Fuel,
+  HardHat,
+  MapPin,
+  Mountain,
+  Package,
+  Pickaxe,
+  Route,
+  ShieldCheck,
+  Tractor,
+  Truck,
+  User,
+  Users,
+  Wrench,
+};
+
+/** Un dato de la fila como chip, con su ícono y su color. */
+export function Chip({ aspecto, children }: { aspecto: Aspecto; children: ReactNode }) {
+  const Icono = ICONOS[aspecto.icono];
+  return (
+    <span
+      className={`inline-flex min-w-0 items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold ${aspecto.color}`}
+    >
+      <Icono size={14} aria-hidden className="shrink-0" />
+      <span className="min-w-0 break-words">{children}</span>
+    </span>
+  );
+}
+
+/** Los chips de una celda. Con `onEditar`, toda la celda se toca y lleva el lápiz. */
+export function CeldaDeChips({
+  etiqueta,
+  onEditar,
+  children,
+}: {
+  etiqueta: string;
+  onEditar?: () => void;
+  children: ReactNode;
+}) {
+  if (!onEditar) return <div className="flex flex-wrap items-center gap-1.5">{children}</div>;
+  return (
+    <button
+      type="button"
+      aria-label={etiqueta}
+      onClick={onEditar}
+      className="group -mx-2 flex min-h-[44px] flex-wrap items-center gap-1.5 rounded-lg px-2 text-left sm:min-h-9"
+    >
+      {children}
+      <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-slate-400 group-hover:bg-slate-200 group-hover:text-slate-800">
+        <Pencil size={14} aria-hidden />
+      </span>
+    </button>
   );
 }
 

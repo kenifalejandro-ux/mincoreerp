@@ -15,6 +15,8 @@ import {
   reglasDeSalidaSchema,
   usarUltimaSchema,
   queSeMuestraSchema,
+  quienLaHaceSchema,
+  corregirTareaSchema,
 } from "../../server/schemas/iperc.schema";
 import { IpercController } from "./iperc.controller";
 import pdfRouter from "./iperc.pdf.routes";
@@ -58,13 +60,34 @@ router.patch(
   validate(queSeMuestraSchema),
   asyncHandler(IpercController.cambiarQueSeMuestra)
 );
+// Las áreas de Mantenimiento, para elegir la de una tarea (#832). ANTES de "/:id".
+router.get(
+  "/areas",
+  requireRole("admin", "operador", "supervisor_ssoma"),
+  asyncHandler(IpercController.areas)
+);
+// Corregir el nombre y el área de una tarea (#832). No toca sus peligros, así que sigue aprobada.
+router.patch(
+  "/lineas-base/:id/datos",
+  requireRole("admin", "supervisor_ssoma"),
+  validate(corregirTareaSchema),
+  asyncHandler(IpercController.corregirTarea)
+);
+// «Asignado a» (#832): qué perfiles ven esa tarea en su celular. También SSOMA o el administrador.
+router.patch(
+  "/lineas-base/:id/quien-la-hace",
+  requireRole("admin", "supervisor_ssoma"),
+  validate(quienLaHaceSchema),
+  asyncHandler(IpercController.cambiarQuienLaHace)
+);
 router.delete(
   "/lineas-base/:id",
   requireRole("admin"),
   asyncHandler(IpercController.eliminarLineaBase)
 );
 
-// Las líneas base aprobadas con sus peligros, para llenar en el celular (#771); se guarda para llenar sin señal.
+// Las líneas base aprobadas con sus peligros, para llenar en el celular (#771); se guarda para llenar sin señal. Cada
+// persona recibe solo las de su perfil (#832).
 router.get("/para-llenar", asyncHandler(IpercController.paraLlenar));
 
 // Las unidades para elegir en el formulario: vienen del maestro (Flota o Mantenimiento), no de

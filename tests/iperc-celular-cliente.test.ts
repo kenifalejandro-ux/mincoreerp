@@ -146,6 +146,7 @@ describe("cuerpoDelIperc", () => {
       verificacion: TODO_SI,
       verificacion_otros: {},
       linea_base_id: 7,
+      perfiles_vistos_en: null,
       iniciado_en: "2026-12-24T12:00:00.000Z",
       items: [
         { linea_base_item_id: 1, comprendido: true },

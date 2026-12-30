@@ -8,6 +8,7 @@ import {
   MAX_TEXTO_OTROS,
 } from "../../modules/iperc/formatoSic013";
 import { PROBABILIDADES, type Severidad } from "../../modules/iperc/matrizRiesgo";
+import { PERFILES_DE_TAREA } from "../../modules/iperc/quienLaHace";
 import { CLAVES_EDITABLES, SALIDAS } from "../../modules/iperc/salida";
 
 // La evaluación del formato de la mina (matriz 5×5): lo que marca la persona, inicial y residual. El ranking y la banda
@@ -27,9 +28,16 @@ const evaluacionSchema = {
 };
 
 // ── Línea Base ─────────────────────────────────────────────────────────
+/** «Asignado a» (#832). En el orden de la lista y sin repetidos: guardar lo mismo no cuenta como un cambio. */
+const perfilesSchema = z
+  .array(z.enum(PERFILES_DE_TAREA))
+  .transform((p) => PERFILES_DE_TAREA.filter((id) => p.includes(id)));
+
 export const crearLineaBaseSchema = z.object({
   proceso_actividad: z.string().trim().min(1, "Proceso/actividad requerido").max(200),
   area_frente: z.string().trim().max(200).optional(),
+  // Vacío o sin mandar = la hacen todos.
+  perfiles: perfilesSchema.default([]),
   items: z
     .array(
       z.object({
@@ -115,6 +123,8 @@ export const crearIpercSchema = z
     turno: z.string().trim().max(20).optional(),
     equipo_id: z.number().int().positive().optional(),
     linea_base_id: z.number().int().positive().optional(),
+    // El `perfiles_en` de la tarea que tenía el teléfono (#832); null = nunca había cambiado.
+    perfiles_vistos_en: z.string().datetime({ offset: true }).nullable().optional(),
     tarea_especifica: z.string().trim().max(300).optional(),
     items: z.array(itemIpercSchema).min(1, "El IPERC necesita al menos una línea"),
   })
@@ -207,6 +217,17 @@ export type ReglasDeSalidaInput = z.infer<typeof reglasDeSalidaSchema>;
 /** «Usar lo de la última vez» (#836), por tarea. */
 export const usarUltimaSchema = z.object({ usar: z.boolean() });
 export type UsarUltimaInput = z.infer<typeof usarUltimaSchema>;
+
+/** Corregir el nombre y el área de una tarea (#832); sin área = la tarea queda sin ella. */
+export const corregirTareaSchema = crearLineaBaseSchema.pick({
+  proceso_actividad: true,
+  area_frente: true,
+});
+export type CorregirTareaInput = z.infer<typeof corregirTareaSchema>;
+
+/** «Asignado a» (#832), por tarea. */
+export const quienLaHaceSchema = z.object({ perfiles: perfilesSchema });
+export type QuienLaHaceInput = z.infer<typeof quienLaHaceSchema>;
 
 /** Los ítems de un bloque del formato que no se le muestran a quien llena: existen y queda al menos uno a la vista. */
 const ocultosDelGrupo = (grupoId: "riesgos_criticos" | "epp") => {

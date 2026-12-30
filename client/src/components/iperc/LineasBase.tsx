@@ -5,19 +5,21 @@
 import { Check, Trash2, X } from "lucide-react";
 import { useState } from "react";
 
-import {
-  botonDeFila,
-  botonPrincipal,
-  cabecera,
-  caja,
-  campo,
-  celda,
-  etiqueta,
-} from "./formatoIperc";
+import { aspectoDelArea, aspectoDelPerfil } from "./aspectoDeChips";
+import CorregirTarea, { CamposDeTarea } from "./CorregirTarea";
+import ElegirQuienLaHace, { BotonesDePerfil } from "./ElegirQuienLaHace";
+import { botonDeFila, botonPrincipal, cabecera, caja, celda, etiqueta } from "./formatoIperc";
 import { ITEM_VACIO, type ItemForm } from "./itemsDeIperc";
 import ItemsEditor from "./ItemsEditor";
-import { Estado, Ventana } from "./PiezasIperc";
+import {
+  corregirEsNuevo,
+  marcarCorregirVisto,
+  marcarQuienLaHaceVisto,
+  quienLaHaceEsNuevo,
+} from "./novedadQuienLaHace";
+import { CeldaDeChips, Chip, Estado, Nuevo, Ventana } from "./PiezasIperc";
 import type { Ocultos } from "./queSeMuestra";
+import { asignados } from "./quienLaHace";
 import ReevaluarLineaBase from "./ReevaluarLineaBase";
 import { apiFetch } from "../../services/apiClient";
 
@@ -33,10 +35,13 @@ export interface LineaBase {
   usar_ultima?: boolean;
   /** Los riesgos y el EPP que no se le muestran a quien llena (#837). */
   ocultos?: Ocultos;
+  /** Los perfiles que hacen la tarea (#832); vacío = todos. */
+  perfiles?: string[];
 }
 
 function NuevaLineaBase({ onCerrar, onCreada }: { onCerrar: () => void; onCreada: () => void }) {
   const [form, setForm] = useState({ proceso_actividad: "", area_frente: "" });
+  const [perfiles, setPerfiles] = useState<string[]>([]);
   const [items, setItems] = useState<ItemForm[]>([{ ...ITEM_VACIO }]);
   const [guardando, setGuardando] = useState(false);
 
@@ -52,6 +57,7 @@ function NuevaLineaBase({ onCerrar, onCreada }: { onCerrar: () => void; onCreada
         body: JSON.stringify({
           proceso_actividad: form.proceso_actividad,
           area_frente: form.area_frente || undefined,
+          perfiles,
           items,
         }),
       });
@@ -65,30 +71,11 @@ function NuevaLineaBase({ onCerrar, onCreada }: { onCerrar: () => void; onCreada
   return (
     <Ventana titulo="Nueva línea base" onCerrar={onCerrar}>
       <form onSubmit={guardar} className="space-y-4">
+        <CamposDeTarea datos={form} onCambio={setForm} />
+
         <div className="space-y-1">
-          <label htmlFor="lineabase-proceso-actividad" className={etiqueta}>
-            Proceso/actividad
-          </label>
-          <input
-            id="lineabase-proceso-actividad"
-            type="text"
-            required
-            className={campo}
-            value={form.proceso_actividad}
-            onChange={(e) => setForm({ ...form, proceso_actividad: e.target.value })}
-          />
-        </div>
-        <div className="space-y-1">
-          <label htmlFor="lineabase-area-frente" className={etiqueta}>
-            Área/frente (opcional)
-          </label>
-          <input
-            id="lineabase-area-frente"
-            type="text"
-            className={campo}
-            value={form.area_frente}
-            onChange={(e) => setForm({ ...form, area_frente: e.target.value })}
-          />
+          <p className={etiqueta}>Asignar a</p>
+          <BotonesDePerfil perfiles={perfiles} onCambio={setPerfiles} />
         </div>
 
         <ItemsEditor items={items} setItems={setItems} />
@@ -106,17 +93,24 @@ function NuevaLineaBase({ onCerrar, onCreada }: { onCerrar: () => void; onCreada
 export default function LineasBase({
   lineasBase,
   puedeArmar,
+  puedeCorregir,
   puedeEliminar,
   onCambio,
 }: {
   lineasBase: readonly LineaBase[];
   /** Crear, re-evaluar, aprobar y rechazar. */
   puedeArmar: boolean;
+  /** Cambiar el nombre, el área y a quién se asigna una tarea que ya existe: SSOMA o el administrador. */
+  puedeCorregir: boolean;
   puedeEliminar: boolean;
   onCambio: () => void;
 }) {
   const [creando, setCreando] = useState(false);
   const [porReevaluar, setPorReevaluar] = useState<LineaBase | null>(null);
+  const [eligiendoQuien, setEligiendoQuien] = useState<LineaBase | null>(null);
+  const [quienEsNuevo, setQuienEsNuevo] = useState(quienLaHaceEsNuevo);
+  const [corrigiendo, setCorrigiendo] = useState<LineaBase | null>(null);
+  const [corregirNuevo, setCorregirNuevo] = useState(corregirEsNuevo);
 
   const cambiarEstado = async (id: number, estado: "aprobado" | "rechazado") => {
     const res = await apiFetch(`/api/erp/iperc/lineas-base/${id}/estado`, {
@@ -152,7 +146,22 @@ export default function LineasBase({
             <thead className="border-b border-slate-200 bg-slate-50">
               <tr>
                 <th className={cabecera}>Proceso/actividad</th>
-                <th className={cabecera}>Área/frente</th>
+                <th className={cabecera}>
+                  Área/frente
+                  {puedeCorregir && corregirNuevo && (
+                    <span className="ml-2 normal-case tracking-normal">
+                      <Nuevo />
+                    </span>
+                  )}
+                </th>
+                <th className={cabecera}>
+                  Asignado a
+                  {quienEsNuevo && (
+                    <span className="ml-2 normal-case tracking-normal">
+                      <Nuevo />
+                    </span>
+                  )}
+                </th>
                 <th className={cabecera}>Estado</th>
                 <th className={cabecera}>
                   <span className="sr-only">Acciones</span>
@@ -167,7 +176,44 @@ export default function LineasBase({
                   >
                     {lb.proceso_actividad}
                   </td>
-                  <td className={celda}>{lb.area_frente || "—"}</td>
+                  <td className={`${celda} max-w-xs whitespace-normal`}>
+                    <CeldaDeChips
+                      etiqueta={`Corregir: ${lb.proceso_actividad}`}
+                      onEditar={
+                        puedeCorregir
+                          ? () => {
+                              marcarCorregirVisto();
+                              setCorregirNuevo(corregirEsNuevo());
+                              setCorrigiendo(lb);
+                            }
+                          : undefined
+                      }
+                    >
+                      <Chip aspecto={aspectoDelArea(lb.area_frente)}>
+                        {lb.area_frente || "Sin área"}
+                      </Chip>
+                    </CeldaDeChips>
+                  </td>
+                  <td className={`${celda} max-w-sm whitespace-normal`}>
+                    <CeldaDeChips
+                      etiqueta={`Asignar: ${lb.proceso_actividad}`}
+                      onEditar={
+                        puedeCorregir
+                          ? () => {
+                              marcarQuienLaHaceVisto();
+                              setQuienEsNuevo(quienLaHaceEsNuevo());
+                              setEligiendoQuien(lb);
+                            }
+                          : undefined
+                      }
+                    >
+                      {asignados(lb.perfiles).map((p) => (
+                        <Chip key={p.id} aspecto={aspectoDelPerfil(p.id)}>
+                          {p.texto}
+                        </Chip>
+                      ))}
+                    </CeldaDeChips>
+                  </td>
                   <td className={celda}>
                     <Estado estado={lb.estado} />
                     {lb.por_reevaluar && (
@@ -235,6 +281,32 @@ export default function LineasBase({
           onCerrar={() => setCreando(false)}
           onCreada={() => {
             setCreando(false);
+            onCambio();
+          }}
+        />
+      )}
+      {corrigiendo && (
+        <CorregirTarea
+          lineaBaseId={corrigiendo.id}
+          actuales={{
+            proceso_actividad: corrigiendo.proceso_actividad,
+            area_frente: corrigiendo.area_frente ?? "",
+          }}
+          onCerrar={() => setCorrigiendo(null)}
+          onGuardado={() => {
+            setCorrigiendo(null);
+            onCambio();
+          }}
+        />
+      )}
+      {eligiendoQuien && (
+        <ElegirQuienLaHace
+          lineaBaseId={eligiendoQuien.id}
+          tarea={eligiendoQuien.proceso_actividad}
+          actuales={eligiendoQuien.perfiles ?? []}
+          onCerrar={() => setEligiendoQuien(null)}
+          onGuardado={() => {
+            setEligiendoQuien(null);
             onCambio();
           }}
         />

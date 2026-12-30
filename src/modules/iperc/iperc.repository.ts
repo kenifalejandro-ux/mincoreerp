@@ -4,6 +4,7 @@ import type { PoolClient } from "pg";
 import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pagination";
 import type {
   CrearIpercInput,
+  CorregirTareaInput,
   CrearLineaBaseInput,
   QueSeMuestraInput,
   ReevaluarLineaBaseInput,
@@ -187,7 +188,7 @@ export const IpercRepository = {
          i.origen, i.iniciado_en,
          i.lugar, i.clasificacion, i.pets, i.requiere_petar, i.orden_trabajo, i.equipos_usados,
          i.herramientas_usadas, i.materiales_usados, i.verificacion, i.verificacion_otros,
-         i.formato_version, lb.proceso_actividad AS linea_base_proceso,
+         i.formato_version, COALESCE(i.linea_base_proceso, lb.proceso_actividad) AS linea_base_proceso,
          i.observacion_supervisor, i.medida_correctiva, i.salida, i.salida_motivos, i.motivo_rechazo,
          (SELECT f.firmado_en FROM firmas_registros f
           WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
@@ -343,8 +344,9 @@ export const IpercRepository = {
     const iperc = await client.query(
       `INSERT INTO ipercs (tenant_id, tipo, area_frente, turno, equipo_id, linea_base_id, tarea_especifica, usuario_id,
          origen, iniciado_en, lugar, clasificacion, pets, requiere_petar, orden_trabajo, equipos_usados,
-         herramientas_usadas, materiales_usados, verificacion, verificacion_otros, formato_version)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21)
+         herramientas_usadas, materiales_usados, verificacion, verificacion_otros, formato_version, linea_base_proceso)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
+         (SELECT proceso_actividad FROM iperc_lineas_base WHERE tenant_id = $1 AND id = $6))
        RETURNING id, tipo, fecha, turno, area_frente, equipo_id, linea_base_id, tarea_especifica, usuario_id, estado,
          origen, lugar, clasificacion, pets, requiere_petar, orden_trabajo, equipos_usados, herramientas_usadas,
          materiales_usados, verificacion, verificacion_otros, formato_version, creado_en`,
@@ -593,7 +595,7 @@ export const IpercRepository = {
     const result = await client.query(
       `
       SELECT id, proceso_actividad, area_frente, estado, aprobado_por, aprobado_en, creado_por, creado_en, usar_ultima,
-        ocultos,
+        ocultos, perfiles,
         EXISTS (SELECT 1 FROM iperc_linea_base_items i
                  WHERE i.linea_base_id = iperc_lineas_base.id AND i.tenant_id = iperc_lineas_base.tenant_id
                    AND i.prob_inicial IS NULL) AS por_reevaluar,
@@ -609,17 +611,18 @@ export const IpercRepository = {
   },
 
   /** Las líneas base aprobadas con sus peligros, en una sola lectura: es lo que el celular necesita para llenar (y se
-   *  guarda para llenar sin señal). */
-  async lineasBaseParaLlenar(client: PoolClient, tenantId: string) {
+   *  guarda para llenar sin señal). Con `perfil`, solo las que hace ese perfil (#832). */
+  async lineasBaseParaLlenar(client: PoolClient, tenantId: string, perfil: string | null) {
     const bases = await client.query(
-      `SELECT id, proceso_actividad, area_frente, usar_ultima, ocultos, ocultos_en
+      `SELECT id, proceso_actividad, area_frente, usar_ultima, ocultos, ocultos_en, perfiles_en
          FROM iperc_lineas_base
         WHERE tenant_id = $1 AND estado = 'aprobado'
+          AND ($2::text IS NULL OR cardinality(perfiles) = 0 OR $2 = ANY(perfiles))
           AND NOT EXISTS (SELECT 1 FROM iperc_linea_base_items x
                            WHERE x.linea_base_id = iperc_lineas_base.id AND x.tenant_id = iperc_lineas_base.tenant_id
                              AND x.prob_inicial IS NULL)
         ORDER BY lower(proceso_actividad), id`,
-      [tenantId]
+      [tenantId, perfil]
     );
     const items = await client.query(
       `SELECT i.id, i.linea_base_id, i.etapa_actividad, i.peligro, i.riesgo, i.medidas_control,
@@ -644,6 +647,56 @@ export const IpercRepository = {
       `UPDATE iperc_lineas_base SET usar_ultima = $3 WHERE tenant_id = $1 AND id = $2
        RETURNING id, usar_ultima`,
       [tenantId, id, usar]
+    );
+    return r.rows[0] ?? null;
+  },
+
+  /** Corrige el nombre y el área de la tarea (#832). Los IPERC ya llenados conservan el nombre que tenían: los nuevos lo
+   *  guardan al crearse, y a los de antes de la 0254 se les fija aquí. Devuelve también lo anterior, para la auditoría. */
+  async corregirTarea(client: PoolClient, tenantId: string, id: number, data: CorregirTareaInput) {
+    const previa = await client.query<{ proceso_actividad: string; area_frente: string | null }>(
+      `SELECT proceso_actividad, area_frente FROM iperc_lineas_base WHERE tenant_id = $1 AND id = $2 FOR UPDATE`,
+      [tenantId, id]
+    );
+    if (previa.rows.length === 0) return null;
+    const antes = previa.rows[0];
+    if (antes.proceso_actividad !== data.proceso_actividad) {
+      await client.query(
+        `UPDATE ipercs SET linea_base_proceso = $3
+          WHERE tenant_id = $1 AND linea_base_id = $2 AND linea_base_proceso IS NULL`,
+        [tenantId, id, antes.proceso_actividad]
+      );
+    }
+    const r = await client.query<{
+      id: number;
+      proceso_actividad: string;
+      area_frente: string | null;
+    }>(
+      `UPDATE iperc_lineas_base SET proceso_actividad = $3, area_frente = $4
+        WHERE tenant_id = $1 AND id = $2
+        RETURNING id, proceso_actividad, area_frente`,
+      [tenantId, id, data.proceso_actividad, data.area_frente || null]
+    );
+    return { antes, fila: r.rows[0] };
+  },
+
+  /** Guarda qué perfiles hacen la tarea (#832). `perfiles_en` solo se mueve si la lista cambió de verdad. */
+  async cambiarQuienLaHace(client: PoolClient, tenantId: string, id: number, perfiles: string[]) {
+    const r = await client.query<{ id: number; perfiles: string[] }>(
+      `UPDATE iperc_lineas_base
+          SET perfiles = $3::text[],
+              perfiles_en = CASE WHEN perfiles IS DISTINCT FROM $3::text[] THEN now() ELSE perfiles_en END
+        WHERE tenant_id = $1 AND id = $2
+        RETURNING id, perfiles`,
+      [tenantId, id, perfiles]
+    );
+    return r.rows[0] ?? null;
+  },
+
+  async quienLaHace(client: PoolClient, tenantId: string, id: number) {
+    const r = await client.query<{ perfiles: string[]; perfiles_en: Date | null }>(
+      `SELECT perfiles, perfiles_en FROM iperc_lineas_base WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, id]
     );
     return r.rows[0] ?? null;
   },
@@ -733,10 +786,10 @@ export const IpercRepository = {
     data: CrearLineaBaseInput
   ) {
     const lineaBase = await client.query(
-      `INSERT INTO iperc_lineas_base (tenant_id, proceso_actividad, area_frente, creado_por)
-       VALUES ($1, $2, $3, $4)
-       RETURNING id, proceso_actividad, area_frente, estado, creado_por, creado_en`,
-      [tenantId, data.proceso_actividad, data.area_frente ?? null, creadoPor]
+      `INSERT INTO iperc_lineas_base (tenant_id, proceso_actividad, area_frente, creado_por, perfiles)
+       VALUES ($1, $2, $3, $4, $5::text[])
+       RETURNING id, proceso_actividad, area_frente, estado, creado_por, creado_en, perfiles`,
+      [tenantId, data.proceso_actividad, data.area_frente ?? null, creadoPor, data.perfiles]
     );
     const lineaBaseId = lineaBase.rows[0].id;
 
