@@ -109,31 +109,40 @@ async function llenarComoLider(page: Page) {
   await expect(d.getByText("Inicial MEDIO · 9")).toBeVisible();
   await expect(d.getByText("Residual BAJO · 21")).toBeVisible();
   // Con un peligro sin responder no se avanza.
+  // Un peligro por pantalla: sin tocarlo no se pasa al siguiente.
+  await expect(d.getByText("peligro 1 de 2")).toBeVisible();
   await d.getByRole("button", { name: "Comprendo y cumpliré: Caída de rocas" }).click();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
-  await expect(d.getByRole("alert")).toContainText("Falta un peligro por responder");
+  await expect(d.getByText("peligro 2 de 2")).toBeVisible();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("Toca «Comprendo y cumpliré»");
   await d.getByRole("button", { name: "Comprendo y cumpliré: Vía resbaladiza" }).click();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
 
-  // Verificaciones (riesgos críticos, EPP, orden y limpieza, herramientas y equipos): todas responden Sí o No; nada viene premarcado.
-  await expect(d.getByRole("heading", { name: "Verificaciones" })).toBeVisible();
-  await expect(d.getByText("0 de 39 respondidas")).toBeVisible();
-  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
-  await expect(d.getByRole("alert")).toContainText("Faltan 39 verificaciones por responder");
+  // Un bloque por pantalla, igual que el conductor: en riesgos críticos y EPP toca los que aplican.
+  const siguiente = () => d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("heading", { name: "Riesgos críticos" })).toBeVisible();
+  await siguiente();
+  await expect(d.getByRole("heading", { name: "Verificación del EPP" })).toBeVisible();
+  await d.getByRole("button", { name: "Casco" }).click();
+  await siguiente();
+  await expect(d.getByRole("heading", { name: "Orden y limpieza" })).toBeVisible();
+  await siguiente();
+  await expect(d.getByRole("alert")).toContainText("Faltan 5 verificaciones por responder");
   for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
-  // Un No también es una respuesta: queda registrado.
-  await d.getByRole("button", { name: "Arnés: No" }).click();
-  await expect(d.getByText("39 de 39 respondidas")).toBeVisible();
   // «Otros:» del papel es opcional: sin escribir cuál no hay Sí/No; al escribirlo, pide su respuesta.
   await expect(d.getByRole("button", { name: "Otros (Orden y limpieza): Sí" })).toHaveCount(0);
   await d.getByLabel("Otros (Orden y limpieza): escribe cuál").fill("Luz del pasadizo");
-  await expect(d.getByText("39 de 40 respondidas")).toBeVisible();
+  await siguiente();
+  await expect(d.getByRole("alert")).toContainText("Falta una verificación por responder");
   await d.getByRole("button", { name: "Otros (Orden y limpieza): No" }).click();
-  await expect(d.getByText("40 de 40 respondidas")).toBeVisible();
-  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await siguiente();
+  await expect(d.getByRole("heading", { name: "Herramientas y equipos" })).toBeVisible();
+  for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
+  await siguiente();
   await expect(d.getByRole("heading", { name: "Revisa y envía" })).toBeVisible();
   // El resumen avisa lo que quedó en No.
-  await expect(d.getByText("Verificación del EPP: Arnés · No")).toBeVisible();
+  await expect(d.getByText("Verificación del EPP: Casco")).toBeVisible();
   await expect(d.getByText("Orden y limpieza: Otros (Luz del pasadizo) · No")).toBeVisible();
 }
 
@@ -162,32 +171,39 @@ async function llenarComoConductor(page: Page, unidad = "") {
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
 
   // Los peligros se responden siempre, uno por uno.
+  // Un peligro por pantalla: sin tocarlo no se pasa al siguiente.
+  await expect(d.getByText("peligro 1 de 2")).toBeVisible();
   await d.getByRole("button", { name: "Comprendo y cumpliré: Caída de rocas" }).click();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
-  await expect(d.getByRole("alert")).toContainText("Falta un peligro por responder");
+  await expect(d.getByText("peligro 2 de 2")).toBeVisible();
+  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("alert")).toContainText("Toca «Comprendo y cumpliré»");
   await d.getByRole("button", { name: "Comprendo y cumpliré: Vía resbaladiza" }).click();
   await d.getByRole("button", { name: "Siguiente", exact: true }).click();
 
-  // Riesgos críticos y EPP: toca los que aplican y confirma los demás. Sin confirmar no se avanza.
-  await expect(d.getByRole("heading", { name: "Verificaciones" })).toBeVisible();
-  const riesgos = d.getByRole("region", { name: "Riesgos críticos" });
-  const epp = d.getByRole("region", { name: "Verificación del EPP" });
+  // Un bloque por pantalla. En riesgos críticos y EPP toca solo los que aplican y sigue: lo demás queda en No.
+  const siguiente = () => d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await expect(d.getByRole("heading", { name: "Riesgos críticos" })).toBeVisible();
+  await expect(d.getByRole("region", { name: "Verificación del EPP" })).toHaveCount(0);
   await expect(d.getByRole("button", { pressed: true })).toHaveCount(0);
-  await riesgos.getByRole("button", { name: "Operación de equipos móviles pesados" }).click();
-  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
-  await expect(d.getByRole("alert")).toContainText("Riesgos críticos");
-  await riesgos.getByRole("button", { name: /Los demás no aplican/ }).click();
-  await epp.getByRole("button", { name: "Casco" }).click();
-  await epp.getByRole("button", { name: "Lentes de seguridad" }).click();
-  await epp.getByRole("button", { name: /Los demás no aplican/ }).click();
+  await d.getByRole("button", { name: "Operación de equipos móviles pesados" }).click();
+  await siguiente();
+  await expect(d.getByRole("heading", { name: "Verificación del EPP" })).toBeVisible();
+  await d.getByRole("button", { name: "Casco" }).click();
+  await d.getByRole("button", { name: "Lentes de seguridad" }).click();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
+  await siguiente();
 
-  // Orden y limpieza, herramientas y equipos: Sí o No, como están hoy.
-  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
-  await expect(d.getByRole("alert")).toContainText("Faltan 8 verificaciones por responder");
+  // Orden y limpieza, herramientas y equipos: Sí o No, cada uno en su pantalla.
+  await expect(d.getByRole("heading", { name: "Orden y limpieza" })).toBeVisible();
+  await siguiente();
+  await expect(d.getByRole("alert")).toContainText("Faltan 5 verificaciones por responder");
   for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
   await d.getByRole("button", { name: "Tachos de basura: No" }).click();
-  await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+  await siguiente();
+  await expect(d.getByRole("heading", { name: "Herramientas y equipos" })).toBeVisible();
+  for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
+  await siguiente();
 
   await expect(d.getByRole("heading", { name: "Revisa y envía" })).toBeVisible();
   await expect(d.getByText("Verificación del EPP: Casco, Lentes de seguridad")).toBeVisible();
@@ -489,14 +505,22 @@ test("si la tarea requiere PETAR, la verificación pide también cuáles de los 
       .click();
     await d.getByRole("button", { name: "Siguiente", exact: true }).click();
     await d.getByRole("button", { name: "Comprendo y cumpliré: Caída de rocas" }).click();
+    await d.getByRole("button", { name: "Siguiente", exact: true }).click();
     await d.getByRole("button", { name: "Comprendo y cumpliré: Vía resbaladiza" }).click();
     await d.getByRole("button", { name: "Siguiente", exact: true }).click();
 
-    await d.getByRole("button", { name: "Ninguno aplica: Riesgos críticos" }).click();
-    await d.getByRole("button", { name: "Ninguno aplica: Verificación del EPP" }).click();
-    await d.getByRole("button", { name: "Siguiente", exact: true }).click();
-    // 8 de siempre + 8 de PETAR (su «Otros:» es opcional)
-    await expect(d.getByRole("alert")).toContainText("Faltan 16 verificaciones por responder");
+    // Riesgos críticos y EPP sin tocar nada; luego orden y limpieza, herramientas y PETAR, uno por pantalla.
+    const siguiente = () => d.getByRole("button", { name: "Siguiente", exact: true }).click();
+    await siguiente();
+    await siguiente();
+    for (const bloque of ["Orden y limpieza", "Herramientas y equipos"]) {
+      await expect(d.getByRole("heading", { name: bloque })).toBeVisible();
+      for (const boton of await d.getByRole("button", { name: /: Sí$/ }).all()) await boton.click();
+      await siguiente();
+    }
+    await siguiente();
+    // 8 de PETAR (su «Otros:» es opcional)
+    await expect(d.getByRole("alert")).toContainText("Faltan 8 verificaciones por responder");
     await expect(
       d.getByRole("region", { name: "PETAR requerido" }).getByRole("listitem")
     ).toHaveCount(9);
@@ -504,7 +528,7 @@ test("si la tarea requiere PETAR, la verificación pide también cuáles de los 
     // El «Otros:» de PETAR también es opcional y se escribe: queda guardado con su texto.
     await d.getByLabel("Otros (PETAR requerido): escribe cuál").fill("Trabajo en techo");
     await d.getByRole("button", { name: "Otros (PETAR requerido): Sí" }).click();
-    await d.getByRole("button", { name: "Siguiente", exact: true }).click();
+    await siguiente();
     await d.getByRole("button", { name: "Enviar IPERC" }).click();
     await expect(d.getByRole("heading", { name: "IPERC enviado" })).toBeVisible({
       timeout: 20_000,

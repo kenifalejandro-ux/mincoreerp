@@ -47,7 +47,7 @@ async function empresaConFormato(page: Page, request: Parameters<typeof crearEmp
 async function llenar(page: Page, activo: string, frenos: "bien" | "malo") {
   await abrirChecklist(page);
   await llenarDatos(page, activo);
-  await responder(page, "Frenos", frenos === "bien" ? "OK" : "Malo");
+  await responder(page, "Frenos", frenos === "bien" ? "Bien" : "Malo");
   if (frenos === "malo") await adjuntarFoto(page, "Frenos");
   await revisarYEnviar(page);
   await expect(checklist(page).getByRole("heading", { name: "Checklist enviado" })).toBeVisible({
@@ -246,7 +246,7 @@ test("«Hacer otro checklist» queda colapsado y solo se ofrece a la vista si ca
       await f.getByRole("option", { name: placa }).click();
     }
     await f.getByRole("button", { name: "Empezar", exact: true }).click();
-    await responder(pagina, "Frenos", "OK");
+    await responder(pagina, "Frenos", "Bien");
     await revisarYEnviar(pagina);
     await expect(f.getByRole("heading", { name: "Checklist enviado" })).toBeVisible({
       timeout: 20_000,

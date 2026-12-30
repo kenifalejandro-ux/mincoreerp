@@ -25,6 +25,7 @@ import {
 import IpercPorPasos from "./IpercPorPasos";
 import { firmantesEsNuevo, marcarFirmantesVistos } from "./novedadFirmantes";
 import { marcarSalidaVista, salidaEsNueva } from "./novedadSalida";
+import { useReglasDeSalida } from "./useReglasDeSalida";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
@@ -65,6 +66,8 @@ export default function IpercCelular() {
   const puedeFirmar = tieneModulo(usuario, "firmas");
   const rol = usuario?.rol;
   const usuarioId = usuario?.id;
+  // Las reglas de salida de la empresa (#817): quedan en el teléfono para decirlo también sin señal.
+  const { reglas } = useReglasDeSalida();
   const [tareas, setTareas] = useState<TareaParaLlenar[] | null>(null);
   const [mis, setMis] = useState<IpercDeLaPersona[] | null>(null);
   // Los IPERC de los compañeros que esperan MI firma.
@@ -379,6 +382,7 @@ export default function IpercCelular() {
       {abierto && tareas && (
         <IpercPorPasos
           tareas={tareas}
+          reglas={reglas ?? undefined}
           correccion={correccion ?? undefined}
           onCerrar={cerrarLlenado}
           onTerminado={() => {

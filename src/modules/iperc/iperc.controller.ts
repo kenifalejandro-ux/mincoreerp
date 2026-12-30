@@ -12,7 +12,9 @@ import {
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
+import { guardarReglasDeSalida, leerReglasDeSalida } from "./iperc.reglas";
 import type {
+  ReglasDeSalidaInput,
   CrearIpercInput,
   CambiarEstadoIpercInput,
   CambiarEstadoLineaBaseInput,
@@ -92,6 +94,30 @@ export const IpercController = {
   },
 
   /** Los IPERC de conductores que esperan la respuesta de quien consulta para empezar, o que no pueden salir (#803). */
+  async reglasDeSalida(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const reglas = await withTenant(tenantId, (client) => leerReglasDeSalida(client, tenantId));
+    res.json({ reglas });
+  },
+
+  async guardarReglasDeSalida(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const data = req.validatedBody as ReglasDeSalidaInput;
+    const reglas = await withTenant(tenantId, (client) =>
+      guardarReglasDeSalida(client, tenantId, req.usuario!.id, data.reglas)
+    );
+    await registrarAuditoria({
+      accion: "iperc.reglas_salida",
+      tenantId,
+      usuarioId: req.usuario!.id,
+      detalle: { reglas },
+      contexto: contextoAuditoriaModulo(req),
+    });
+    // Los celulares abiertos las releen en el momento.
+    await publicarEventoTenant(tenantId, "iperc.reglas_salida_cambiadas", {});
+    res.json({ reglas });
+  },
+
   async porResponder(req: Request, res: Response) {
     const tenantId = getTenantId(req);
     const data = await withTenant(tenantId, async (client) =>

@@ -5,7 +5,8 @@
 // Los peligros y controles salen de la línea base que el supervisor aprobó: la persona no los escribe ni se le marcan.
 // Se llena también SIN señal: la línea base viaja guardada en el teléfono, el `cliente_uuid` se fija al abrir y el POST
 // entra a la cola (apiFetch responde 202). La firma se pide al enviar; sin señal queda pendiente en «Mis IPERC».
-// Cada perfil llena lo suyo: el conductor de mina tiene un llenado corto (ver llenadoConductor.ts); el líder, el completo.
+// Cada perfil llena lo suyo (el conductor no ve PETS, orden de trabajo ni materiales). Para todos, un peligro por pantalla
+// y un bloque de verificaciones por pantalla (ver llenadoPorBloques.ts).
 import { ArrowLeft, Check, X } from "lucide-react";
 import { useState } from "react";
 
@@ -15,17 +16,14 @@ import { RiesgoInicialYResidual } from "./EvaluacionDeRiesgo";
 import {
   CLASIFICACIONES,
   NOMBRE_DE_CLASIFICACION,
-  faltanPorVerificar,
   MAX_TEXTO_OTROS,
   gruposAResponder,
-  totalPorVerificar,
   type OtrosTextos,
   type Verificacion,
 } from "./formatoSic013";
 import {
   DATOS_VACIOS,
   cuerpoDelIperc,
-  faltanPorResponder,
   puedeEnviarIperc,
   type Comprendidos,
   type Correccion,
@@ -34,14 +32,14 @@ import {
 } from "./ipercCelular";
 import {
   confirmarLosDemas,
-  grupoSinConfirmar,
+  faltanEnElGrupo,
   indicacionDelGrupo,
   llenadoCortoEsNuevo,
   losQueAplican,
   marcarLlenadoCortoVisto,
   tocarConcepto,
-} from "./llenadoConductor";
-import { calcularSalida } from "./salida";
+} from "./llenadoPorBloques";
+import { calcularSalida, type ReglasDeSalida } from "./salida";
 import TocarLosQueAplican from "./TocarLosQueAplican";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
@@ -63,11 +61,14 @@ const INDICACION_SI_NO =
 
 export default function IpercPorPasos({
   tareas,
+  reglas,
   correccion,
   onCerrar,
   onTerminado,
 }: {
   tareas: TareaParaLlenar[];
+  /** Lo que la empresa cambió de cuándo se sale (#817); sin ellas, lo de fábrica. */
+  reglas?: ReglasDeSalida;
   /** Se corrige un IPERC anterior: sale con sus respuestas, menos los peligros y la firma (#803). */
   correccion?: Correccion;
   onCerrar: () => void;
@@ -93,6 +94,8 @@ export default function IpercPorPasos({
   const [verificacion, setVerificacion] = useState<Verificacion>(correccion?.verificacion ?? {});
   // Lo escrito en las líneas «Otros:» del formato (grupo → texto).
   const [otros, setOtros] = useState<OtrosTextos>(correccion?.otros ?? {});
+  // En «peligros» y en «verificacion», cuál está en pantalla: uno a la vez.
+  const [bloque, setBloque] = useState(0);
   const [problema, setProblema] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [enviado, setEnviado] = useState<{ id: number | null; enCola: boolean } | null>(null);
@@ -103,9 +106,26 @@ export default function IpercPorPasos({
   const [iniciadoEn] = useState(() => new Date().toISOString());
 
   const tarea = tareas.find((t) => t.id === tareaId) ?? null;
-  const progreso = ORDEN.indexOf(paso);
+  const grupos = gruposAResponder(datos.requierePetar);
+  const enPantalla = grupos[Math.min(bloque, grupos.length - 1)];
+  // La barra de avance: cada peligro y cada bloque de verificaciones es una pantalla.
+  const peligro = tarea?.items[bloque];
+  const dePeligros = Math.max(1, tarea?.items.length ?? 1);
+  const pantallas: Record<Paso, number> = {
+    tarea: 1,
+    datos: 1,
+    peligros: dePeligros,
+    verificacion: grupos.length,
+    revisar: 1,
+    enviado: 1,
+  };
+  const enEstePaso = paso === "peligros" || paso === "verificacion" ? bloque : 0;
+  const progreso = ORDEN.slice(0, ORDEN.indexOf(paso)).reduce(
+    (suma, p) => suma + pantallas[p],
+    enEstePaso
+  );
   // Lo que el conductor lee al enviar: con las mismas reglas del servidor, para que salga también sin señal.
-  const resultado = calcularSalida(verificacion, datos.requierePetar, tarea?.items ?? []);
+  const resultado = calcularSalida(verificacion, datos.requierePetar, tarea?.items ?? [], reglas);
   const aviso = esConductor
     ? avisoDeSalida(
         {
@@ -118,10 +138,8 @@ export default function IpercPorPasos({
         String
       )
     : null;
-  // Los grupos que se responden Sí o No uno por uno: para el conductor, los que no son de «tocar los que aplican».
-  const gruposSiNo = gruposAResponder(datos.requierePetar).filter(
-    (g) => !esConductor || !indicacionDelGrupo(g.id)
-  );
+  // Los grupos que se responden Sí o No uno por uno: los que no son de «tocar los que aplican».
+  const gruposSiNo = grupos.filter((g) => !indicacionDelGrupo(g.id));
 
   const elegirTarea = (id: number) => {
     const t = tareas.find((x) => x.id === id);
@@ -167,43 +185,48 @@ export default function IpercPorPasos({
             : "Responde si además del PETS requiere PETAR."
         );
       }
+      setBloque(0);
       return setPaso("peligros");
     }
     if (paso === "peligros") {
-      const faltan = tarea ? faltanPorResponder(tarea, comprendidos) : 0;
-      if (faltan > 0) {
-        return setProblema(
-          faltan === 1
-            ? "Falta un peligro por responder."
-            : `Faltan ${faltan} peligros por responder.`
-        );
+      if (peligro && comprendidos[peligro.id] !== true) {
+        return setProblema("Toca «Comprendo y cumpliré» para seguir.");
       }
+      if (bloque < dePeligros - 1) return setBloque(bloque + 1);
+      setBloque(0);
       return setPaso("verificacion");
     }
     if (paso === "verificacion") {
-      const sinConfirmar = esConductor ? grupoSinConfirmar(verificacion) : undefined;
-      if (sinConfirmar) {
-        return setProblema(
-          `En «${sinConfirmar.titulo}», toca los que aplican y confirma los demás.`
-        );
+      // En los bloques de tocar, «Siguiente» guarda como No lo que no tocó; en los demás faltan sus Sí o No.
+      if (indicacionDelGrupo(enPantalla.id)) {
+        marcarLlenadoCortoVisto();
+        setVerificacion((v) => confirmarLosDemas(v, enPantalla));
+      } else {
+        const faltan = faltanEnElGrupo(verificacion, enPantalla, otros);
+        if (faltan > 0) {
+          return setProblema(
+            faltan === 1
+              ? "Falta una verificación por responder."
+              : `Faltan ${faltan} verificaciones por responder.`
+          );
+        }
       }
-      const faltan = faltanPorVerificar(verificacion, datos.requierePetar, otros);
-      if (faltan > 0) {
-        return setProblema(
-          faltan === 1
-            ? "Falta una verificación por responder."
-            : `Faltan ${faltan} verificaciones por responder.`
-        );
-      }
+      if (bloque < grupos.length - 1) return setBloque(bloque + 1);
       return setPaso("revisar");
     }
   };
 
   const atras = () => {
     setProblema(null);
-    if (paso === "revisar") setPaso("verificacion");
-    else if (paso === "verificacion") setPaso("peligros");
-    else if (paso === "peligros") setPaso("datos");
+    if (paso === "revisar") {
+      setBloque(grupos.length - 1);
+      setPaso("verificacion");
+    } else if ((paso === "peligros" || paso === "verificacion") && bloque > 0) {
+      setBloque(bloque - 1);
+    } else if (paso === "verificacion") {
+      setBloque(dePeligros - 1);
+      setPaso("peligros");
+    } else if (paso === "peligros") setPaso("datos");
     else if (paso === "datos") setPaso("tarea");
   };
 
@@ -266,15 +289,16 @@ export default function IpercPorPasos({
         </button>
       </header>
       <div className="flex gap-1 px-4 pt-3" aria-hidden>
-        {ORDEN.map((p, i) => (
+        {Array.from({ length: ORDEN.reduce((suma, p) => suma + pantallas[p], 0) }, (_, i) => (
           <i
-            key={p}
+            key={i}
             className={`h-1.5 flex-1 rounded-full ${i <= progreso ? "bg-[#BADC1E]" : "bg-slate-200"}`}
           />
         ))}
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
+      {/* La clave hace que cada pantalla empiece arriba. */}
+      <div key={`${paso}-${bloque}`} className="flex-1 space-y-4 overflow-y-auto px-4 py-4">
         {paso === "tarea" && (
           <>
             <p className={etiqueta}>FOR-SIG-SIC-013 · IPERC continuo</p>
@@ -425,130 +449,114 @@ export default function IpercPorPasos({
           </>
         )}
 
-        {paso === "peligros" && tarea && (
+        {paso === "peligros" && tarea && peligro && (
           <>
             <p className={etiqueta}>
-              {tarea.proceso_actividad} ·{" "}
-              {tarea.items.length - faltanPorResponder(tarea, comprendidos)} de {tarea.items.length}{" "}
-              respondidos
+              {tarea.proceso_actividad} · peligro {bloque + 1} de {tarea.items.length}
             </p>
             <h2 className="text-xl font-bold">Peligros y medidas de control</h2>
-            <ul className="space-y-3">
-              {tarea.items.map((p) => (
-                <li key={p.id} className="space-y-2 rounded-2xl border border-slate-200 p-4">
-                  <p className="text-xs font-bold uppercase text-slate-500">{p.etapa_actividad}</p>
-                  <b className="block text-base">{p.peligro}</b>
-                  <p className="text-sm text-slate-600">Riesgo: {p.riesgo}</p>
-                  <RiesgoInicialYResidual
-                    banda_inicial={p.banda_inicial}
-                    ranking_inicial={p.ranking_inicial}
-                    banda_residual={p.banda_residual}
-                    ranking_residual={p.ranking_residual}
-                  />
-                  <p className="text-sm">
-                    <span className="font-semibold">Control:</span> {p.medidas_control}
-                  </p>
-                  <button
-                    type="button"
-                    aria-pressed={comprendidos[p.id] === true}
-                    aria-label={`Comprendo y cumpliré: ${p.peligro}`}
-                    onClick={() => setComprendidos((c) => ({ ...c, [p.id]: !(c[p.id] === true) }))}
-                    className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl border-2 text-base font-bold ${
-                      comprendidos[p.id] === true
-                        ? "border-[#BADC1E] bg-[#BADC1E] text-[#0A1014]"
-                        : "border-slate-300 bg-white text-slate-700"
-                    }`}
-                  >
-                    {comprendidos[p.id] === true && <Check size={18} aria-hidden />}
-                    Comprendo y cumpliré
-                  </button>
-                </li>
-              ))}
-            </ul>
+            <div className="space-y-2 rounded-2xl border border-slate-200 p-4">
+              <p className="text-xs font-bold uppercase text-slate-500">
+                {peligro.etapa_actividad}
+              </p>
+              <b className="block text-base">{peligro.peligro}</b>
+              <p className="text-sm text-slate-600">Riesgo: {peligro.riesgo}</p>
+              <RiesgoInicialYResidual
+                banda_inicial={peligro.banda_inicial}
+                ranking_inicial={peligro.ranking_inicial}
+                banda_residual={peligro.banda_residual}
+                ranking_residual={peligro.ranking_residual}
+              />
+              <p className="text-sm">
+                <span className="font-semibold">Control:</span> {peligro.medidas_control}
+              </p>
+              <button
+                type="button"
+                aria-pressed={comprendidos[peligro.id] === true}
+                aria-label={`Comprendo y cumpliré: ${peligro.peligro}`}
+                onClick={() =>
+                  setComprendidos((c) => ({ ...c, [peligro.id]: !(c[peligro.id] === true) }))
+                }
+                className={`flex min-h-[52px] w-full items-center justify-center gap-2 rounded-xl border-2 text-base font-bold ${
+                  comprendidos[peligro.id] === true
+                    ? "border-[#BADC1E] bg-[#BADC1E] text-[#0A1014]"
+                    : "border-slate-300 bg-white text-slate-700"
+                }`}
+              >
+                {comprendidos[peligro.id] === true && <Check size={18} aria-hidden />}
+                Comprendo y cumpliré
+              </button>
+            </div>
           </>
         )}
 
         {paso === "verificacion" && (
           <>
-            {!esConductor && (
-              <p className={etiqueta}>
-                {totalPorVerificar(datos.requierePetar, otros) -
-                  faltanPorVerificar(verificacion, datos.requierePetar, otros)}{" "}
-                de {totalPorVerificar(datos.requierePetar, otros)} respondidas
-              </p>
-            )}
             <h2 className="flex items-center text-xl font-bold">
-              Verificaciones
-              {esConductor && esNuevo && (
+              {enPantalla.titulo}
+              {esNuevo && (
                 <span className="ml-1.5 rounded-full bg-sky-500 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
                   Nuevo
                 </span>
               )}
             </h2>
-            {!esConductor && <p className="text-sm text-slate-600">{INDICACION_SI_NO}</p>}
-            {esConductor &&
-              gruposAResponder(datos.requierePetar)
-                .filter((g) => indicacionDelGrupo(g.id))
-                .map((g) => (
-                  <TocarLosQueAplican
-                    key={g.id}
-                    grupo={g}
-                    verificacion={verificacion}
-                    onTocar={(id) => setVerificacion((v) => tocarConcepto(v, g, id))}
-                    onConfirmar={() => {
-                      marcarLlenadoCortoVisto();
-                      setVerificacion((v) => confirmarLosDemas(v, g));
-                    }}
-                  />
-                ))}
-            {esConductor && <p className="text-sm text-slate-600">{INDICACION_SI_NO}</p>}
-            {gruposSiNo.map((g) => (
-              <section key={g.id} aria-label={g.titulo} className="space-y-2">
-                <h3 className="text-sm font-bold uppercase text-slate-500">{g.titulo}</h3>
-                <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
-                  {g.conceptos.map((c) => {
-                    // «Otros:» del papel: se escribe cuál es; sin texto no hay Sí/No (es opcional).
-                    const escrito = c.abierto ? (otros[g.id] ?? "").trim() !== "" : true;
-                    const nombre = c.abierto ? `Otros (${g.titulo})` : c.texto;
-                    return (
-                      <li key={c.id} className="flex items-center gap-3 px-3 py-2">
-                        {c.abierto ? (
-                          <input
-                            type="text"
-                            aria-label={`Otros (${g.titulo}): escribe cuál`}
-                            placeholder="Otros: escribe cuál (opcional)"
-                            maxLength={MAX_TEXTO_OTROS}
-                            className={`${campo} flex-1`}
-                            value={otros[g.id] ?? ""}
-                            onChange={(e) => escribirOtros(g.id, e.target.value)}
-                          />
-                        ) : (
-                          <span className="flex-1 text-base">{c.texto}</span>
-                        )}
-                        {escrito && (
-                          <div className="flex gap-2" role="group" aria-label={nombre}>
-                            <BotonSiNo
-                              aria={`${nombre}: Sí`}
-                              marcado={verificacion[g.id]?.[c.id] === true}
-                              onClick={() => responderVerificacion(g.id, c.id, true)}
-                            >
-                              Sí
-                            </BotonSiNo>
-                            <BotonSiNo
-                              aria={`${nombre}: No`}
-                              marcado={verificacion[g.id]?.[c.id] === false}
-                              onClick={() => responderVerificacion(g.id, c.id, false)}
-                            >
-                              No
-                            </BotonSiNo>
-                          </div>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-            ))}
+            {indicacionDelGrupo(enPantalla.id) ? (
+              <TocarLosQueAplican
+                grupo={enPantalla}
+                verificacion={verificacion}
+                onTocar={(id) => setVerificacion((v) => tocarConcepto(v, enPantalla, id))}
+              />
+            ) : (
+              <p className="text-sm text-slate-600">{INDICACION_SI_NO}</p>
+            )}
+            {gruposSiNo
+              .filter((g) => g.id === enPantalla.id)
+              .map((g) => (
+                <section key={g.id} aria-label={g.titulo} className="space-y-2">
+                  <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200">
+                    {g.conceptos.map((c) => {
+                      // «Otros:» del papel: se escribe cuál es; sin texto no hay Sí/No (es opcional).
+                      const escrito = c.abierto ? (otros[g.id] ?? "").trim() !== "" : true;
+                      const nombre = c.abierto ? `Otros (${g.titulo})` : c.texto;
+                      return (
+                        <li key={c.id} className="flex items-center gap-3 px-3 py-2">
+                          {c.abierto ? (
+                            <input
+                              type="text"
+                              aria-label={`Otros (${g.titulo}): escribe cuál`}
+                              placeholder="Otros: escribe cuál (opcional)"
+                              maxLength={MAX_TEXTO_OTROS}
+                              className={`${campo} flex-1`}
+                              value={otros[g.id] ?? ""}
+                              onChange={(e) => escribirOtros(g.id, e.target.value)}
+                            />
+                          ) : (
+                            <span className="flex-1 text-base">{c.texto}</span>
+                          )}
+                          {escrito && (
+                            <div className="flex gap-2" role="group" aria-label={nombre}>
+                              <BotonSiNo
+                                aria={`${nombre}: Sí`}
+                                marcado={verificacion[g.id]?.[c.id] === true}
+                                onClick={() => responderVerificacion(g.id, c.id, true)}
+                              >
+                                Sí
+                              </BotonSiNo>
+                              <BotonSiNo
+                                aria={`${nombre}: No`}
+                                marcado={verificacion[g.id]?.[c.id] === false}
+                                onClick={() => responderVerificacion(g.id, c.id, false)}
+                              >
+                                No
+                              </BotonSiNo>
+                            </div>
+                          )}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </section>
+              ))}
           </>
         )}
 
@@ -569,17 +577,16 @@ export default function IpercPorPasos({
               {esConductor && datos.equipos.trim() && (
                 <p className="text-sm text-slate-600">Unidad: {datos.equipos.trim()}</p>
               )}
-              {esConductor &&
-                gruposAResponder(datos.requierePetar)
-                  .filter((g) => indicacionDelGrupo(g.id))
-                  .map((g) => (
-                    <p key={g.id} className="text-sm text-slate-600">
-                      {g.titulo}:{" "}
-                      {losQueAplican(verificacion, g)
-                        .map((c) => c.texto)
-                        .join(", ") || "ninguno aplica"}
-                    </p>
-                  ))}
+              {grupos
+                .filter((g) => indicacionDelGrupo(g.id))
+                .map((g) => (
+                  <p key={g.id} className="text-sm text-slate-600">
+                    {g.titulo}:{" "}
+                    {losQueAplican(verificacion, g)
+                      .map((c) => c.texto)
+                      .join(", ") || "ninguno aplica"}
+                  </p>
+                ))}
               {gruposSiNo.flatMap((g) =>
                 g.id === "petar"
                   ? []

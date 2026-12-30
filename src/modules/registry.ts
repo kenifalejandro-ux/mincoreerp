@@ -1021,9 +1021,15 @@ export const MODULOS: ModuloDefinicion[] = [
         pk: "serial",
         fks: { iperc_id: "ipercs", usuario_id: "usuarios", agregado_por: "usuarios" },
       },
+      {
+        // Cuándo el conductor sale, espera o no sale en esta empresa (#817): sin ella, un restore volvería a lo de fábrica.
+        nombre: "iperc_reglas_salida",
+        pk: "serial",
+        fks: { actualizado_por: "usuarios" },
+      },
     ],
     // iperc_linea_base_items e iperc_items cascadean desde su padre; iperc_firmantes no, por eso va aquí.
-    raices: ["iperc_lineas_base", "ipercs", "iperc_firmantes"],
+    raices: ["iperc_lineas_base", "ipercs", "iperc_firmantes", "iperc_reglas_salida"],
     // Ídem: se cuentan los IPERC, no las líneas base (que son el catálogo
     // de riesgos aprobado, deliberadamente acotado).
     cuota: { tabla: "ipercs", porDefecto: 200_000 },

@@ -69,6 +69,64 @@ describe("calcularSalida", () => {
   });
 });
 
+describe("las reglas de salida de cada empresa (#817)", () => {
+  const items = servidor.CATALOGO_DE_SALIDA.flatMap((g) => g.items);
+  const fijos = items.filter((i) => i.fijo);
+  const ALTO = [{ peligro: "Talud inestable", banda_residual: "A" }];
+  const MEDIO = [{ peligro: "Polvo", banda_residual: "M" }];
+  const PESADOS = { riesgos_criticos: { equipos_moviles_pesados: true } };
+
+  it("el celular tiene el mismo catálogo y responde lo mismo con cualquier regla", () => {
+    expect(cliente.CATALOGO_DE_SALIDA).toEqual(servidor.CATALOGO_DE_SALIDA);
+    for (const item of items) {
+      for (const resultado of servidor.SALIDAS) {
+        const reglas = { [item.clave]: resultado };
+        const todoMal = Object.fromEntries(
+          GRUPOS_SIEMPRE.map((g) => [
+            g.id,
+            Object.fromEntries(g.conceptos.map((c) => [c.id, g.id === "riesgos_criticos"])),
+          ])
+        );
+        const args = [todoMal, true, MEDIO, reglas] as const;
+        expect(cliente.calcularSalida(...args)).toEqual(servidor.calcularSalida(...args));
+      }
+    }
+  });
+
+  it("los tres fijos son los decididos y ninguna empresa los cambia", () => {
+    expect(fijos.map((i) => [i.clave, i.deFabrica])).toEqual([
+      ["residual.A", "no_sale"],
+      ["herramientas_equipos.en_perfecto_estado", "no_sale"],
+      ["riesgos_criticos.equipos_moviles_pesados", "sale"],
+    ]);
+    const aflojar = Object.fromEntries(fijos.map((i) => [i.clave, "sale" as const]));
+    expect(servidor.calcularSalida(BIEN, false, ALTO, aflojar).salida).toBe("no_sale");
+    const apretar = { "riesgos_criticos.equipos_moviles_pesados": "no_sale" as const };
+    expect(servidor.calcularSalida(PESADOS, false, BAJO, apretar).salida).toBe("sale");
+    expect(servidor.soloLoCambiado({ ...aflojar, ...apretar })).toEqual({});
+  });
+
+  it("lo que la empresa cambia manda, y lo demás queda como de fábrica", () => {
+    const reglas = {
+      "epp.casco": "no_sale" as const,
+      "riesgos_criticos.trabajos_altura": "sale" as const,
+      "residual.M": "espera" as const,
+    };
+    const sinCasco = { epp: { casco: false, arnes: false } };
+    expect(servidor.calcularSalida(sinCasco, false, BAJO, reglas)).toEqual({
+      salida: "no_sale",
+      motivos: ["Sin EPP: Casco"],
+    });
+    const altura = { riesgos_criticos: { trabajos_altura: true, rayos: true } };
+    expect(servidor.calcularSalida(altura, false, MEDIO, reglas)).toEqual({
+      salida: "espera",
+      motivos: ["Riesgo residual MEDIO: Polvo", "Rayos (tormentas eléctricas)"],
+    });
+    // Sin haber respondido el EPP no se le achaca nada.
+    expect(servidor.calcularSalida({}, false, BAJO, reglas).salida).toBe("sale");
+  });
+});
+
 describe("avisoDeSalida", () => {
   const FIRMADO = "2026-12-28T12:00:00Z";
   const base = { estado: "borrador" as const, firmada_en: FIRMADO, salida: "sale" as const };

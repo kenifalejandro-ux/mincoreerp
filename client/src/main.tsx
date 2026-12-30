@@ -4,6 +4,8 @@
 // React monte, o los errores que ocurren durante el arranque no se capturan.
 // Mismo criterio que server.ts en el backend.
 import "./config/sentry";
+// Antes que la app: sin https (celular por la red local) falta `crypto.randomUUID` y no se puede registrar.
+import "./config/uuidSinHttps";
 
 import React, { lazy, Suspense } from "react";
 import { createRoot } from "react-dom/client";
