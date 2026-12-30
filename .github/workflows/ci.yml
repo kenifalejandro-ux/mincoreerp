@@ -128,7 +128,7 @@ jobs:
       - name: Instalar dependencias
         run: npm ci
         env:
-          # Ver el comentario del mismo paso en e2e-tests.
+          # Ver el comentario del mismo paso en e2e.
           REDISMS_DISABLE_POSTINSTALL: 1
 
       # AVISA, no frena: un aviso nuevo de una dependencia (que sale cualquier día) no tiene
@@ -226,33 +226,65 @@ jobs:
         working-directory: client
         run: npm run build
 
+  # Qué e2e corren y en cuántas máquinas (la regla está en scripts/e2eSeleccion.ts):
+  # en un PR, los de lo que el PR toca; en main, todos, porque de ese verde
+  # depende el despliegue; de noche y a pedido, todos en los 3 navegadores.
+  # Qué eligió y por qué queda en el resumen de la corrida.
+  #
+  # Va fuera del contenedor de Playwright a propósito: ahí git no reconoce el
+  # repositorio (es de otro usuario) y no puede comparar contra la rama base.
+  e2e-plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      partes: ${{ steps.plan.outputs.partes }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Historial completo: compara contra la rama base del PR.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependencias
+        run: npm ci
+        env:
+          # Ver el comentario del mismo paso en e2e.
+          REDISMS_DISABLE_POSTINSTALL: 1
+
+      - name: Elegir los e2e
+        id: plan
+        run: npx tsx scripts/e2ePlan.ts "origin/${BASE_REF:-main}"
+        env:
+          BASE_REF: ${{ github.base_ref }}
+
   # El "E2E" del flujo Lint => Test => Build => E2E => Deploy — la simulación
   # real de un usuario en el navegador, contra el sistema completo (Express +
   # build de React + Postgres + Redis), no un mock.
   #
   # Corre EN PARALELO con backend y frontend, no después: tiene su propia base
   # y su propio build, no usa nada que esos jobs produzcan, y esperarlos
-  # sumaba sus ~11 min al tiempo total del CI. El deploy no cambia: CD solo
-  # arranca si el workflow "CI" completo (workflow_run) termina en success, y
-  # eso incluye este job. Si backend o frontend fallan, este igual corre: se
-  # gastan minutos, pero el repo es público y no cuestan.
-  e2e-tests:
-    # En PR y en main es un solo job, «e2e-tests». De noche y a pedido son tres, uno por navegador, en
-    # paralelo: los tres juntos no cabían en el tope y la nocturna se cancelaba a los 30 min sin que
-    # Firefox ni WebKit terminaran.
-    name: ${{ matrix.navegador == 'pr' && 'e2e-tests' || format('e2e-tests ({0})', matrix.navegador) }}
+  # sumaba sus ~11 min al tiempo total del CI. Si backend o frontend fallan,
+  # este igual corre: se gastan minutos, pero el repo es público y no cuestan.
+  #
+  # Se reparte en varias máquinas (cada una con su base): en una sola, los 378
+  # tests más los de celular llegaron al tope de 30 min y se cancelaron con todo
+  # en verde (#838, y la #835 en main, que por eso no se desplegó).
+  e2e:
+    name: e2e (${{ matrix.parte.nombre }})
+    needs: e2e-plan
     strategy:
-      # Que Firefox falle no cancela a los otros dos.
+      # Que una parte falle no cancela a las otras: se ven todos los fallos juntos.
       fail-fast: false
       matrix:
-        navegador: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') && '["chromium","firefox","webkit"]' || '["pr"]') }}
+        parte: ${{ fromJSON(needs.e2e-plan.outputs.partes) }}
     runs-on: ubuntu-latest
-    # La suite completa en Chromium ya tarda ~16 min (más WebKit y la cuarentena),
-    # y con 20 min de tope los PR #635 y #637 se cancelaron con todos los tests
-    # pasando. Sin tope, un servidor de paquetes colgado dejó este job 30 min y
-    # habría seguido hasta las 6 h.
-    # La nocturna lleva 45: corre todos los specs en un navegador y nunca se la vio terminar.
-    timeout-minutes: ${{ matrix.navegador == 'pr' && 30 || 45 }}
+    # Con tope: sin él, un servidor de paquetes colgado dejó este job 30 min y
+    # habría seguido hasta las 6 h. Cada parte trae el suyo (e2eSeleccion.ts).
+    timeout-minutes: ${{ matrix.parte.minutos }}
     # Corre dentro de la imagen oficial de Playwright, que ya trae los 3
     # navegadores y sus librerías de sistema. Antes se instalaban en cada corrida
     # con `playwright install --with-deps`, que baja ~100 paquetes del servidor
@@ -264,7 +296,7 @@ jobs:
       # Recomendado por Playwright para Chromium en contenedores.
       options: --ipc=host
     # En un job con contenedor, GitHub usa `sh` (dash) para los `run` si no se le
-    # dice otra cosa, y el paso de los specs tocados necesita bash (pipefail, mapfile).
+    # dice otra cosa.
     defaults:
       run:
         shell: bash
@@ -399,20 +431,9 @@ jobs:
       # tiene su propia cobertura en sus tests.
       PLATFORM_TENANT_CREATION_MAX_REQUESTS: 1000
       PLATFORM_TENANT_CREATION_WINDOW_MS: 60000
-      # "true" de noche o a pedido (los 3 navegadores); "false" en cada PR y
-      # en cada push a main (chromium, y webkit solo para @celular).
-      CORRIDA_COMPLETA: ${{ github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' }}
-      # "chromium", "firefox" o "webkit" en la corrida completa; "pr" en las demás.
-      NAVEGADOR: ${{ matrix.navegador }}
-      # Cada navegador sube sus reportes con su nombre (dos artefactos no pueden llamarse igual).
-      SUFIJO_REPORTE: ${{ matrix.navegador != 'pr' && format('-{0}', matrix.navegador) || '' }}
 
     steps:
       - uses: actions/checkout@v7
-        with:
-          # Historial completo: el paso "E2E de los specs tocados" compara
-          # contra la rama base del PR.
-          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -444,7 +465,7 @@ jobs:
               .map((b) => b.name + '-' + b.revision);
             if (faltan.length > 0) {
               const v = require('@playwright/test/package.json').version;
-              console.log('::error::La imagen del job no trae los navegadores de @playwright/test v' + v + ' (faltan: ' + faltan.join(', ') + '). Cambia el tag de container.image en e2e-tests a v' + v + '-noble.');
+              console.log('::error::La imagen del job no trae los navegadores de @playwright/test v' + v + ' (faltan: ' + faltan.join(', ') + '). Cambia el tag de container.image del job e2e a v' + v + '-noble.');
               process.exit(1);
             }
           "
@@ -504,69 +525,39 @@ jobs:
       # playwright.config.ts arranca "npm start" solo (webServer) y espera a
       # que /health responda antes de disparar los tests — ver ese archivo
       # para el detalle.
-      - name: E2E chromium (todos los specs)
-        if: env.CORRIDA_COMPLETA != 'true'
-        run: npx playwright test --project=chromium --grep-invert=@inestable
-
-      # Un spec que pasa una vez por suerte es el que después falla de a
-      # ratos: se repite 5 veces seguidas, sin reintentos y de a uno. Solo en
-      # PR (en main y de noche no hay contra qué comparar). Si no se puede
-      # calcular qué cambió, el paso FALLA: repetir todos los specs 5 veces
-      # no es una alternativa razonable, y saltarlo en silencio dejaría pasar
-      # justo lo que este paso existe para atrapar.
-      - name: E2E de los specs tocados (5 veces seguidas)
-        if: github.event_name == 'pull_request'
+      - name: E2E
+        # $ARGS va sin comillas a propósito: son varios argumentos.
+        run: npx playwright test $ARGS
         env:
-          BASE_REF: ${{ github.base_ref }}
-        run: |
-          set -euo pipefail
-          base="origin/$BASE_REF"
-          mapfile -t specs < <(git diff --name-only --diff-filter=ACMR "$base"...HEAD -- 'e2e/*.spec.ts')
-          if [ "${#specs[@]}" -eq 0 ]; then
-            echo "Ningún spec creado o modificado en este PR."
-            exit 0
-          fi
-          printf 'Specs tocados:\n%s\n' "${specs[@]}"
-          npx playwright test --project=chromium --repeat-each=5 --retries=0 --workers=1 \
-            --grep-invert=@inestable --pass-with-no-tests "${specs[@]}"
-
-      - name: E2E webkit (pantallas de celular)
-        if: env.CORRIDA_COMPLETA != 'true'
-        run: npx playwright test --project=webkit --grep=@celular --grep-invert=@inestable --pass-with-no-tests
-
-      - name: E2E completo (un navegador por job)
-        if: env.CORRIDA_COMPLETA == 'true'
-        # Firefox no arranca si $HOME no es del usuario actual (en el contenedor es
-        # /github/home, de pwuser): lo dice el propio error de Playwright. Falló
-        # desde el 24/10 en la corrida nocturna.
-        env:
+          ARGS: ${{ matrix.parte.args }}
+          # Firefox no arranca si $HOME no es del usuario actual (en el contenedor es
+          # /github/home, de pwuser): lo dice el propio error de Playwright. Falló
+          # desde el 24/10 en la corrida nocturna.
           HOME: /root
-        run: npx playwright test --project="$NAVEGADOR" --grep-invert=@inestable
 
       # La cuarentena corre después de lo que sí bloquea, con su propio
       # reporte para no pisar el de arriba, y si falla solo deja un aviso.
       - name: E2E en cuarentena (no bloquea)
+        if: matrix.parte.cuarentena != ''
         id: cuarentena
         continue-on-error: true
-        run: |
-          if [ "$CORRIDA_COMPLETA" = "true" ]; then
-            npx playwright test --project="$NAVEGADOR" --grep=@inestable --pass-with-no-tests
-          else
-            npx playwright test --project=chromium --grep=@inestable --pass-with-no-tests
-          fi
+        run: npx playwright test $ARGS
         env:
+          ARGS: ${{ matrix.parte.cuarentena }}
           HOME: /root
           PLAYWRIGHT_HTML_OUTPUT_DIR: playwright-report-cuarentena
 
       - name: Avisar que falló la cuarentena
         if: steps.cuarentena.outcome == 'failure'
-        run: echo "::warning title=E2E en cuarentena::Falló un test con tag @inestable. No bloquea el merge; el reporte quedó en el artefacto playwright-report-cuarentena${SUFIJO_REPORTE}."
+        run: echo "::warning title=E2E en cuarentena::Falló un test con tag @inestable. No bloquea el merge; el reporte quedó en el artefacto playwright-report-cuarentena-$PARTE."
+        env:
+          PARTE: ${{ matrix.parte.id }}
 
       - name: Subir reporte de la cuarentena si falló
         if: steps.cuarentena.outcome == 'failure'
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report-cuarentena${{ env.SUFIJO_REPORTE }}
+          name: playwright-report-cuarentena-${{ matrix.parte.id }}
           path: playwright-report-cuarentena/
           retention-days: 7
 
@@ -574,6 +565,23 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report${{ env.SUFIJO_REPORTE }}
+          name: playwright-report-${{ matrix.parte.id }}
           path: playwright-report/
           retention-days: 7
+
+  # El check obligatorio para mergear a main (ruleset «Main») se llama así: junta
+  # el resultado de todas las partes. Sin `always()`, si una fallara este job se
+  # saltaría, y GitHub toma un check obligatorio saltado como aprobado.
+  e2e-tests:
+    needs: [e2e-plan, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Todas las partes en verde
+        run: |
+          echo "Elegir los e2e: $PLAN · Correrlos: $E2E"
+          [ "$PLAN" = "success" ] && [ "$E2E" = "success" ]
+        env:
+          PLAN: ${{ needs.e2e-plan.result }}
+          E2E: ${{ needs.e2e.result }}
