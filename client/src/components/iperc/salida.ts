@@ -156,6 +156,12 @@ export function resultadoDelItem(item: ItemDeSalida, reglas: ReglasDeSalida): Sa
   return !item.fijo && propio && SALIDAS.includes(propio) ? propio : item.deFabrica;
 }
 
+/** ¿Sin este EPP el conductor no sale o espera? Entonces no se puede ocultar al llenar (#837). */
+export function eppQueFrena(conceptoId: string, reglas: ReglasDeSalida): boolean {
+  const item = ITEMS.find((i) => i.clave === `epp.${conceptoId}`);
+  return item !== undefined && resultadoDelItem(item, reglas) !== "sale";
+}
+
 /** Solo lo que de verdad cambia algo: ítems que se pueden cambiar y distintos de lo de fábrica. */
 export function soloLoCambiado(reglas: ReglasDeSalida): Record<string, Salida> {
   return Object.fromEntries(

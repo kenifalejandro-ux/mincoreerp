@@ -10,6 +10,7 @@ import {
   type OtrosTextos,
   type Verificacion,
 } from "./formatoSic013";
+import type { Ocultos } from "./queSeMuestra";
 import type { Salida } from "./salida";
 import { apiFetch } from "../../services/apiClient";
 
@@ -33,6 +34,9 @@ export interface TareaParaLlenar {
   items: PeligroParaLlenar[];
   /** SSOMA permite reutilizar lo de la última vez en esta tarea (#836). */
   usar_ultima?: boolean;
+  /** Los riesgos y el EPP que SSOMA no muestra en esta tarea (#837), y desde cuándo. */
+  ocultos?: Ocultos;
+  ocultos_en?: string | null;
 }
 
 export interface IpercDeLaPersona {
@@ -66,6 +70,7 @@ export const EVENTOS_DE_LINEA_BASE = [
   "iperc.linea_base_estado_cambiado",
   "iperc.linea_base_eliminada",
   "iperc.linea_base_usar_ultima",
+  "iperc.linea_base_que_se_muestra",
 ] as const;
 
 /** Las líneas base aprobadas con sus peligros. null = no se pudo leer (sin señal y sin copia guardada). */
@@ -285,12 +290,16 @@ export function juntarUltimos(
   return [...porTarea.values()];
 }
 
-/** ¿Se ofrece «Como la última vez»? Solo si SSOMA lo permite en la tarea, fue rutinaria, sirve y está completo. */
+/**
+ * ¿Se ofrece «Como la última vez»? Solo si SSOMA lo permite en la tarea, fue rutinaria, sirve y está completo. Si SSOMA
+ * cambió después lo que se muestra (#837), esa vez se llena completo: puede haber algo que la persona no vio.
+ */
 export function sePuedeCopiar(u: UltimoRegistro, tarea: TareaParaLlenar): boolean {
   return (
     tarea.usar_ultima === true &&
     u.lineaBaseId === tarea.id &&
     u.sirve &&
+    !(tarea.ocultos_en && Date.parse(tarea.ocultos_en) > Date.parse(u.fecha)) &&
     u.datos.clasificacion === "rutinaria" &&
     faltanPorVerificar(u.verificacion, u.datos.requierePetar, u.otros) === 0
   );

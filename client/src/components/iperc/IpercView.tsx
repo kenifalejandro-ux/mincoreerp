@@ -4,6 +4,7 @@ import { Suspense, lazy, useState, useEffect, useCallback } from "react";
 
 import { puedeAprobarIperc } from "./aprobacionIperc";
 import AprobarIperc from "./AprobarIperc";
+import ComoSeLlena from "./ComoSeLlena";
 import EvaluacionDeRiesgo from "./EvaluacionDeRiesgo";
 import { EVALUACION_VACIA, type EvaluacionMarcada } from "./evaluacionMarcada";
 import {
@@ -13,9 +14,10 @@ import {
   type IpercQueEspera,
 } from "./ipercCelular";
 import IpercPorResponder from "./IpercPorResponder";
+import { comoSeLlenaEsNuevo, marcarComoSeLlenaVisto } from "./novedadComoSeLlena";
 import { marcarReglasVistas, reglasEsNuevo } from "./novedadReglas";
 import { marcarSalidaVista, salidaEsNueva } from "./novedadSalida";
-import { marcarUltimaVista, ultimaEsNueva } from "./novedadUltima";
+import type { Ocultos } from "./queSeMuestra";
 import RechazarIperc from "./RechazarIperc";
 import ReevaluarLineaBase from "./ReevaluarLineaBase";
 import ReglasDeSalida from "./ReglasDeSalida";
@@ -69,6 +71,8 @@ interface LineaBase {
   por_reevaluar?: boolean;
   /** El conductor puede reutilizar lo de la última vez (#836). */
   usar_ultima?: boolean;
+  /** Los riesgos y el EPP que no se le muestran a quien llena (#837). */
+  ocultos?: Ocultos;
 }
 
 interface Equipo {
@@ -199,13 +203,12 @@ export default function IpercView({ incrustado = false }: { incrustado?: boolean
   const puedeEscribirIperc = puedeEscribir && !rolDeCampo;
   const puedeEscribirLineaBase =
     puedeEscribir && (!rolDeCampo || usuario?.rol === "supervisor_ssoma");
-  // «Salida del conductor» (#817): la cambia el administrador y SSOMA la mira.
+  // «Llenado del IPERC continuo» (#837) la usan SSOMA y el administrador. «Salida del conductor» (#817): la cambia el administrador y
+  // SSOMA la mira.
   const veReglas = usuario?.rol === "admin" || usuario?.rol === "supervisor_ssoma";
   const [reglasNuevas, setReglasNuevas] = useState(reglasEsNuevo);
-  const [subTab, setSubTab] = useState<"iperc" | "lineasBase" | "salida">("iperc");
-  const [ultimaNueva, setUltimaNueva] = useState(ultimaEsNueva);
-  // «Usar lo de la última vez» (#836) lo decide SSOMA o el administrador.
-  const decideUltima = usuario?.rol === "admin" || usuario?.rol === "supervisor_ssoma";
+  const [subTab, setSubTab] = useState<"iperc" | "lineasBase" | "llenado" | "salida">("iperc");
+  const [llenadoNuevo, setLlenadoNuevo] = useState(comoSeLlenaEsNuevo);
   const [ipercs, setIpercs] = useState<Iperc[]>([]);
   const [lineasBase, setLineasBase] = useState<LineaBase[]>([]);
   const [equipos, setEquipos] = useState<Equipo[]>([]);
@@ -477,18 +480,6 @@ export default function IpercView({ incrustado = false }: { incrustado?: boolean
     else alert("No tienes permiso para cambiar el estado (solo admin).");
   };
 
-  const handleUsarUltima = async (id: number, usar: boolean) => {
-    marcarUltimaVista();
-    setUltimaNueva(ultimaEsNueva());
-    const res = await apiFetch(`/api/erp/iperc/lineas-base/${id}/usar-ultima`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ usar }),
-    });
-    if (res.ok) cargarLineasBase();
-    else alert("No se pudo cambiar. Revisa tu conexión y tus permisos.");
-  };
-
   const handleEliminarLineaBase = async (id: number) => {
     if (!window.confirm("¿Eliminar esta línea base?")) return;
     const res = await apiFetch(`/api/erp/iperc/lineas-base/${id}`, { method: "DELETE" });
@@ -522,6 +513,29 @@ export default function IpercView({ incrustado = false }: { incrustado?: boolean
           >
             Líneas Base
           </button>
+          {veReglas && (
+            <button
+              onClick={() => {
+                marcarComoSeLlenaVisto();
+                setLlenadoNuevo(comoSeLlenaEsNuevo());
+                setSubTab("llenado");
+              }}
+              className={`px-4 py-2 rounded-xl font-medium text-sm ${subTab === "llenado" ? "bg-slate-900 text-white" : "bg-white border border-slate-200 text-slate-600"}`}
+            >
+              Llenado del IPERC continuo
+              {llenadoNuevo && (
+                <span
+                  className={`ml-2 rounded-full px-1.5 py-0.5 text-[9px] font-extrabold ${
+                    subTab === "llenado"
+                      ? "bg-[#0A1014] text-[#BADC1E]"
+                      : "bg-[#BADC1E] text-[#0A1014]"
+                  }`}
+                >
+                  Nuevo
+                </span>
+              )}
+            </button>
+          )}
           {veReglas && (
             <button
               onClick={() => {
@@ -728,6 +742,14 @@ export default function IpercView({ incrustado = false }: { incrustado?: boolean
         </>
       )}
 
+      {subTab === "llenado" && (
+        <ComoSeLlena
+          lineasBase={lineasBase}
+          puedeEditar={puedeEscribir}
+          onCambio={cargarLineasBase}
+        />
+      )}
+
       {subTab === "salida" && (
         <ReglasDeSalida puedeEditar={usuario?.rol === "admin" && puedeEscribir} />
       )}
@@ -758,14 +780,6 @@ export default function IpercView({ incrustado = false }: { incrustado?: boolean
                     <th className="px-3 sm:px-4 py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest">
                       estado
                     </th>
-                    <th className="px-3 sm:px-4 py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest">
-                      usar lo de la última vez
-                      {ultimaNueva && (
-                        <span className="ml-2 rounded-full bg-[#BADC1E] px-1.5 py-0.5 text-[9px] font-extrabold text-[#0A1014]">
-                          Nuevo
-                        </span>
-                      )}
-                    </th>
                     <th className="px-3 sm:px-4 py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest text-right">
                       acciones
                     </th>
@@ -789,35 +803,6 @@ export default function IpercView({ incrustado = false }: { incrustado?: boolean
                           >
                             Por re-evaluar
                           </span>
-                        )}
-                      </td>
-                      <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-xs sm:text-sm text-slate-500">
-                        {lb.estado !== "aprobado" ? (
-                          "---"
-                        ) : decideUltima && puedeEscribir ? (
-                          <button
-                            type="button"
-                            role="switch"
-                            aria-checked={lb.usar_ultima === true}
-                            aria-label={`Usar lo de la última vez: ${lb.proceso_actividad}`}
-                            onClick={() => handleUsarUltima(lb.id, !lb.usar_ultima)}
-                            className="flex min-h-[36px] items-center gap-2"
-                          >
-                            <span
-                              className={`flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${
-                                lb.usar_ultima
-                                  ? "justify-end bg-emerald-600"
-                                  : "justify-start bg-slate-300"
-                              }`}
-                            >
-                              <span className="h-4 w-4 rounded-full bg-white" />
-                            </span>
-                            <span className="font-semibold">{lb.usar_ultima ? "Sí" : "No"}</span>
-                          </button>
-                        ) : lb.usar_ultima ? (
-                          "Sí"
-                        ) : (
-                          "No"
                         )}
                       </td>
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-right space-x-1">

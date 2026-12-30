@@ -5,14 +5,16 @@ import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pag
 import type {
   CrearIpercInput,
   CrearLineaBaseInput,
+  QueSeMuestraInput,
   ReevaluarLineaBaseInput,
 } from "../../server/schemas/iperc.schema";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
+import { GRUPOS_SIEMPRE } from "./formatoSic013";
 import { IpercRepository } from "./iperc.repository";
 import { leerReglasDeSalida } from "./iperc.reglas";
-import { calcularSalida } from "./salida";
+import { calcularSalida, eppQueFrena } from "./salida";
 
 export const IpercService = {
   getAll(
@@ -180,6 +182,23 @@ export const IpercService = {
 
   cambiarUsarUltima(client: PoolClient, tenantId: string, id: number, usar: boolean) {
     return IpercRepository.cambiarUsarUltima(client, tenantId, id, usar);
+  },
+
+  /** Un EPP que frena la salida del conductor no se oculta: no sabría por qué no puede salir. */
+  async cambiarQueSeMuestra(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    ocultos: QueSeMuestraInput["ocultos"]
+  ) {
+    const reglas = await leerReglasDeSalida(client, tenantId);
+    const epp = GRUPOS_SIEMPRE.find((g) => g.id === "epp")!;
+    const frenan = epp.conceptos
+      .filter((c) => ocultos.epp.includes(c.id) && eppQueFrena(c.id, reglas))
+      .map((c) => c.texto);
+    if (frenan.length > 0) return { frenan, fila: null };
+    const fila = await IpercRepository.cambiarQueSeMuestra(client, tenantId, id, ocultos);
+    return { frenan, fila };
   },
 
   ultimosDeLaPersona(client: PoolClient, tenantId: string, usuarioId: string) {

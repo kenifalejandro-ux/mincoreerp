@@ -5,6 +5,7 @@ import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pag
 import type {
   CrearIpercInput,
   CrearLineaBaseInput,
+  QueSeMuestraInput,
   ReevaluarLineaBaseInput,
 } from "../../server/schemas/iperc.schema";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
@@ -590,6 +591,7 @@ export const IpercRepository = {
     const result = await client.query(
       `
       SELECT id, proceso_actividad, area_frente, estado, aprobado_por, aprobado_en, creado_por, creado_en, usar_ultima,
+        ocultos,
         EXISTS (SELECT 1 FROM iperc_linea_base_items i
                  WHERE i.linea_base_id = iperc_lineas_base.id AND i.tenant_id = iperc_lineas_base.tenant_id
                    AND i.prob_inicial IS NULL) AS por_reevaluar,
@@ -608,7 +610,7 @@ export const IpercRepository = {
    *  guarda para llenar sin señal). */
   async lineasBaseParaLlenar(client: PoolClient, tenantId: string) {
     const bases = await client.query(
-      `SELECT id, proceso_actividad, area_frente, usar_ultima
+      `SELECT id, proceso_actividad, area_frente, usar_ultima, ocultos, ocultos_en
          FROM iperc_lineas_base
         WHERE tenant_id = $1 AND estado = 'aprobado'
           AND NOT EXISTS (SELECT 1 FROM iperc_linea_base_items x
@@ -640,6 +642,28 @@ export const IpercRepository = {
       `UPDATE iperc_lineas_base SET usar_ultima = $3 WHERE tenant_id = $1 AND id = $2
        RETURNING id, usar_ultima`,
       [tenantId, id, usar]
+    );
+    return r.rows[0] ?? null;
+  },
+
+  /** Guarda qué no se le muestra a quien llena (#837). `ocultos_en` solo se mueve si la lista cambió de verdad. */
+  async cambiarQueSeMuestra(
+    client: PoolClient,
+    tenantId: string,
+    id: number,
+    ocultos: QueSeMuestraInput["ocultos"]
+  ) {
+    // Un bloque que se muestra entero no se guarda: «todo» es siempre {}, venga de fábrica o elegido.
+    const soloLoOculto = Object.fromEntries(
+      Object.entries(ocultos).filter(([, o]) => o.length > 0)
+    );
+    const r = await client.query<{ id: number; ocultos: Partial<QueSeMuestraInput["ocultos"]> }>(
+      `UPDATE iperc_lineas_base
+          SET ocultos = $3::jsonb,
+              ocultos_en = CASE WHEN ocultos IS DISTINCT FROM $3::jsonb THEN now() ELSE ocultos_en END
+        WHERE tenant_id = $1 AND id = $2
+        RETURNING id, ocultos`,
+      [tenantId, id, JSON.stringify(soloLoOculto)]
     );
     return r.rows[0] ?? null;
   },
