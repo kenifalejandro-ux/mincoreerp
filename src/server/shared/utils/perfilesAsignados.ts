@@ -1,9 +1,10 @@
-/** src/modules/iperc/quienLaHace.ts
+/** src/server/shared/utils/perfilesAsignados.ts
  *
- * «Asignado a» (#832): qué perfiles hacen cada tarea de la línea base. Sin ninguno marcado, la hacen todos.
+ * «Asignado a»: qué perfiles hacen cada tarea de la línea base del IPERC (#832) o llenan cada formato de checklist (#833).
+ * Sin ninguno marcado, todos. Está aquí porque la usan los dos módulos y ninguno depende del otro.
  * Espejo en client/src/components/iperc/quienLaHace.ts.
  */
-import { esLider } from "../../server/shared/utils/rolesDeLider";
+import { esLider } from "./rolesDeLider";
 
 /** Los perfiles que se pueden marcar. Los dos líderes de mina son uno solo: hacen lo mismo. */
 export const PERFILES_DE_TAREA = [

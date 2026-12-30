@@ -12,6 +12,7 @@ import {
   type FilaDeFormato,
 } from "./formatosMantenimiento";
 import { listarEquipos, type EquipoMantenimiento } from "./mantenimientoApi";
+import AsignarFormato, { PerfilesDelFormato } from "../checklists/AsignarFormato";
 import EditorDeFormato from "../checklists/EditorDeFormato";
 import {
   activarFormato,
@@ -50,7 +51,7 @@ export default function PanelDeFormato({
     areas: AreasDeChecklist["areas"];
   } | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [ventana, setVentana] = useState<"editar" | "versiones" | null>(null);
+  const [ventana, setVentana] = useState<"editar" | "asignar" | "versiones" | null>(null);
   const [cambiando, setCambiando] = useState(false);
 
   const ultima = useRef(0);
@@ -142,6 +143,15 @@ export default function PanelDeFormato({
               </p>
             </div>
           )}
+          <div className="mt-3">
+            <span className="text-xs font-bold uppercase text-slate-500">Asignado a</span>
+            <div className="mt-1">
+              <PerfilesDelFormato
+                formato={formato}
+                onEditar={puedeEscribir ? () => setVentana("asignar") : undefined}
+              />
+            </div>
+          </div>
           <div className="mt-3 flex flex-wrap gap-2">
             {puedeEscribir && (
               <>
@@ -259,6 +269,16 @@ export default function PanelDeFormato({
           onCerrar={() => {
             setVentana(null);
             // Pudo rechazarse porque alguien más lo cambió: se relee.
+            cambiado();
+          }}
+        />
+      )}
+      {ventana === "asignar" && (
+        <AsignarFormato
+          formato={formato}
+          onCerrar={() => setVentana(null)}
+          onGuardado={() => {
+            setVentana(null);
             cambiado();
           }}
         />

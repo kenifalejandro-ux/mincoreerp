@@ -13,6 +13,7 @@ import {
   crearChecklistSchema,
   editarPlantillaSchema,
   areaPlantillaSchema,
+  perfilesPlantillaSchema,
   estadoPlantillaSchema,
   restaurarPlantillaSchema,
   decidirSalidaSchema,
@@ -55,6 +56,13 @@ router.patch(
   requireRole("admin", "operador"),
   validate(areaPlantillaSchema),
   asyncHandler(FormatosController.area)
+);
+// «Asignado a» (#833): qué perfiles ven el formato en su celular.
+router.patch(
+  "/plantillas/:id(\\d+)/perfiles",
+  requireRole("admin", "operador"),
+  validate(perfilesPlantillaSchema),
+  asyncHandler(FormatosController.perfiles)
 );
 router.patch(
   "/plantillas/:id(\\d+)/estado",

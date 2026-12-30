@@ -1,7 +1,8 @@
 // client/src/components/iperc/quienLaHace.ts
 //
-// «Asignado a» (#832), sin React para probarlo: qué perfiles hacen cada tarea. Sin ninguno marcado, la hacen todos.
-// Espejo de src/modules/iperc/quienLaHace.ts.
+// «Asignado a» (#832), sin React para probarlo: qué perfiles hacen cada tarea o llenan cada formato de checklist
+// (#833). Sin ninguno marcado, todos.
+// Espejo de src/server/shared/utils/perfilesAsignados.ts.
 import { esLider } from "../../modules/rolesDeLider";
 
 /** Los dos líderes de mina son uno solo: hacen lo mismo. */

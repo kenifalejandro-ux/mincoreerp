@@ -2,6 +2,7 @@ import { z } from "zod";
 import { dia } from "./rangoDeFechas.schema";
 
 import { registrarLecturaSchema } from "./equipos.schema";
+import { PERFILES_DE_TAREA } from "../shared/utils/perfilesAsignados";
 
 const itemDeFormato = z.object({
   descripcion: z.string().trim().min(1, "Descripción requerida").max(300),
@@ -15,9 +16,16 @@ const itemsDeFormato = z
   .min(1, "La plantilla necesita al menos un ítem")
   .max(200, "La plantilla admite hasta 200 ítems");
 
+/** «Asignado a» (#833): los mismos perfiles que las tareas del IPERC, en el orden de la lista y sin repetidos. */
+const perfilesDelFormato = z
+  .array(z.enum(PERFILES_DE_TAREA))
+  .transform((p) => PERFILES_DE_TAREA.filter((id) => p.includes(id)));
+
 export const crearPlantillaSchema = z.object({
   nombre: z.string().trim().min(1, "Nombre requerido").max(150),
   tipo_equipo: z.string().trim().max(100).optional(),
+  // Vacío o sin mandar = lo llenan todos.
+  perfiles: perfilesDelFormato.default([]),
   items: itemsDeFormato,
 });
 
@@ -41,6 +49,8 @@ export type EditarPlantillaInput = z.infer<typeof editarPlantillaSchema>;
 export const restaurarPlantillaSchema = z.object({ version_base: versionBase });
 /** Ligar un formato a un área de Mantenimiento (#770); null lo deja sin área. */
 export const areaPlantillaSchema = z.object({ area_id: z.number().int().positive().nullable() });
+/** Qué perfiles llenan el formato (#833); vacío = todos. */
+export const perfilesPlantillaSchema = z.object({ perfiles: perfilesDelFormato });
 export const estadoPlantillaSchema = z.object({ activa: z.boolean() });
 
 export type CrearPlantillaInput = z.infer<typeof crearPlantillaSchema>;
@@ -65,6 +75,8 @@ export const crearChecklistSchema = z
     // Con qué versión del formato se llenó. La manda el dispositivo (puede haber llenado sin señal con una
     // anterior); si no viene, se anota la vigente.
     plantilla_version: z.number().int().positive().max(2_000_000_000).optional(),
+    // El `perfiles_en` del formato que tenía el teléfono al empezar (#833); null = nunca había cambiado.
+    perfiles_vistos_en: z.string().datetime({ offset: true }).nullable().optional(),
     turno: z.string().trim().max(20).optional(),
     // El horómetro u odómetro de la unidad al llenarlo (queda en sus lecturas). `leido_en` lo manda el
     // dispositivo cuando llenó sin señal; sin él vale la hora en que se guarda.

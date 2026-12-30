@@ -2,17 +2,21 @@
 import { ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { useState, useEffect, useCallback, useRef } from "react";
 
+import AsignarFormato, { PerfilesDelFormato } from "./AsignarFormato";
 import DecidirSalida from "./DecidirSalida";
 import EditorDeFormato from "./EditorDeFormato";
 import {
   activarFormato,
   eliminarFormato,
+  EVENTOS_DE_FORMATOS,
+  formatosDelPerfil,
   formatosParaLlenar,
   leerFormato,
   type Plantilla,
   type PlantillaConItems,
 } from "./formatos";
 import FotosDelChecklist from "./FotosDelChecklist";
+import { asignarEsNuevo, marcarAsignarVisto } from "./novedadAsignar";
 import NuevoChecklist, { type BorradorDeChecklist } from "./NuevoChecklist";
 import { puedeAutorizarSalida, resultadoDe, SALIDAS } from "./registro";
 import VersionesDeFormato from "./VersionesDeFormato";
@@ -20,8 +24,10 @@ import { useAuth } from "../../context/AuthContext";
 import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
+import { useEnVivo } from "../comunes/useEnVivo";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
+import { Nuevo } from "../iperc/PiezasIperc";
 
 interface Checklist {
   id: number;
@@ -101,8 +107,10 @@ export default function ChecklistsView() {
   const [ventanaFormato, setVentanaFormato] = useState<
     | { tipo: "editor"; editando: PlantillaConItems | null }
     | { tipo: "versiones"; plantilla: Plantilla }
+    | { tipo: "asignar"; plantilla: Plantilla }
     | null
   >(null);
+  const [asignarNuevo, setAsignarNuevo] = useState(asignarEsNuevo);
   const [verFotos, setVerFotos] = useState<number | null>(null);
   const [modalChecklistAbierto, setModalChecklistAbierto] = useState(false);
 
@@ -143,9 +151,12 @@ export default function ChecklistsView() {
 
   const cargarPlantillas = async () => {
     const res = await apiFetch("/api/erp/checklists/plantillas?page=1&pageSize=50");
+    if (!res.ok) return;
     const body = await res.json();
     setPlantillas(Array.isArray(body.data) ? body.data : []);
   };
+
+  useEnVivo(EVENTOS_DE_FORMATOS, cargarPlantillas);
 
   const cargarEquipos = async () => {
     const res = await apiFetch("/api/erp/checklists/unidades");
@@ -476,6 +487,11 @@ export default function ChecklistsView() {
                     <th className="px-3 sm:px-4 py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest">
                       tipo de equipo
                     </th>
+                    <th className="px-3 sm:px-4 py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest">
+                      <span className="flex items-center gap-1.5">
+                        asignado a {asignarNuevo && <Nuevo />}
+                      </span>
+                    </th>
                     <th className="px-3 sm:px-4 py-2.5 sm:py-3 text-[10px] sm:text-xs font-bold text-slate-400 uppercase tracking-widest text-right">
                       acciones
                     </th>
@@ -497,6 +513,20 @@ export default function ChecklistsView() {
                       </td>
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-xs sm:text-sm text-slate-500">
                         {p.tipo_equipo || "Uso general"}
+                      </td>
+                      <td className="px-3 sm:px-4 py-2.5 sm:py-3.5">
+                        <PerfilesDelFormato
+                          formato={p}
+                          onEditar={
+                            puedeEscribir
+                              ? () => {
+                                  marcarAsignarVisto();
+                                  setAsignarNuevo(asignarEsNuevo());
+                                  setVentanaFormato({ tipo: "asignar", plantilla: p });
+                                }
+                              : undefined
+                          }
+                        />
                       </td>
                       <td className="px-3 sm:px-4 py-2.5 sm:py-3.5 text-right whitespace-nowrap">
                         <button
@@ -566,6 +596,16 @@ export default function ChecklistsView() {
           onCerrar={() => setVentanaFormato(null)}
         />
       )}
+      {ventanaFormato?.tipo === "asignar" && (
+        <AsignarFormato
+          formato={ventanaFormato.plantilla}
+          onCerrar={() => setVentanaFormato(null)}
+          onGuardado={() => {
+            setVentanaFormato(null);
+            cargarPlantillas();
+          }}
+        />
+      )}
       {ventanaFormato?.tipo === "versiones" && (
         <VersionesDeFormato
           plantilla={ventanaFormato.plantilla}
@@ -579,7 +619,7 @@ export default function ChecklistsView() {
         <NuevoChecklist
           borrador={borradorDeChecklist}
           onBorrador={setBorradorDeChecklist}
-          plantillas={plantillas}
+          plantillas={formatosDelPerfil(plantillas, usuario?.rol)}
           equipos={equipos}
           onCerrar={() => setModalChecklistAbierto(false)}
           onRegistrado={() => {

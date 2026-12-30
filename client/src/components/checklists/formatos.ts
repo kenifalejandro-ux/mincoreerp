@@ -2,6 +2,7 @@
 //
 // Los formatos de checklist y sus versiones, sin React: tipos, las llamadas y cómo se arma lo que se guarda.
 import { apiFetch } from "../../services/apiClient";
+import { PERFILES_DE_TAREA, perfilDeTarea } from "../iperc/quienLaHace";
 
 export interface Plantilla {
   id: number;
@@ -9,6 +10,9 @@ export interface Plantilla {
   tipo_equipo: string | null;
   /** El área de Mantenimiento a la que sirve el formato (#770); null o ausente: no está ligado a un área. */
   area_id?: number | null;
+  /** Los perfiles que lo llenan (#833) y cuándo cambiaron; vacío o ausente: todos. */
+  perfiles?: string[];
+  perfiles_en?: string | null;
   creado_en: string;
   /** Pueden faltar en una respuesta guardada sin señal antes de que existieran las versiones. */
   version?: number;
@@ -38,6 +42,8 @@ export interface FormularioDeFormato {
   nombre: string;
   tipo_equipo: string;
   cambio: string;
+  /** Solo al crear: después se cambian con «Asignar formato», sin hacer una versión nueva. */
+  perfiles: string[];
   items: ItemDeFormato[];
 }
 
@@ -45,6 +51,7 @@ export const FORMULARIO_VACIO: FormularioDeFormato = {
   nombre: "",
   tipo_equipo: "",
   cambio: "",
+  perfiles: [],
   items: [{ descripcion: "", critica: false }],
 };
 
@@ -53,6 +60,7 @@ export function formularioDe(p: PlantillaConItems): FormularioDeFormato {
     nombre: p.nombre,
     tipo_equipo: p.tipo_equipo ?? "",
     cambio: "",
+    perfiles: p.perfiles ?? [],
     items: p.items.map((i) => ({ descripcion: i.descripcion, critica: i.critica ?? false })),
   };
 }
@@ -65,7 +73,7 @@ export function cuerpoDelFormato(f: FormularioDeFormato, versionBase: number | n
     .map((i, orden) => ({ ...i, orden }));
   const base = { nombre: f.nombre.trim(), tipo_equipo: f.tipo_equipo.trim() || undefined, items };
   return versionBase === null
-    ? base
+    ? { ...base, perfiles: f.perfiles }
     : { ...base, version_base: versionBase, cambio: f.cambio.trim() };
 }
 
@@ -79,6 +87,22 @@ export function problemaDelFormato(f: FormularioDeFormato, esEdicion: boolean): 
 
 /** Los formatos que se ofrecen para llenar: los desactivados no. */
 export const formatosParaLlenar = (lista: Plantilla[]) => lista.filter((p) => p.activa !== false);
+
+/** Los formatos que le tocan a esta persona (#833): los de su perfil y los de todos. A quien no llena en campo (oficina)
+ *  no se le quita ninguno. Se filtra aquí, con la lista completa, para que sirva también sin señal y cuando dos
+ *  personas usan el mismo teléfono. */
+export function formatosDelPerfil(lista: Plantilla[], rol: string | undefined): Plantilla[] {
+  const perfil = perfilDeTarea(rol);
+  if (!PERFILES_DE_TAREA.some((p) => p.id === perfil)) return lista;
+  return lista.filter((f) => !f.perfiles?.length || f.perfiles.includes(perfil!));
+}
+
+/** Lo que cambia la lista de formatos: las pantallas lo escuchan en vivo (ver useEnVivo). */
+export const EVENTOS_DE_FORMATOS = [
+  "checklists.plantilla_creada",
+  "checklists.plantilla_actualizada",
+  "checklists.plantilla_eliminada",
+] as const;
 
 const RUTA = "/api/erp/checklists/plantillas";
 

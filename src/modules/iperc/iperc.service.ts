@@ -15,7 +15,7 @@ import { idempotentInsert } from "../../server/shared/utils/idempotentInsert";
 import { GRUPOS_SIEMPRE } from "./formatoSic013";
 import { IpercRepository } from "./iperc.repository";
 import { leerReglasDeSalida } from "./iperc.reglas";
-import { perfilParaTareas, puedeLlenarLaTarea } from "./quienLaHace";
+import { perfilParaTareas, puedeLlenarLaTarea } from "../../server/shared/utils/perfilesAsignados";
 import { calcularSalida, eppQueFrena } from "./salida";
 
 export const IpercService = {

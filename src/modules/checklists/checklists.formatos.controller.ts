@@ -7,6 +7,7 @@ import type { Request, Response } from "express";
 import { asignarAreaAlFormato } from "./checklists.areas";
 import {
   cambiarActiva,
+  cambiarPerfiles,
   editarFormato,
   listarVersiones,
   restaurarVersion,
@@ -47,6 +48,18 @@ export const FormatosController = {
     }
     await dejarRastro(req, "checklists.area_plantilla", { plantillaId: id, areaId: area_id });
     res.json({ id, area_id });
+  },
+
+  /** «Asignado a» (#833). Como el área: es configuración, no una versión nueva. */
+  async perfiles(req: Request, res: Response) {
+    const tenantId = getTenantId(req);
+    const id = Number(req.params.id);
+    const { perfiles } = req.validatedBody as { perfiles: string[] };
+    const plantilla = await withTenant(tenantId, (client) =>
+      cambiarPerfiles(client, tenantId, id, perfiles)
+    );
+    await dejarRastro(req, "checklists.perfiles_plantilla", { plantillaId: id, perfiles });
+    res.json(plantilla);
   },
 
   async versiones(req: Request, res: Response) {

@@ -15,8 +15,13 @@ import {
 } from "./formatosMantenimiento";
 import { listarFormatos } from "./mantenimientoApi";
 import PanelDeFormato from "./PanelDeFormato";
+import AsignarFormato, { PerfilesDelFormato } from "../checklists/AsignarFormato";
 import EditorDeFormato from "../checklists/EditorDeFormato";
+import { EVENTOS_DE_FORMATOS } from "../checklists/formatos";
+import { asignarEsNuevo, marcarAsignarVisto } from "../checklists/novedadAsignar";
+import { useEnVivo } from "../comunes/useEnVivo";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
+import { Nuevo } from "../iperc/PiezasIperc";
 
 export default function FormatosMantenimiento({ onCambio }: { onCambio: () => void }) {
   const puedeEscribir = usePuedeEscribir("checklists");
@@ -24,6 +29,8 @@ export default function FormatosMantenimiento({ onCambio }: { onCambio: () => vo
   const [error, setError] = useState<string | null>(null);
   const [abierto, setAbierto] = useState<number | null>(null);
   const [creando, setCreando] = useState(false);
+  const [asignando, setAsignando] = useState<FilaDeFormato | null>(null);
+  const [asignarNuevo, setAsignarNuevo] = useState(asignarEsNuevo);
 
   // Solo vale la última lectura pedida.
   const ultima = useRef(0);
@@ -42,6 +49,16 @@ export default function FormatosMantenimiento({ onCambio }: { onCambio: () => vo
     // eslint-disable-next-line react-hooks/set-state-in-effect
     cargar();
   }, [cargar]);
+
+  // Un fallo del repaso en vivo no tapa la lista que ya se ve.
+  useEnVivo(EVENTOS_DE_FORMATOS, async () => {
+    const esta = ++ultima.current;
+    const d = await listarFormatos();
+    if (esta === ultima.current) {
+      setDatos(d);
+      setError(null);
+    }
+  });
 
   const cambiado = () => {
     cargar();
@@ -78,10 +95,15 @@ export default function FormatosMantenimiento({ onCambio }: { onCambio: () => vo
         )}
         {(datos || !error) && (
           <div className="relative overflow-x-auto">
-            <table className="w-full min-w-[760px] text-sm">
+            <table className="w-full min-w-[900px] text-sm">
               <thead>
                 <tr className="text-left text-[10px] uppercase tracking-wider text-slate-500 bg-slate-50 border-b border-slate-200">
                   <th className="px-4 py-3">Formato</th>
+                  <th className="px-4 py-3">
+                    <span className="flex items-center gap-1.5">
+                      Asignado a {asignarNuevo && <Nuevo />}
+                    </span>
+                  </th>
                   <th className="px-4 py-3">Versión</th>
                   <th className="px-4 py-3">Preguntas</th>
                   <th className="px-4 py-3">Críticas</th>
@@ -95,7 +117,7 @@ export default function FormatosMantenimiento({ onCambio }: { onCambio: () => vo
               <tbody>
                 {(!datos || datos.filas.length === 0) && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    <td colSpan={8} className="px-4 py-8 text-center text-slate-500">
                       {!datos ? "Cargando…" : "Todavía no hay formatos."}
                     </td>
                   </tr>
@@ -111,6 +133,24 @@ export default function FormatosMantenimiento({ onCambio }: { onCambio: () => vo
                       <small className="text-slate-500">
                         {[tipoDelFormato(f), usoDelFormato(f.unidades)].filter(Boolean).join(" · ")}
                       </small>
+                    </td>
+                    {/* La fila abre el panel; el lápiz, solo la asignación. */}
+                    <td
+                      className="px-4 py-3 max-w-[260px]"
+                      onClick={puedeEscribir ? (e) => e.stopPropagation() : undefined}
+                    >
+                      <PerfilesDelFormato
+                        formato={f}
+                        onEditar={
+                          puedeEscribir
+                            ? () => {
+                                marcarAsignarVisto();
+                                setAsignarNuevo(asignarEsNuevo());
+                                setAsignando(f);
+                              }
+                            : undefined
+                        }
+                      />
                     </td>
                     <td className="px-4 py-3 font-bold text-slate-900">v{f.version}</td>
                     <td className="px-4 py-3 text-slate-700">{f.preguntas}</td>
@@ -158,6 +198,16 @@ export default function FormatosMantenimiento({ onCambio }: { onCambio: () => vo
           puedeEscribir={puedeEscribir}
           onCerrar={() => setAbierto(null)}
           onCambio={cambiado}
+        />
+      )}
+      {asignando && (
+        <AsignarFormato
+          formato={asignando}
+          onCerrar={() => setAsignando(null)}
+          onGuardado={() => {
+            setAsignando(null);
+            cambiado();
+          }}
         />
       )}
       {creando && (

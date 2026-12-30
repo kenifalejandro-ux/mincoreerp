@@ -8,7 +8,7 @@ import {
   MAX_TEXTO_OTROS,
 } from "../../modules/iperc/formatoSic013";
 import { PROBABILIDADES, type Severidad } from "../../modules/iperc/matrizRiesgo";
-import { PERFILES_DE_TAREA } from "../../modules/iperc/quienLaHace";
+import { PERFILES_DE_TAREA } from "../shared/utils/perfilesAsignados";
 import { CLAVES_EDITABLES, SALIDAS } from "../../modules/iperc/salida";
 
 // La evaluación del formato de la mina (matriz 5×5): lo que marca la persona, inicial y residual. El ranking y la banda
