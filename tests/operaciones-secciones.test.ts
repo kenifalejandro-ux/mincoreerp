@@ -36,11 +36,25 @@ describe("puedeAbrirSeccion", () => {
     }
   });
 
+  it("Bitácora: administrador y operador, salvo que se la hayan quitado", () => {
+    for (const rol of ["admin", "operador"]) {
+      expect(puedeAbrirSeccion(oficina(rol), "bitacora"), rol).toBe(true);
+      const sinBitacora = oficina(rol, { "combustible:bitacora": false });
+      expect(puedeAbrirSeccion(sinBitacora, "bitacora"), rol).toBe(false);
+    }
+    // Lectura no, ni con el permiso puesto a mano: el servidor no se la entrega.
+    for (const rol of ["lectura", "grifero"]) {
+      const conPermiso = oficina(rol, { "combustible:bitacora": true });
+      expect(puedeAbrirSeccion(conPermiso, "bitacora"), rol).toBe(false);
+    }
+  });
+
   it("sin el módulo Combustible no hay Histórico ni Auditoría, pero sí Centro", () => {
     const soloFlota = { rol: "admin", modulosPermitidos: ["flota"] };
     expect(puedeAbrirSeccion(soloFlota, "centro")).toBe(true);
     expect(puedeAbrirSeccion(soloFlota, "historico")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "auditoria")).toBe(false);
+    expect(puedeAbrirSeccion(soloFlota, "bitacora")).toBe(false);
   });
 
   it("campo no abre nada aquí, ni con el permiso puesto a mano", () => {
@@ -53,7 +67,7 @@ describe("puedeAbrirSeccion", () => {
 
 describe("direcciones", () => {
   it("cada sección va y vuelve", () => {
-    for (const s of ["centro", "historico", "auditoria"] as const)
+    for (const s of ["centro", "historico", "auditoria", "bitacora"] as const)
       expect(leerSeccion(rutaDe(s))).toBe(s);
     expect(rutaDe("historico")).toBe("/operaciones/historico");
   });
