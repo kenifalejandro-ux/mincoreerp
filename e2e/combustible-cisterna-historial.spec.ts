@@ -14,6 +14,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
+import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
@@ -112,7 +113,7 @@ test("Historial: la vaciada y la anulada salen con su proveedor, y los filtros l
   try {
     await page.reload();
     await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await page.getByRole("button", { name: "Cisternas", exact: true }).click();
+    await abrirCisternasDelErp(page);
     const vista = page.getByRole("group", { name: "Vista de cisternas" });
 
     // ── Con saldo: solo la C ───────────────────────────────────────────────

@@ -10,6 +10,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
+import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
@@ -24,7 +25,7 @@ async function crear(page: Page, ruta: string, data: object) {
 async function irACisternas(page: Page) {
   await page.reload();
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Cisternas", exact: true }).click();
+  await abrirCisternasDelErp(page);
 }
 
 async function preparar(page: Page, marca: string) {
@@ -141,7 +142,7 @@ test("Los botones de recepción viven en Cisternas y salieron de Tanques", async
   await expect(page.getByRole("button", { name: "Registrar recepción" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Validar recepciones" })).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Cisternas", exact: true }).click();
+  await abrirCisternasDelErp(page);
   await expect(page.getByRole("button", { name: "Registrar compra", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Recepción sin compra registrada" })).toBeVisible();
   // "Validar recepciones" ya no existe: queda el historial de recepciones, con su anulación.

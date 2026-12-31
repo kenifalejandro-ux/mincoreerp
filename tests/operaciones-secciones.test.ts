@@ -24,6 +24,16 @@ describe("puedeAbrirSeccion", () => {
     }
   });
 
+  it("Cisternas: la oficina con Combustible, salvo que a la persona se la hayan quitado", () => {
+    for (const rol of ["admin", "operador", "lectura"]) {
+      expect(puedeAbrirSeccion(oficina(rol), "cisternas"), rol).toBe(true);
+      const sinCisternas = oficina(rol, { "combustible:cisternas": false });
+      expect(puedeAbrirSeccion(sinCisternas, "cisternas"), rol).toBe(false);
+    }
+    // El grifero la sigue usando en el ERP, no aquí.
+    expect(puedeAbrirSeccion(oficina("grifero"), "cisternas")).toBe(false);
+  });
+
   it("Auditoría: solo el administrador, salvo que se la hayan quitado", () => {
     expect(puedeAbrirSeccion(oficina("admin"), "auditoria")).toBe(true);
     const sinAuditoria = oficina("admin", { "combustible:auditoria": false });
@@ -66,6 +76,7 @@ describe("puedeAbrirSeccion", () => {
     const soloFlota = { rol: "admin", modulosPermitidos: ["flota"] };
     expect(puedeAbrirSeccion(soloFlota, "centro")).toBe(true);
     expect(puedeAbrirSeccion(soloFlota, "historico")).toBe(false);
+    expect(puedeAbrirSeccion(soloFlota, "cisternas")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "auditoria")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "bitacora")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "precios")).toBe(false);
@@ -81,7 +92,14 @@ describe("puedeAbrirSeccion", () => {
 
 describe("direcciones", () => {
   it("cada sección va y vuelve", () => {
-    for (const s of ["centro", "historico", "auditoria", "bitacora", "precios"] as const)
+    for (const s of [
+      "centro",
+      "cisternas",
+      "historico",
+      "auditoria",
+      "bitacora",
+      "precios",
+    ] as const)
       expect(leerSeccion(rutaDe(s))).toBe(s);
     expect(rutaDe("historico")).toBe("/operaciones/historico");
   });

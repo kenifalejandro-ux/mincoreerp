@@ -1,3 +1,4 @@
+import { Plus } from "lucide-react";
 import { useState } from "react";
 
 import type { CompraDeCisterna, DatosParaElFormulario } from "./comprasCisternaTipos";
@@ -10,9 +11,12 @@ import { apiFetch } from "../../services/apiClient";
 
 export default function BotonRegistrarCompra({
   onRegistrado,
+  sobreClaro = false,
 }: {
   /** Recibe el texto de confirmación (también el de "sin conexión") para mostrarlo. */
   onRegistrado: (mensaje: string) => void;
+  /** En «Gestión de operaciones», que es clara: el botón como en la maqueta y un aviso de error que se lea. */
+  sobreClaro?: boolean;
 }) {
   const [cargando, setCargando] = useState(false);
   const [abierto, setAbierto] = useState<{
@@ -51,12 +55,20 @@ export default function BotonRegistrarCompra({
         type="button"
         disabled={cargando}
         onClick={() => void abrir()}
-        className="px-4 py-2 rounded-lg text-sm font-semibold transition-all active:scale-95 bg-[#a3e635] text-black hover:bg-[#bef264] border border-[#65a30d] disabled:opacity-50"
+        className={
+          sobreClaro
+            ? "flex h-10 items-center gap-2 rounded-lg bg-[#BADC1E] px-4 text-sm font-bold text-[#0A1014] hover:bg-[#c9e94a] disabled:opacity-50"
+            : "px-4 py-2 rounded-lg text-sm font-semibold transition-all active:scale-95 bg-[#a3e635] text-black hover:bg-[#bef264] border border-[#65a30d] disabled:opacity-50"
+        }
       >
+        {sobreClaro && <Plus size={16} />}
         Registrar compra
       </button>
       {error && (
-        <span role="alert" className="text-xs text-amber-300">
+        <span
+          role="alert"
+          className={`text-xs ${sobreClaro ? "text-amber-700" : "text-amber-300"}`}
+        >
           {error}
         </span>
       )}

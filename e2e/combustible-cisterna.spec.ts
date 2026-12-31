@@ -13,6 +13,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
+import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
@@ -92,7 +93,6 @@ async function vaciar(page: Page, marca: string, equipoId: number, serie: string
 }
 
 const irATanques = (page: Page) => page.getByRole("button", { name: "Tanques", exact: true });
-const irACisternas = (page: Page) => page.getByRole("button", { name: "Cisternas", exact: true });
 
 /** La tarjeta de la cisterna de ESTA corrida en la pestaña "Cisternas". */
 const tarjetaDe = (page: Page, recepcionId: string) =>
@@ -118,7 +118,7 @@ test("Dejar en cisterna: el reparto no pide unidad y el saldo se reparte a una u
   try {
     // ── La recepción: tanque lleno, llegan 500 y todo se queda en la cisterna ──
     await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await irACisternas(page).click();
+    await abrirCisternasDelErp(page);
     await page.getByRole("button", { name: "Recepción sin compra registrada" }).click();
     await page.locator("#recepcion-tanque").selectOption(String(tanqueId));
     await page.locator("#recepcion-grifo").selectOption({ label: `CISTERNA ${marca}` });
@@ -220,7 +220,7 @@ test("Dejar en cisterna: una salida sin señal queda guardada en el equipo y lle
     await page.reload();
     // Recargada, la página vuelve al Dashboard con el submenú cerrado.
     await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await irACisternas(page).click();
+    await abrirCisternasDelErp(page);
     const fila = tarjetaDe(page, cisterna.recepcion_id);
     await expect(fila).toContainText(queda(400, 400));
 
@@ -306,7 +306,7 @@ test("Dejar en cisterna: se pasa al tanque, sube su nivel y no excede su espacio
 
     await page.reload();
     await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await irACisternas(page).click();
+    await abrirCisternasDelErp(page);
     const fila = tarjetaDe(page, cisterna.recepcion_id);
     await fila.getByRole("button", { name: "Repartir" }).click();
 
@@ -398,7 +398,7 @@ test("Cisternas: el perfil Lectura ve la pestaña y la cisterna, pero sin el bot
     await expect(lectura.getByRole("button", { name: "Dashboard" })).toBeVisible();
 
     await lectura.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await irACisternas(lectura).click();
+    await abrirCisternasDelErp(lectura);
     const tarjeta = tarjetaDe(lectura, cisterna.recepcion_id);
     await expect(tarjeta).toContainText(queda(300, 300));
     await expect(tarjeta).toContainText(`CISTERNA ${marca}`);

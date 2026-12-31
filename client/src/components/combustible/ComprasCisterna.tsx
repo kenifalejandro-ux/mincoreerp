@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+import AnularCompraCisterna from "./AnularCompraCisterna";
 import {
   diasParaLaLlegada,
   ETIQUETA_COMBUSTIBLE,
@@ -11,6 +12,7 @@ import {
   type FiltroDeEstado,
 } from "./comprasCisternaLogica";
 import type { CompraDeCisterna, EstadoDeCompra } from "./comprasCisternaTipos";
+import ComprasVistaOperaciones from "./ComprasVistaOperaciones";
 import { apiFetch } from "../../services/apiClient";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 
@@ -41,8 +43,15 @@ const CAMPO_FILTRO =
 
 export default function ComprasCisterna({
   puedeFijarTolerancia,
+  enOperaciones = false,
+  puedeRecibir = false,
+  onRecibir = () => {},
 }: {
   puedeFijarTolerancia: boolean;
+  /** En «Gestión de operaciones» se dibuja como la maqueta; los datos y las acciones son los mismos. */
+  enOperaciones?: boolean;
+  puedeRecibir?: boolean;
+  onRecibir?: (c: CompraDeCisterna) => void;
 }) {
   const [compras, setCompras] = useState<CompraDeCisterna[] | null>(null);
   const [tolerancia, setTolerancia] = useState<string>("");
@@ -51,7 +60,6 @@ export default function ComprasCisterna({
   const [estado, setEstado] = useState<FiltroDeEstado>("pendientes");
   const [proveedor, setProveedor] = useState("");
   const [anulando, setAnulando] = useState<CompraDeCisterna | null>(null);
-  const [motivo, setMotivo] = useState("");
   const [trabajando, setTrabajando] = useState<string | null>(null);
   // Una respuesta vieja no pisa a la nueva.
   const ultimaCarga = useRef(0);
@@ -117,29 +125,6 @@ export default function ComprasCisterna({
     }
   };
 
-  const anular = async () => {
-    if (!anulando || motivo.trim() === "") return;
-    setTrabajando(anulando.id);
-    setError(null);
-    try {
-      const res = await apiFetch(`/api/erp/combustible/compras-cisterna/${anulando.id}/anular`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ motivo: motivo.trim() }),
-      });
-      if (!res.ok) {
-        setError(mensajeDeError(await res.json().catch(() => ({})), "No se pudo anular."));
-        return;
-      }
-      setMensaje(`Compra ${anulando.numero_documento} anulada.`);
-      setAnulando(null);
-      setMotivo("");
-      await cargar();
-    } finally {
-      setTrabajando(null);
-    }
-  };
-
   const guardarTolerancia = async () => {
     const galones = Number(tolerancia);
     if (!Number.isFinite(galones) || galones < 0) return;
@@ -160,6 +145,46 @@ export default function ComprasCisterna({
   const visibles = compras ? filtrarCompras(compras, estado, proveedor) : [];
   const proveedores = proveedoresDeCompras(compras ?? []);
   const proveedorVigente = proveedores.some((p) => p.valor === proveedor) ? proveedor : "";
+
+  const ventanaAnular = anulando && (
+    <AnularCompraCisterna
+      compra={anulando}
+      onCerrar={() => setAnulando(null)}
+      onAnulada={async (texto) => {
+        setMensaje(texto);
+        setAnulando(null);
+        await cargar();
+      }}
+    />
+  );
+
+  if (enOperaciones) {
+    return (
+      <>
+        <ComprasVistaOperaciones
+          compras={compras}
+          visibles={visibles}
+          estado={estado}
+          onEstado={setEstado}
+          proveedores={proveedores}
+          proveedor={proveedorVigente}
+          onProveedor={setProveedor}
+          tolerancia={tolerancia}
+          onTolerancia={setTolerancia}
+          onGuardarTolerancia={() => void guardarTolerancia()}
+          puedeFijarTolerancia={puedeFijarTolerancia}
+          mensaje={mensaje}
+          error={error}
+          trabajando={trabajando}
+          puedeRecibir={puedeRecibir}
+          onRecibir={onRecibir}
+          onHabilitar={(c) => void habilitar(c)}
+          onAnular={setAnulando}
+        />
+        {ventanaAnular}
+      </>
+    );
+  }
 
   return (
     <div>
@@ -342,10 +367,7 @@ export default function ComprasCisterna({
                     <button
                       type="button"
                       disabled={trabajando === c.id}
-                      onClick={() => {
-                        setAnulando(c);
-                        setMotivo("");
-                      }}
+                      onClick={() => setAnulando(c)}
                       className={`${BOTON} border-red-500/50 text-red-400 hover:bg-red-500/10`}
                     >
                       Anular
@@ -357,44 +379,7 @@ export default function ComprasCisterna({
           })}
         </div>
       )}
-      {anulando && (
-        <div className="fixed inset-0 bg-[#0D1719]/90 backdrop-blur-sm flex justify-center items-center z-[60] p-4">
-          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-3">
-            <h3 className="text-lg font-bold">Anular la compra {anulando.numero_documento}</h3>
-            <p className="text-sm text-slate-600">
-              Queda anulada con su motivo; no se borra. La cancha ya no la verá.
-            </p>
-            <label htmlFor="compra-motivo" className="text-xs font-bold text-slate-700 uppercase">
-              Motivo
-            </label>
-            <textarea
-              id="compra-motivo"
-              rows={3}
-              maxLength={500}
-              className="w-full border border-slate-200 rounded-xl p-3 text-sm"
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setAnulando(null)}
-                className="px-4 py-2 rounded-lg text-sm font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50"
-              >
-                Volver
-              </button>
-              <button
-                type="button"
-                disabled={motivo.trim() === "" || trabajando === anulando.id}
-                onClick={() => void anular()}
-                className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                Anular compra
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {ventanaAnular}
     </div>
   );
 }

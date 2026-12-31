@@ -27,6 +27,7 @@ export default function TarjetaCompraPorLlegar({
   puedeGestionar,
   onRecibir,
   onCambio,
+  sinCabecera = false,
 }: {
   c: CompraDeCisterna;
   puedeRecibir: boolean;
@@ -34,6 +35,8 @@ export default function TarjetaCompraPorLlegar({
   puedeGestionar: boolean;
   onRecibir: (c: CompraDeCisterna) => void;
   onCambio: () => void;
+  /** En el panel de detalle el proveedor y el documento ya van arriba. */
+  sinCabecera?: boolean;
 }) {
   const [habilitando, setHabilitando] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -63,13 +66,15 @@ export default function TarjetaCompraPorLlegar({
       aria-label={`Cisterna por llegar ${c.numero_documento}`}
       className="bg-[#192526] border border-[#2a2e37] rounded-lg p-4 sm:p-6 shadow-lg flex flex-col gap-4"
     >
-      <header className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="text-base font-bold text-white">{c.proveedor}</h2>
-        <p className="text-[11px] font-mono text-[#94a3b8]">
-          {ETIQUETA_DOCUMENTO[c.tipo_documento]} {c.numero_documento} ·{" "}
-          {ETIQUETA_COMBUSTIBLE[c.tipo_combustible]}
-        </p>
-      </header>
+      {!sinCabecera && (
+        <header className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="text-base font-bold text-white">{c.proveedor}</h2>
+          <p className="text-[11px] font-mono text-[#94a3b8]">
+            {ETIQUETA_DOCUMENTO[c.tipo_documento]} {c.numero_documento} ·{" "}
+            {ETIQUETA_COMBUSTIBLE[c.tipo_combustible]}
+          </p>
+        </header>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] gap-6">
         <div className="flex flex-col gap-4">
           <div className="flex justify-center">

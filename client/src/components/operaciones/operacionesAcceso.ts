@@ -8,6 +8,7 @@
 import type { SeccionDeRuta } from "./rutaOperaciones";
 import { puedeVerAuditoria } from "../combustible/auditoriaAcceso";
 import { puedeVerBitacora } from "../combustible/bitacoraAcceso";
+import { puedeVerCisternas } from "../combustible/cisternasAcceso";
 import { puedeVerPrecios } from "../combustible/preciosAcceso";
 
 const PERFILES_DE_OPERACIONES: readonly string[] = ["admin", "operador", "lectura"];
@@ -39,6 +40,12 @@ export function puedeAbrirSeccion(
 ): boolean {
   if (!usuario || !puedeVerOperaciones(usuario)) return false;
   if (seccion === "centro") return true;
+  if (seccion === "cisternas") {
+    return (
+      usuario.modulosPermitidos.includes("combustible") &&
+      puedeVerCisternas({ ...usuario, rol: usuario.rol ?? "" })
+    );
+  }
   if (seccion === "auditoria") return puedeVerAuditoria(usuario);
   if (seccion === "bitacora") return puedeVerBitacora(usuario);
   if (seccion === "precios") return puedeVerPrecios({ ...usuario, rol: usuario.rol ?? "" });

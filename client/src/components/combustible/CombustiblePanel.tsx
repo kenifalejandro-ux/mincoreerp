@@ -3887,6 +3887,7 @@ export default function CombustiblePanel({
           onCambioCompras={() => void actualizarVistasCombustible()}
           onCambioRecepciones={() => void actualizarVistasCombustible()}
           onMensaje={setMensajeExito}
+          enOperaciones={sinEncabezado}
         />
       )}
       {cisternaARepartir && (
