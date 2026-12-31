@@ -41,7 +41,11 @@ export async function unidadAsignadaDelUsuario(
 }
 
 /** Quienes llenan desde «Mi jornada»: a ellos se les pide una unidad y se avisa si no existe. */
-const ROLES_DE_MI_JORNADA: readonly string[] = ["conductor_mina", ...ROLES_DE_LIDER];
+const ROLES_DE_MI_JORNADA: readonly string[] = [
+  "conductor_mina",
+  "conductor_ruta",
+  ...ROLES_DE_LIDER,
+];
 
 /** El texto del aviso para lo que se está guardando, o null si no hay nada que avisar. */
 export async function avisoDeUnidad(

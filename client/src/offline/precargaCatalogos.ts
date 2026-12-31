@@ -66,6 +66,28 @@ const POR_ROL: Partial<Record<Rol, string[]>> = {
   operador: [...new Set([...CONDUCTOR, ...GRIFERO, ...EQUIPOS])],
 };
 
+// «Mi jornada» del conductor de ruta (#811): los formatos y las unidades del checklist. Sale lejos y sin señal, así que
+// tienen que estar en el teléfono aunque nunca haya abierto uno.
+const FORMATOS = "/api/erp/checklists/plantillas";
+const LISTA_DE_FORMATOS = `${FORMATOS}?page=1&pageSize=50`;
+const JORNADA = [LISTA_DE_FORMATOS, "/api/erp/checklists/unidades"];
+
+/** Las lecturas que le tocan a esta persona, según su perfil y los módulos que tiene. */
+export function catalogosDe(usuario: Pick<UsuarioPayload, "rol" | "modulosPermitidos">): string[] {
+  const modulos = usuario.modulosPermitidos;
+  const conCombustible = !modulos || modulos.includes("combustible");
+  const deCombustible = conCombustible ? (POR_ROL[usuario.rol] ?? []) : [];
+  const deJornada =
+    usuario.rol === "conductor_ruta" && modulos?.includes("checklists") ? JORNADA : [];
+  // Sin Flota la lista de Equipos no existe para esta persona (daría 403): no se precarga. La
+  // lista de unidades de Combustible (`equipos-destino`) sí, que decide la empresa y sale vacía.
+  const sinFlota = !!modulos && !modulos.includes("flota");
+  return [
+    ...(sinFlota ? deCombustible.filter((u) => !EQUIPOS.includes(u)) : deCombustible),
+    ...deJornada,
+  ];
+}
+
 let enCurso = false;
 
 /** El caché lo llena el service worker al ver pasar la petición: si la precarga
@@ -96,13 +118,8 @@ async function esperarServiceWorker(): Promise<void> {
 
 /** Mejor esfuerzo: un fallo no se reporta ni interrumpe, es solo precarga. */
 export async function precargarCatalogos(usuario: UsuarioPayload): Promise<void> {
-  const porRol = POR_ROL[usuario.rol];
-  if (!porRol || enCurso || !estaOnline()) return;
-  if (usuario.modulosPermitidos && !usuario.modulosPermitidos.includes("combustible")) return;
-  // Sin Flota la lista de Equipos no existe para esta persona (daría 403): no se precarga. La
-  // lista de unidades de Combustible (`equipos-destino`) sí, que decide la empresa y sale vacía.
-  const sinFlota = !!usuario.modulosPermitidos && !usuario.modulosPermitidos.includes("flota");
-  const urls = sinFlota ? porRol.filter((u) => !EQUIPOS.includes(u)) : porRol;
+  const urls = catalogosDe(usuario);
+  if (urls.length === 0 || enCurso || !estaOnline()) return;
   enCurso = true;
   try {
     await esperarServiceWorker();
@@ -117,6 +134,14 @@ export async function precargarCatalogos(usuario: UsuarioPayload): Promise<void>
               if (typeof t?.id === "number")
                 await apiFetch(`${C}/${t.id}/precintos`).catch(() => {});
             }
+          }
+        }
+        // Las preguntas de cada formato: el checklist las pide al elegirlo.
+        if (url === LISTA_DE_FORMATOS && res.ok) {
+          const formatos = await res.json().catch(() => null);
+          for (const f of Array.isArray(formatos?.data) ? formatos.data : []) {
+            if (typeof f?.id === "number" && f.activa !== false)
+              await apiFetch(`${FORMATOS}/${f.id}`).catch(() => {});
           }
         }
       } catch {

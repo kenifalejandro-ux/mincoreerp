@@ -105,10 +105,11 @@ router.get("/", validateQuery(filtrosDeListaSchema), asyncHandler(ChecklistsCont
 router.get("/hoy", asyncHandler(ChecklistsController.getDeHoy));
 router.get("/filtros", asyncHandler(ChecklistsController.getOpcionesDeFiltro));
 router.get("/:id", asyncHandler(ChecklistsController.getById));
-// Llenar un checklist: también el conductor y el líder de mina (cada uno ve solo lo suyo, ver soloLoSuyo.service.ts).
+// Llenar un checklist: también los conductores (mina y ruta) y el líder (cada uno ve solo lo suyo, ver
+// soloLoSuyo.service.ts).
 router.post(
   "/",
-  requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
+  requireRole("admin", "operador", "conductor_mina", "conductor_ruta", ...ROLES_DE_LIDER),
   validate(crearChecklistSchema),
   asyncHandler(ChecklistsController.crear)
 );

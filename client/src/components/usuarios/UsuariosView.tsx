@@ -71,7 +71,8 @@ const ROLES: { valor: RolUsuario; titulo: string; detalle: string; cancha?: bool
   {
     valor: "conductor_ruta",
     titulo: "Conductor de ruta",
-    detalle: "Solo Combustible: cargas en grifos externos. Nada del tanque de la empresa.",
+    detalle:
+      "Su fatiga y su checklist en «Mi jornada», su viaje y sus cargas en grifos externos. Nada del tanque de la empresa.",
     cancha: true,
   },
   {

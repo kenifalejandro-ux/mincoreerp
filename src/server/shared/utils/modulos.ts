@@ -24,11 +24,12 @@ export function tieneModulo(
  *  mantenga unidades se agrega aquí y en ningún otro sitio. */
 export const MODULOS_DUENOS_DE_UNIDADES = ["flota", "mantenimiento"] as const;
 
-/** Perfiles del flujo de mina: no tienen Flota ni Mantenimiento (solo Checklists), pero para llenar un checklist
- *  tienen que poder elegir la unidad y ver su placa. Se les ofrece la lista de unidades de su empresa (id, placa y
+/** Perfiles del flujo de mina y el conductor de ruta: no tienen Flota ni Mantenimiento (solo Checklists), pero para
+ *  llenar un checklist tienen que poder elegir la unidad y ver su placa. Se les ofrece la lista de unidades de su empresa (id, placa y
  *  tipo) y nada más del maestro. */
 const ROLES_QUE_ELIGEN_UNIDADES = [
   "conductor_mina",
+  "conductor_ruta",
   ...ROLES_DE_LIDER,
   "jefe_mantenimiento",
   "mecanico",

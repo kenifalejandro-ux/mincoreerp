@@ -1,6 +1,6 @@
 // client/src/components/jornada/jornadaAcceso.ts
 //
-// «Mi jornada»: el inicio del celular del conductor de mina y del líder de mina (maqueta
+// «Mi jornada»: el inicio del celular de los conductores (mina y ruta) y del líder de mina (maqueta
 // maqueta_mobile_perfil_conductor_minero). Es lo que ven en lugar de la pantalla de Checklists de la oficina.
 //
 // Sin React, para probarlo y para que el menú pueda preguntarlo sin cargar la pantalla.
@@ -8,10 +8,10 @@
 import { agruparEnJornadas, type Turno } from "./jornadaTurnos";
 import { esLider } from "../../modules/rolesDeLider";
 
-/** Los perfiles que entran por «Mi jornada»: el conductor de mina y el líder de mina. El resto sigue con
- *  la pantalla de Checklists de siempre. */
+/** Los perfiles que entran por «Mi jornada»: el conductor de mina, el de ruta (#811) y el líder de mina. El resto
+ *  sigue con la pantalla de Checklists de siempre. */
 export function usaMiJornada(rol: string | undefined | null): boolean {
-  return rol === "conductor_mina" || esLider(rol);
+  return rol === "conductor_mina" || rol === "conductor_ruta" || esLider(rol);
 }
 
 /** El nombre de la entrada del menú: para ellos «Mi jornada»; para los demás, el del módulo. */

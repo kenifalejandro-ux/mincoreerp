@@ -26,7 +26,8 @@ export type NivelModulo = "operar" | "consultas";
  *    bloquea el POST/PUT/DELETE en `requireNivelParaEscribir`.
  *  - Los tres perfiles de cancha (grifero, conductor de ruta y encargado de
  *    urea) solo entran a Combustible; el resto de módulos ni les aparece.
- *    El conductor de ruta suma Viajes, donde vive "Mi viaje". */
+ *    El conductor de ruta suma Viajes ("Mi viaje") y, para «Mi jornada»
+ *    (#811), Checklists y Fatiga. */
 export function moduloPorDefectoDeRol(
   rol: UsuarioPayload["rol"],
   modulo: string
@@ -35,12 +36,22 @@ export function moduloPorDefectoDeRol(
   if (rol === "admin" || rol === "operador") return { asignado: true, nivel: "operar" };
   if (
     modulo === "firmas" &&
-    ["conductor_mina", ...ROLES_DE_LIDER, "supervisor_ssoma", "mecanico", "operario"].includes(rol)
+    [
+      "conductor_mina",
+      "conductor_ruta",
+      ...ROLES_DE_LIDER,
+      "supervisor_ssoma",
+      "mecanico",
+      "operario",
+    ].includes(rol)
   ) {
     return { asignado: true, nivel: "operar" };
   }
-  // El conductor de ruta también entra a Viajes ("Mi viaje").
-  if (rol === "conductor_ruta" && modulo === "viajes") return { asignado: true, nivel: "operar" };
+  // El conductor de ruta también entra a Viajes ("Mi viaje") y llena su fatiga y su checklist (#811). Vale para los
+  // que se dan de alta; a los que ya existen se los activa el administrador, persona por persona.
+  if (rol === "conductor_ruta" && ["viajes", "checklists", "fatiga"].includes(modulo)) {
+    return { asignado: true, nivel: "operar" };
+  }
   // El mecánico trabaja sus órdenes; el operario (0202) sigue sin otros módulos: ver MODULOS_POR_ROL en auth.service.ts.
   if (rol === "mecanico") return { asignado: modulo === "ordenes_trabajo", nivel: "operar" };
   // Solo Combustible, para sus tanquetas (0229).

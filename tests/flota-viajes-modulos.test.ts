@@ -339,9 +339,12 @@ describe("módulos flota y viajes", () => {
       return asignados;
     };
 
-    it("el conductor de ruta nace con Combustible y Viajes (Mi viaje), sin Flota", async () => {
+    it("el conductor de ruta nace con Combustible, Viajes (Mi viaje) y Mi jornada (#811), sin Flota", async () => {
       expect(await permisosDeNuevo("conductor_ruta")).toEqual([
+        "checklists:operar",
         "combustible:operar",
+        "fatiga:operar",
+        "firmas:operar",
         "viajes:operar",
       ]);
     });

@@ -46,7 +46,9 @@ function partesDe(req: Request): PartesDeLaJornada {
 
 export function createJornadaRouter() {
   const router = Router();
-  router.use(requireRole("admin", "supervisor_ssoma", "conductor_mina", ...ROLES_DE_LIDER));
+  router.use(
+    requireRole("admin", "supervisor_ssoma", "conductor_mina", "conductor_ruta", ...ROLES_DE_LIDER)
+  );
 
   router.get(
     "/",

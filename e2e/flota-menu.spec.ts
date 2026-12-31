@@ -192,7 +192,7 @@ test("el conductor no ve el grupo de Flota ni el de Combustible: sus pantallas v
       await expect(conductor.getByRole("button", { name: nombre, exact: true })).toBeVisible();
     }
     await expect(conductor.getByRole("button", { name: "Tanques", exact: true })).toHaveCount(0);
-    // El ítem de la pantalla abierta queda marcado (Mi viaje es con lo que abre).
+    // El ítem de la pantalla abierta queda marcado.
     await expect(conductor.getByRole("button", { name: "Mi viaje", exact: true })).toHaveAttribute(
       "aria-current",
       "page"
@@ -243,10 +243,10 @@ test("un conductor cuya empresa no le da el módulo Viajes no ve Mi viaje (la pa
     await conductor.getByLabel("Confirmar nueva contraseña").fill(nueva);
     await conductor.getByRole("button", { name: "Guardar y continuar" }).click();
 
-    await expect(conductor.getByRole("button", { name: "Tanquetas", exact: true })).toHaveAttribute(
-      "aria-current",
-      "page"
-    );
+    // Con Checklists entra por «Mi jornada» (#811); sus pantallas de siempre siguen en el menú.
+    await expect(conductor.getByRole("heading", { name: /^Hola, Conductor/ })).toBeVisible();
+    await expect(conductor.getByRole("button", { name: /^Mi jornada/ })).toBeVisible();
+    await expect(conductor.getByRole("button", { name: "Tanquetas", exact: true })).toBeVisible();
     await expect(conductor.getByRole("button", { name: "Compra en ruta" })).toBeVisible();
     await expect(conductor.getByRole("button", { name: "Mi viaje" })).toHaveCount(0);
   } finally {
