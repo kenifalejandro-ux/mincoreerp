@@ -170,7 +170,7 @@ router.get(
 
 router.post(
   "/",
-  requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
+  requireRole("admin", "operador", "conductor_mina", "conductor_ruta", ...ROLES_DE_LIDER),
   validate(crearFatigaSchema),
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);

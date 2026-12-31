@@ -35,7 +35,7 @@ const cuerpo = z.object({ pregunta: z.string().min(1).max(300) });
 
 router.post(
   "/por-uuid/:clienteUuid/fotos",
-  requireRole("admin", "operador", "conductor_mina", ...ROLES_DE_LIDER),
+  requireRole("admin", "operador", "conductor_mina", "conductor_ruta", ...ROLES_DE_LIDER),
   subirFoto,
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);

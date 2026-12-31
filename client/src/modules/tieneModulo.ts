@@ -20,10 +20,11 @@ export function tieneModulo(
 // mantenga unidades se agrega en los dos archivos y en ningún otro sitio.
 const MODULOS_DUENOS_DE_UNIDADES = ["flota", "mantenimiento"];
 
-// Perfiles del flujo de mina: sin Flota ni Mantenimiento, pero eligen la unidad al llenar un checklist. Espejo de
-// ROLES_QUE_ELIGEN_UNIDADES en src/server/shared/utils/modulos.ts.
+// Perfiles del flujo de mina y el conductor de ruta: sin Flota ni Mantenimiento, pero eligen la unidad al llenar un
+// checklist. Espejo de ROLES_QUE_ELIGEN_UNIDADES en src/server/shared/utils/modulos.ts.
 const ROLES_QUE_ELIGEN_UNIDADES = [
   "conductor_mina",
+  "conductor_ruta",
   ...ROLES_DE_LIDER,
   "jefe_mantenimiento",
   "mecanico",

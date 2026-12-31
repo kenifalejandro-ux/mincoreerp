@@ -227,6 +227,13 @@ function pestaniaDisponible(tab: string, usuario: UsuarioDeSesion): boolean {
  */
 function primeraPestania(usuario: UsuarioDeSesion): string {
   const override = (pestana: string) => usuario?.permisosPestanas?.[`combustible:${pestana}`];
+  const permitidos = usuario?.modulosPermitidos ?? [];
+
+  // Los conductores de mina (#781) y de ruta (#811) arrancan en «Mi jornada» (el módulo Checklists), antes que en
+  // Tanquetas o Mi viaje. Sin Checklists, cada uno sigue entrando por donde entraba.
+  if (arrancaEnMiJornada(usuario?.rol) && permitidos.includes("checklists")) {
+    return "checklists";
+  }
 
   if (usuario?.rol === "conductor_ruta" && puedeVerMiViaje(usuario)) {
     return miViajeVaEnFlota(usuario) ? "flota:mi_viaje" : "combustible:mi_viaje";
@@ -258,13 +265,6 @@ function primeraPestania(usuario: UsuarioDeSesion): string {
     (usuario.modulosPermitidos ?? []).includes("combustible")
   ) {
     return "combustible";
-  }
-
-  const permitidos = usuario?.modulosPermitidos ?? [];
-
-  // El conductor de mina arranca en «Mi jornada» (el módulo Checklists), no en Tanquetas (#781).
-  if (arrancaEnMiJornada(usuario?.rol) && permitidos.includes("checklists")) {
-    return "checklists";
   }
 
   if (permitidos.includes("dashboard")) {

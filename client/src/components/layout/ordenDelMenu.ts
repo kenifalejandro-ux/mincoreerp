@@ -20,8 +20,8 @@ export function conEcosistemasBajoBandeja<T extends { id: string }>(
 }
 
 /** Perfiles que entran por «Mi jornada»: es lo primero que ven, antes de Tanquetas y de lo demás (#781). Hoy el
- *  conductor de mina; el líder de mina tiene su propio issue (#785). */
-const PERFILES_CON_MI_JORNADA_PRIMERO: readonly string[] = ["conductor_mina"];
+ *  conductor de mina y el de ruta (#811); el líder de mina tiene su propio issue (#785). */
+const PERFILES_CON_MI_JORNADA_PRIMERO: readonly string[] = ["conductor_mina", "conductor_ruta"];
 
 /** Pone «Mi jornada» (el módulo `checklists`) de primero para los perfiles que entran por ella. Para el resto, o si
  *  la persona no tiene Checklists, devuelve la lista igual. No modifica la lista que recibe. */

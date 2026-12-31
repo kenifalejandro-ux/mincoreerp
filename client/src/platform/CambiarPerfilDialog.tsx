@@ -26,7 +26,8 @@ const PERFILES: { rol: RolUsuarioTenant; nombre: string; detalle: string }[] = [
   {
     rol: "conductor_ruta",
     nombre: "Conductor de ruta",
-    detalle: "Registra compras de combustible realizadas en grifos externos.",
+    detalle:
+      "Llena su fatiga y su checklist, y registra su viaje y sus compras en grifos externos.",
   },
   {
     rol: "encargado_urea",

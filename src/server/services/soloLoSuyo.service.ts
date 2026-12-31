@@ -3,7 +3,7 @@
  * «Solo lo suyo» (F2b-2a): qué registros de Checklists y de Órdenes de trabajo ve cada perfil del flujo de mina.
  *
  *   · mecanico       → solo las órdenes que tiene asignadas.
- *   · conductor_mina → solo lo que él hizo o le tocó.
+ *   · conductor_mina y conductor_ruta → solo lo que él hizo o le tocó.
  *   · leader_mina    → lo suyo y lo de su gente y sus unidades, según el alcance que el administrador le configuró
  *                      (mantenimiento.lideres.ts). Un líder sin reglas ve solo lo suyo.
  *   · supervisor_ssoma → checklists de todos; de las órdenes, solo las que nacieron de un checklist (`visibilidadDeOrdenes`).
@@ -51,7 +51,7 @@ export async function visibilidadDe(
   if (usuario.rol === "mecanico") {
     return { usuarioIds: [usuario.id], equipoIds: [], soloAsignadas: true, yoId: usuario.id };
   }
-  if (usuario.rol === "conductor_mina") {
+  if (usuario.rol === "conductor_mina" || usuario.rol === "conductor_ruta") {
     return { usuarioIds: [usuario.id], equipoIds: [], yoId: usuario.id };
   }
   if (esLider(usuario.rol)) {

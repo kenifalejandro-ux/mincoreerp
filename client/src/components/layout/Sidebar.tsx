@@ -56,6 +56,7 @@ import {
   puedeVerViajes,
 } from "../flota/flotaAcceso";
 import { etiquetaDeEntrada } from "../jornada/jornadaAcceso";
+import { jornadaDeRutaEsNueva, marcarJornadaDeRutaVista } from "../jornada/novedadRuta";
 
 // Submenú de Combustible. Los íconos son de trazo (lucide), los mismos que
 // usan las acciones de la tabla de tanques. El orden sigue el flujo: primero el alta (proveedores
@@ -370,6 +371,7 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
                     }
                     if (esCombustible) setCombustibleDesplegado(true);
                     if (esFlota) setFlotaDesplegada(true);
+                    if (tab.id === "checklists") marcarJornadaDeRutaVista(usuario?.rol);
                     setActiveTab(
                       esCombustible && usuario?.rol === "encargado_urea"
                         ? "combustible:urea"
@@ -404,6 +406,17 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
                         Nuevo
                       </span>
                     )}
+                  {tab.id === "checklists" && jornadaDeRutaEsNueva(usuario?.rol) && (
+                    <span
+                      className={`text-[9px] font-extrabold px-1.5 py-0.5 rounded-full ${
+                        isActive
+                          ? "bg-[#0A1014] text-[#BADC1E]"
+                          : "bg-[#BADC1E] text-[#0A1014] group-hover:bg-[#0A1014] group-hover:text-[#BADC1E]"
+                      }`}
+                    >
+                      Nuevo
+                    </span>
+                  )}
                   {tieneSubmenu && (
                     <span
                       role="button"

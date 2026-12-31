@@ -47,11 +47,12 @@ const checklist = (extra: Partial<ChecklistDeLaJornada>): ChecklistDeLaJornada =
 });
 
 describe("quién entra por «Mi jornada»", () => {
-  it("solo el conductor de mina y el líder de mina", () => {
+  it("los conductores (mina y ruta) y el líder de mina", () => {
     expect(usaMiJornada("conductor_mina")).toBe(true);
+    expect(usaMiJornada("conductor_ruta")).toBe(true);
     expect(usaMiJornada("leader_mina")).toBe(true);
     expect(usaMiJornada("leader_mina2")).toBe(true);
-    for (const otro of ["admin", "operador", "lectura", "conductor_ruta", "operario", "mecanico"]) {
+    for (const otro of ["admin", "operador", "lectura", "grifero", "operario", "mecanico"]) {
       expect(usaMiJornada(otro), otro).toBe(false);
     }
     expect(usaMiJornada(undefined)).toBe(false);
@@ -59,6 +60,7 @@ describe("quién entra por «Mi jornada»", () => {
 
   it("la entrada «Checklists» se llama «Mi jornada» solo para ellos", () => {
     expect(etiquetaDeEntrada("checklists", "Checklists", "conductor_mina")).toBe("Mi jornada");
+    expect(etiquetaDeEntrada("checklists", "Checklists", "conductor_ruta")).toBe("Mi jornada");
     expect(etiquetaDeEntrada("checklists", "Checklists", "leader_mina")).toBe("Mi jornada");
     expect(etiquetaDeEntrada("checklists", "Checklists", "leader_mina2")).toBe("Mi jornada");
     expect(etiquetaDeEntrada("checklists", "Checklists", "admin")).toBe("Checklists");

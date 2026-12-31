@@ -99,12 +99,23 @@ describe("«Mi jornada» primero (#781)", () => {
     }
   });
 
-  it("solo el conductor de mina arranca en «Mi jornada»", () => {
+  it("el conductor de ruta la ve primero solo si tiene Checklists (#811)", () => {
+    expect(ids(conMiJornadaPrimero(m("combustible", "checklists"), "conductor_ruta"))).toEqual([
+      "checklists",
+      "combustible",
+    ]);
+    const sin = m("combustible");
+    expect(conMiJornadaPrimero(sin, "conductor_ruta")).toBe(sin);
+  });
+
+  it("solo los conductores de mina y de ruta arrancan en «Mi jornada»", () => {
     expect(arrancaEnMiJornada("conductor_mina")).toBe(true);
+    expect(arrancaEnMiJornada("conductor_ruta")).toBe(true);
     for (const rol of [
       "admin",
       "leader_mina",
-      "conductor_ruta",
+      "grifero",
+      "operario",
       "supervisor_ssoma",
       null,
       undefined,

@@ -151,8 +151,8 @@ export function enBucketDeRollout(
  *  una vez y vale para todos. */
 const MODULOS_POR_ROL: Partial<Record<UsuarioPayload["rol"], string[]>> = {
   grifero: ["combustible"],
-  // Viajes: "Mi viaje" es del conductor, aunque ahora sea módulo propio.
-  conductor_ruta: ["combustible", "viajes"],
+  // Viajes: "Mi viaje" es del conductor, aunque ahora sea módulo propio. Checklists y Fatiga: «Mi jornada» (#811).
+  conductor_ruta: ["combustible", "viajes", "checklists", "fatiga"],
   encargado_urea: ["combustible"],
   // `mecanico` y `operario` (migración 0202): perfiles de mantenimiento. Nacen SIN módulos a propósito: las
   // rutas de Checklists, IPERC y Órdenes de trabajo hoy solo aceptan admin/operador, y asignarles el módulo
