@@ -31,7 +31,7 @@ import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { esLider } from "../../server/shared/utils/rolesDeLider";
 import { faltaLaFirmaDelAprobador, impideLaTarea, veredictoDeAprobacion } from "./iperc.aprobacion";
 import { IpercService } from "./iperc.service";
-import { perfilParaTareas } from "./quienLaHace";
+import { perfilParaTareas } from "../../server/shared/utils/perfilesAsignados";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { aniosDeRetencion } from "../../server/services/retencionRegistros.service";
 

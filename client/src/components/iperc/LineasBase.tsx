@@ -301,8 +301,8 @@ export default function LineasBase({
       )}
       {eligiendoQuien && (
         <ElegirQuienLaHace
-          lineaBaseId={eligiendoQuien.id}
-          tarea={eligiendoQuien.proceso_actividad}
+          ruta={`/api/erp/iperc/lineas-base/${eligiendoQuien.id}/quien-la-hace`}
+          nombre={eligiendoQuien.proceso_actividad}
           actuales={eligiendoQuien.perfiles ?? []}
           onCerrar={() => setEligiendoQuien(null)}
           onGuardado={() => {

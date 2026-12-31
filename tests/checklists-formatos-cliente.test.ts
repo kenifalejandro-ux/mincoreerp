@@ -7,6 +7,7 @@ import { describe, it, expect } from "vitest";
 
 import {
   cuerpoDelFormato,
+  formatosDelPerfil,
   formatosParaLlenar,
   formularioDe,
   problemaDelFormato,
@@ -16,6 +17,7 @@ const formulario = {
   nombre: " Volquete ",
   tipo_equipo: "",
   cambio: " Se agrega la bocina ",
+  perfiles: ["conductor_mina"],
   items: [
     { descripcion: " Frenos ", critica: true },
     { descripcion: "   ", critica: false },
@@ -28,6 +30,7 @@ describe("formatos de checklist en el cliente", () => {
     expect(cuerpoDelFormato(formulario, null)).toEqual({
       nombre: "Volquete",
       tipo_equipo: undefined,
+      perfiles: ["conductor_mina"],
       items: [
         { descripcion: "Frenos", critica: true, orden: 0 },
         { descripcion: "Bocina", critica: false, orden: 1 },
@@ -40,6 +43,26 @@ describe("formatos de checklist en el cliente", () => {
       version_base: 3,
       cambio: "Se agrega la bocina",
     });
+    // «Asignado a» se cambia aparte: editar las preguntas no lo toca.
+    expect(cuerpoDelFormato(formulario, 3)).not.toHaveProperty("perfiles");
+  });
+
+  it("cada perfil recibe los suyos y los de todos; la oficina, todos (#833)", () => {
+    const base = { nombre: "x", tipo_equipo: null, creado_en: "" };
+    const lista = [
+      { ...base, id: 1 },
+      { ...base, id: 2, perfiles: [] },
+      { ...base, id: 3, perfiles: ["conductor_mina"] },
+      { ...base, id: 4, perfiles: ["leader_mina", "mecanico"] },
+    ];
+    const ids = (rol: string | undefined) => formatosDelPerfil(lista, rol).map((f) => f.id);
+    expect(ids("conductor_mina")).toEqual([1, 2, 3]);
+    expect(ids("leader_mina")).toEqual([1, 2, 4]);
+    expect(ids("leader_mina2")).toEqual([1, 2, 4]);
+    expect(ids("operario")).toEqual([1, 2]);
+    for (const oficina of ["admin", "operador", "supervisor_ssoma", undefined]) {
+      expect(ids(oficina)).toEqual([1, 2, 3, 4]);
+    }
   });
 
   it("dice por qué no se puede guardar", () => {
@@ -76,6 +99,7 @@ describe("formatos de checklist en el cliente", () => {
       nombre: "Volquete",
       tipo_equipo: "",
       cambio: "",
+      perfiles: [],
       items: [{ descripcion: "Frenos", critica: false }],
     });
   });

@@ -13,7 +13,10 @@ import {
   PERFILES_DE_TAREA as EN_PANTALLA,
   asignados,
 } from "../client/src/components/iperc/quienLaHace";
-import { PERFILES_DE_TAREA, puedeLlenarLaTarea } from "../src/modules/iperc/quienLaHace";
+import {
+  PERFILES_DE_TAREA,
+  puedeLlenarLaTarea,
+} from "../src/server/shared/utils/perfilesAsignados";
 import { MODULOS } from "../src/modules/registry";
 import { closeDatabase, withTenant } from "../src/server/config/database";
 import { env } from "../src/server/config/env";

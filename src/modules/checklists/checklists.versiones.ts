@@ -176,3 +176,22 @@ export async function cambiarActiva(
   if (!r.rows[0]) throw new AppError(404, "Plantilla no encontrada");
   return r.rows[0];
 }
+
+/** Guarda qué perfiles llenan el formato (#833). `perfiles_en` solo se mueve si la lista cambió de verdad. */
+export async function cambiarPerfiles(
+  client: PoolClient,
+  tenantId: string,
+  id: number,
+  perfiles: string[]
+) {
+  const r = await client.query<{ id: number; perfiles: string[] }>(
+    `UPDATE checklist_plantillas
+        SET perfiles = $3::text[],
+            perfiles_en = CASE WHEN perfiles IS DISTINCT FROM $3::text[] THEN now() ELSE perfiles_en END
+      WHERE tenant_id = $1 AND id = $2
+      RETURNING id, perfiles`,
+    [tenantId, id, perfiles]
+  );
+  if (!r.rows[0]) throw new AppError(404, "Plantilla no encontrada");
+  return r.rows[0];
+}

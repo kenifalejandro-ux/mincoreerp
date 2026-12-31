@@ -82,7 +82,7 @@ export const ChecklistsRepository = {
     const result = await client.query(
       `
       SELECT p.id, p.nombre, p.tipo_equipo, f.area_id::int AS area_id, p.creado_en, p.version, p.activa,
-        cuenta.preguntas, cuenta.criticas, ${unidades} AS unidades,
+        p.perfiles, p.perfiles_en, cuenta.preguntas, cuenta.criticas, ${unidades} AS unidades,
         COALESCE(v.creado_en, p.creado_en) AS editado_en,
         (SELECT d.nombre FROM usuarios d
           WHERE d.id = v.creado_por AND d.tenant_id = p.tenant_id) AS editado_por_nombre,
@@ -107,7 +107,8 @@ export const ChecklistsRepository = {
 
   async findPlantillaConItems(client: PoolClient, tenantId: string, plantillaId: number) {
     const plantilla = await client.query(
-      `SELECT p.id, p.nombre, p.tipo_equipo, f.area_id::int AS area_id, p.creado_en, p.version, p.activa
+      `SELECT p.id, p.nombre, p.tipo_equipo, f.area_id::int AS area_id, p.creado_en, p.version, p.activa,
+              p.perfiles, p.perfiles_en
          FROM checklist_plantillas p
          LEFT JOIN mantenimiento_area_formatos f ON f.tenant_id = p.tenant_id AND f.plantilla_id = p.id
         WHERE p.id = $1 AND p.tenant_id = $2`,
@@ -125,20 +126,30 @@ export const ChecklistsRepository = {
     return { ...plantilla.rows[0], items: items.rows };
   },
 
+  /** Los perfiles que llenan el formato (#833) y cuándo cambiaron. */
+  async perfilesDelFormato(client: PoolClient, tenantId: string, plantillaId: number) {
+    const r = await client.query<{ perfiles: string[]; perfiles_en: Date | null }>(
+      `SELECT perfiles, perfiles_en FROM checklist_plantillas WHERE tenant_id = $1 AND id = $2`,
+      [tenantId, plantillaId]
+    );
+    return r.rows[0] ?? null;
+  },
+
   async crearPlantilla(
     client: PoolClient,
     tenantId: string,
     data: {
       nombre: string;
       tipo_equipo?: string;
+      perfiles: string[];
       items: { descripcion: string; orden?: number; critica?: boolean }[];
     }
   ) {
     const plantilla = await client.query(
-      `INSERT INTO checklist_plantillas (tenant_id, nombre, tipo_equipo)
-       VALUES ($1, $2, $3)
-       RETURNING id, nombre, tipo_equipo, creado_en, version, activa`,
-      [tenantId, data.nombre, data.tipo_equipo ?? null]
+      `INSERT INTO checklist_plantillas (tenant_id, nombre, tipo_equipo, perfiles)
+       VALUES ($1, $2, $3, $4::text[])
+       RETURNING id, nombre, tipo_equipo, creado_en, version, activa, perfiles`,
+      [tenantId, data.nombre, data.tipo_equipo ?? null, data.perfiles]
     );
     const plantillaId = plantilla.rows[0].id;
 

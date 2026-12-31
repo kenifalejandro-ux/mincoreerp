@@ -78,9 +78,11 @@ describe("particiones_asegurar_futuras(): idempotente y crea margen nuevo", () =
 
   it("pedirle más margen crea la partición nueva, con su propio RLS", async () => {
     await asegurarParticionesFuturas(9);
-    const dentroDe9Meses = new Date();
-    dentroDe9Meses.setMonth(dentroDe9Meses.getMonth() + 9);
-    const nombreEsperado = `checklists_${dentroDe9Meses.toISOString().slice(0, 7).replace("-", "_")}`;
+    // El mes lo calcula la base, igual que la función: con `setMonth`, un día 31 + 9 meses salta al mes siguiente.
+    const mes = await pool.query<{ mes: string }>(
+      `SELECT to_char(date_trunc('month', now()) + interval '9 months', 'YYYY_MM') AS mes`
+    );
+    const nombreEsperado = `checklists_${mes.rows[0].mes}`;
 
     const tabla = await pool.query(
       `SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE relname = $1`,
