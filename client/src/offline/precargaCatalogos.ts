@@ -116,6 +116,24 @@ async function esperarServiceWorker(): Promise<void> {
   }
 }
 
+let esperandoControl = false;
+
+/** En un teléfono lento la primera instalación tarda más que ese tope, y lo bajado no quedó guardado: se baja otra vez
+ *  en cuanto el service worker toma el control, sin esperar a la próxima entrada. */
+function repetirSiNadieGuardo(usuario: UsuarioPayload): void {
+  if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) return;
+  if (navigator.serviceWorker.controller || esperandoControl) return;
+  esperandoControl = true;
+  navigator.serviceWorker.addEventListener(
+    "controllerchange",
+    () => {
+      esperandoControl = false;
+      void precargarCatalogos(usuario);
+    },
+    { once: true }
+  );
+}
+
 /** Mejor esfuerzo: un fallo no se reporta ni interrumpe, es solo precarga. */
 export async function precargarCatalogos(usuario: UsuarioPayload): Promise<void> {
   const urls = catalogosDe(usuario);
@@ -150,5 +168,6 @@ export async function precargarCatalogos(usuario: UsuarioPayload): Promise<void>
     }
   } finally {
     enCurso = false;
+    repetirSiNadieGuardo(usuario);
   }
 }

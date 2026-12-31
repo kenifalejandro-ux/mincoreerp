@@ -159,7 +159,11 @@ test("sin señal, y sin haber abierto nunca un checklist, los dos quedan en el t
   page,
   request,
   browser,
+  browserName,
 }, info) => {
+  // El WebKit de las pruebas corre sin service worker (ver playwright.config.ts) y lo que se comprueba aquí es lo que
+  // él guarda. Enviar sin señal en WebKit ya lo cubren celular-mina-fatiga y celular-mina-checklist-por-pasos.
+  test.skip(browserName === "webkit", "sin service worker no hay formatos guardados que comprobar");
   test.setTimeout(300_000);
   const { contexto, pagina, placa } = await conductorDeRuta(page, request, browser);
   try {
