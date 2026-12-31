@@ -139,6 +139,7 @@ test("el conductor de ruta ve «Tanquetas» solo cuando su empresa la enciende",
     });
     await pagina.getByRole("button", { name: "Tanquetas", exact: true }).click();
     await expect(pagina.getByRole("heading", { name: "Mi tanqueta", level: 1 })).toBeVisible();
+    await expect(pagina.getByText(/Para tus compras a un proveedor/)).toBeVisible();
   } finally {
     await contexto.close();
   }
@@ -155,6 +156,10 @@ test("el conductor de mina ve solo «Tanquetas», y dentro «Carga desde tanquet
   await fijarInterruptores(page, { conductor_mina: true });
 
   const { contexto, pagina } = await entrarEnContexto(browser, empresa.tenantSlug, mina);
+  const negadas: string[] = [];
+  pagina.on("response", (r) => {
+    if (r.status() === 403) negadas.push(new URL(r.url()).pathname);
+  });
   try {
     await expect(pagina.getByRole("button", { name: "Tanquetas", exact: true })).toBeVisible({
       timeout: 20_000,
@@ -176,6 +181,13 @@ test("el conductor de mina ve solo «Tanquetas», y dentro «Carga desde tanquet
     await expect(pagina.getByRole("button", { name: "Carga desde tanqueta" })).toBeVisible();
     await expect(pagina.getByRole("button", { name: "Importar Excel" })).toHaveCount(0);
     await expect(pagina.getByRole("button", { name: "Nuevo Tanque" })).toHaveCount(0);
+    // No le habla de compras ni pide la lista de proveedores, que no son de su perfil.
+    await expect(
+      pagina.getByText("El nivel de tu tanqueta y lo que sacaste de ella.")
+    ).toBeVisible();
+    await expect(pagina.getByText(/Compra en ruta/)).toHaveCount(0);
+    await pagina.waitForLoadState("load");
+    expect(negadas).not.toContain("/api/erp/combustible/grifos");
   } finally {
     await contexto.close();
   }

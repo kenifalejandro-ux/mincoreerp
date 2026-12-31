@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { fechaDeFirma } from "../client/src/components/firmas/firmasApi";
 import {
   codificarBase64Url,
   crearGuardiaDeAccion,
@@ -16,6 +17,13 @@ function bytesDe(value: BufferSource): Uint8Array {
   }
   throw new Error("Buffer WebAuthn no reconocido.");
 }
+
+describe("la fecha de una firma", () => {
+  it("va con el día primero y en la hora de Lima, aunque en UTC ya sea otro año", () => {
+    expect(fechaDeFirma("2027-01-01T03:05:00Z")).toMatch(/^31\/12\/2026,? 10:05/);
+    expect(fechaDeFirma("2026-02-03T15:00:00Z")).toMatch(/^03\/02\/2026,? 10:00/);
+  });
+});
 
 describe("utilidades WebAuthn de Firmas", () => {
   it("codifica y decodifica bytes en Base64URL sin perder valores", () => {

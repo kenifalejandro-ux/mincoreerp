@@ -1975,10 +1975,12 @@ export default function CombustiblePanel({
   }, []);
 
   const cargarGrifos = useCallback(async () => {
+    // Su pantalla no usa proveedores y el servidor se los niega.
+    if (esSoloTanqueta) return;
     const res = await apiFetch("/api/erp/combustible/grifos").catch(() => null);
     const data = await res?.json().catch(() => null);
     setGrifos(Array.isArray(data) ? data : []);
-  }, []);
+  }, [esSoloTanqueta]);
 
   // Los dos desplegables filtran por rol además de por `activo`
   // (migrations/0065). El filtro es comodidad: la regla la impone el servidor
@@ -4207,7 +4209,9 @@ export default function CombustiblePanel({
           </h1>
           <p className="text-xs sm:text-sm text-[#94a3b8]">
             {esTanquetero
-              ? "El nivel de tu tanqueta y lo que sacaste de ella. Para tus compras a un proveedor, usa Compra en ruta."
+              ? `El nivel de tu tanqueta y lo que sacaste de ella.${
+                  esSoloTanqueta ? "" : " Para tus compras a un proveedor, usa Compra en ruta."
+                }`
               : "Tanques y puntos de abastecimiento"}
           </p>
         </div>

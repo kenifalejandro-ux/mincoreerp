@@ -1,4 +1,4 @@
-import { LogOut, Tv, User as UserIcon } from "lucide-react";
+import { LogOut, Menu, Tv, User as UserIcon } from "lucide-react";
 
 import SelectorEmpresa from "./SelectorEmpresa";
 import { useAuth } from "../../context/AuthContext";
@@ -9,9 +9,11 @@ import { puedeVerControlTv } from "../flota/flotaAcceso";
 
 interface HeaderProps {
   onIrACombustible?: () => void;
+  menuAbierto: boolean;
+  onAbrirMenu: () => void;
 }
 
-export default function Header({ onIrACombustible }: HeaderProps) {
+export default function Header({ onIrACombustible, menuAbierto, onAbrirMenu }: HeaderProps) {
   const { usuario, logout } = useAuth();
   // La campanita es de la gerencia (admin) y lee de cada Bandeja que ve: Combustible, Viajes...
   const puedeVerAlertas = usuario?.rol === "admin" && puedeVerBandeja(usuario);
@@ -22,6 +24,19 @@ export default function Header({ onIrACombustible }: HeaderProps) {
         <div className="flex items-center justify-between gap-3 sm:gap-6">
           {/* Logo y Brand */}
           <div className="flex items-center gap-2 sm:gap-4 min-w-0">
+            {/* En celular y tablet el menú se abre desde aquí. Con el menú abierto solo se esconde: si se quitara, el
+                logo saltaría de sitio. Sin `flex`: Tailwind se carga dos veces y le ganaría a `lg:hidden`. */}
+            <button
+              type="button"
+              onClick={onAbrirMenu}
+              aria-label="Mostrar menú"
+              title="Mostrar menú"
+              className={`lg:hidden -ml-1 shrink-0 rounded-md p-2.5 text-[#BADC1E] hover:bg-white/5 ${
+                menuAbierto ? "invisible" : ""
+              }`}
+            >
+              <Menu size={24} aria-hidden />
+            </button>
             {/**logo-mincore */}
             <img
               src="/logos/mincore-logo-512-sin-fondo.png"
