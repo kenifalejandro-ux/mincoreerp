@@ -10,6 +10,8 @@ export interface FilaDeFormato {
   tipo_equipo: string | null;
   /** El área de Mantenimiento a la que sirve (#770); null: sin área. */
   area_id?: number | null;
+  /** Los perfiles que lo llenan (#833); vacío: todos. */
+  perfiles?: string[];
   creado_en: string;
   version: number;
   activa: boolean;

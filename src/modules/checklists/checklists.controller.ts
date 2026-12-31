@@ -222,7 +222,7 @@ export const ChecklistsController = {
         ChecklistsService.crear(
           client,
           tenantId,
-          req.usuario!.id,
+          req.usuario!,
           data,
           conUnidades,
           pestanaPermitida(req.usuario!, "checklists", "salida:omitir_criticas")

@@ -6,6 +6,7 @@
 import { X } from "lucide-react";
 import { useState } from "react";
 
+import { NOTA_DE_FORMATO } from "./AsignarFormato";
 import {
   FORMULARIO_VACIO,
   formularioDe,
@@ -13,6 +14,7 @@ import {
   problemaDelFormato,
   type PlantillaConItems,
 } from "./formatos";
+import { BotonesDePerfil } from "../iperc/ElegirQuienLaHace";
 
 const campo =
   "w-full border border-slate-200 rounded-xl p-3 text-sm outline-none focus:ring-2 focus:ring-slate-900";
@@ -100,6 +102,16 @@ export default function EditorDeFormato({
               onChange={(e) => setForm({ ...form, tipo_equipo: e.target.value })}
             />
           </div>
+          {!editando && (
+            <div className="space-y-2">
+              <span className={rotulo}>Asignado a</span>
+              <BotonesDePerfil
+                perfiles={form.perfiles}
+                nota={NOTA_DE_FORMATO}
+                onCambio={(perfiles) => setForm({ ...form, perfiles })}
+              />
+            </div>
+          )}
           <div className="space-y-2">
             <span className={rotulo}>Ítems a revisar</span>
             <p className="text-xs text-slate-500">

@@ -13,6 +13,7 @@ import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
 import { avisoDeAreaManual } from "./checklists.areas";
 import { avisoDeUnidad } from "../../server/services/unidadAsignada.service";
 import { registrarLectura } from "../equipos/equipos.lecturas";
+import { puedeLlenarLaTarea } from "../../server/shared/utils/perfilesAsignados";
 import { ordenarFallas, pideOrdenAutomatica } from "../ordenes_trabajo/ordenDeHallazgo";
 import { ChecklistsRepository, type FiltrosDeChecklists } from "./checklists.repository";
 import { preguntasCriticas } from "./checklists.criticas";
@@ -23,11 +24,23 @@ import { preguntasCriticas } from "./checklists.criticas";
 async function registrarChecklist(
   client: PoolClient,
   tenantId: string,
-  usuarioId: string,
+  { id: usuarioId, rol }: { id: string; rol: string },
   data: CrearChecklistInput,
   puedeOmitir: boolean,
   conUnidades: boolean
 ) {
+  // «Asignado a» (#833): la misma regla que las tareas del IPERC. Uno que no existe lo rechaza la base, como siempre.
+  const formato = await ChecklistsRepository.perfilesDelFormato(
+    client,
+    tenantId,
+    data.plantilla_id
+  );
+  if (formato && !puedeLlenarLaTarea(rol, formato, data.perfiles_vistos_en)) {
+    throw new AppError(
+      403,
+      "Ese formato no está asignado a tu perfil. Elige otro o avisa a oficina."
+    );
+  }
   const criticas = await preguntasCriticas(
     client,
     tenantId,
@@ -215,7 +228,7 @@ export const ChecklistsService = {
   crear(
     client: PoolClient,
     tenantId: string,
-    usuarioId: string,
+    usuario: { id: string; rol: string },
     data: CrearChecklistInput,
     conUnidades = true,
     puedeOmitir = false
@@ -229,7 +242,7 @@ export const ChecklistsService = {
         const fila = await registrarChecklist(
           client,
           tenantId,
-          usuarioId,
+          usuario,
           data,
           puedeOmitir,
           conUnidades

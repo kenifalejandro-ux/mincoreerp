@@ -2,7 +2,7 @@
 //
 // Lee los formatos y las unidades y abre el checklist por pasos del celular, con la unidad de la última vez
 // ya elegida. Es lo que «Mi jornada» abre al tocar «Empezar checklist».
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import ChecklistPorPasos from "./ChecklistPorPasos";
 import type { UnidadAsignada } from "./unidadAsignada";
@@ -10,6 +10,8 @@ import { useAuth } from "../../context/AuthContext";
 import { tieneUnidades } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import {
+  EVENTOS_DE_FORMATOS,
+  formatosDelPerfil,
   formatosParaLlenar,
   leerAreas,
   SIN_AREAS,
@@ -17,6 +19,9 @@ import {
   type Plantilla,
 } from "../checklists/formatos";
 import type { UnidadParaChecklist } from "../checklists/NuevoChecklist";
+import { useEnVivo } from "../comunes/useEnVivo";
+
+const RUTA_DE_FORMATOS = "/api/erp/checklists/plantillas?page=1&pageSize=50";
 
 async function lista<T>(ruta: string): Promise<T[]> {
   const res = await apiFetch(ruta);
@@ -49,15 +54,20 @@ export default function AbrirChecklist({
   useEffect(() => {
     let vigente = true;
     Promise.all([
-      lista<Plantilla>("/api/erp/checklists/plantillas?page=1&pageSize=50"),
+      lista<Plantilla>(RUTA_DE_FORMATOS),
       conUnidades ? lista<UnidadParaChecklist>("/api/erp/checklists/unidades") : [],
       // Las áreas son un extra: sin ellas (o sin señal) el formato se elige a mano, como siempre.
       conUnidades ? leerAreas().catch(() => SIN_AREAS) : SIN_AREAS,
     ])
       .then(([plantillas, equipos, areas]) => {
         if (!vigente) return;
-        if (formatosParaLlenar(plantillas).length === 0) {
-          alert("Todavía no hay un formato de checklist activo. Avisa a SSOMA.");
+        const activos = formatosParaLlenar(plantillas);
+        if (formatosDelPerfil(activos, usuario?.rol).length === 0) {
+          alert(
+            activos.length === 0
+              ? "Todavía no hay un formato de checklist activo. Avisa a SSOMA."
+              : "Todavía no hay un formato de checklist para tu perfil. Avisa a oficina."
+          );
           onCerrar();
           return;
         }
@@ -75,11 +85,19 @@ export default function AbrirChecklist({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [conUnidades]);
 
+  // Si oficina cambia los formatos o a quién se asignan, se ve sin cerrar (#833).
+  const releer = useCallback(async () => {
+    const plantillas = await lista<Plantilla>(RUTA_DE_FORMATOS);
+    setDatos((d) => d && { ...d, plantillas });
+  }, []);
+  useEnVivo(EVENTOS_DE_FORMATOS, releer);
+
   if (!datos) return null;
 
   return (
     <ChecklistPorPasos
       {...datos}
+      plantillas={formatosDelPerfil(datos.plantillas, usuario?.rol)}
       equipoIdInicial={equipoIdInicial}
       asignada={asignada}
       onCerrar={onCerrar}

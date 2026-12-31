@@ -97,9 +97,13 @@ export default function ChecklistPorPasos({
   );
   const [activoTexto, setActivoTexto] = useState("");
   const [motivoUnidad, setMotivoUnidad] = useState("");
-  const [plantillaId, setPlantillaId] = useState(
-    formatos.length === 1 ? String(formatos[0].id) : ""
-  );
+  // La lista puede cambiar en vivo (#833): solo vale el elegido que sigue en ella. Con uno solo, ese.
+  const [formatoTocado, setPlantillaId] = useState("");
+  const plantillaId = formatos.some((f) => String(f.id) === formatoTocado)
+    ? formatoTocado
+    : formatos.length === 1
+      ? String(formatos[0].id)
+      : "";
   // El área que se eligió a mano porque la unidad no tiene una (#770).
   const [areaManual, setAreaManual] = useState("");
   const porArea = conUnidades && hayFormatosPorArea(plantillas, areas);
@@ -112,6 +116,8 @@ export default function ChecklistPorPasos({
   const [lectura, setLectura] = useState("");
   const [observaciones, setObservaciones] = useState("");
   const [plantilla, setPlantilla] = useState<PlantillaConItems | null>(null);
+  // Desde cuándo rige la asignación con la que empezó: si cambia mientras llena, su checklist se acepta igual (#833).
+  const [perfilesVistosEn, setPerfilesVistosEn] = useState<string | null>(null);
   const [respuestas, setRespuestas] = useState<RespuestasPorPregunta>({});
   const [fotos, setFotos] = useState<Record<number, File>>({});
   const [problema, setProblema] = useState<string | null>(null);
@@ -155,6 +161,9 @@ export default function ChecklistPorPasos({
       setProblema("Elige el formato.");
       return;
     }
+    setPerfilesVistosEn(
+      formatos.find((f) => String(f.id) === plantillaElegida)?.perfiles_en ?? null
+    );
     if (plantilla && String(plantilla.id) === plantillaElegida) {
       setBloque(0);
       setPaso("preguntas");
@@ -222,7 +231,9 @@ export default function ChecklistPorPasos({
             activoTexto,
             motivoUnidad
           ),
-          plantilla_id: Number(plantillaElegida),
+          // El que se respondió: la lista puede haber cambiado mientras llenaba.
+          plantilla_id: plantilla.id,
+          perfiles_vistos_en: perfilesVistosEn,
           area_id: areaDeUnidad === null && areaEfectiva !== null ? areaEfectiva : undefined,
           plantilla_version: plantilla.version,
           turno,
