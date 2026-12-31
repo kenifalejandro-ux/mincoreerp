@@ -53,6 +53,19 @@ import { VentanaPrecintos, CamposPrecintoVarilla, CamposPrecintoRecepcion } from
 import { usePuntosPrecinto, puntosAVerificar, type PrecintoVisto } from "./precintosDatos";
 import VentanaSurtidores from "./Surtidores";
 import PreciosPagina from "./PreciosPagina";
+import AuditoriaVistaOperaciones from "./AuditoriaVistaOperaciones";
+import BitacoraVistaOperaciones from "./BitacoraVistaOperaciones";
+import {
+  ACCIONES_QUE_AFLOJAN,
+  ESTILO_DIAGNOSTICO_CONSUMO,
+  ETIQUETA_ACCION,
+} from "./auditoriaDatos";
+import type {
+  EventoBitacora,
+  ReporteConsumoEquipos,
+  ReporteControles,
+  ReporteSegregacion,
+} from "./auditoriaDatos";
 import Proveedores from "./Proveedores";
 import {
   edicionDeProveedoresEnElEcosistema,
@@ -444,117 +457,6 @@ interface SugerenciaUmbral {
   } | null;
 }
 
-/** Un renglón de la bitácora del módulo. `detalle` es JSONB libre y cambia
- *  según la acción, igual que en las alertas. */
-interface EventoControl {
-  cuando: string;
-  accion: string;
-  quien: string;
-  combustible_id: number | null;
-  motivo: string | null;
-  aflojados: { control: string; de: string; a: string }[];
-  despachado_despues_l: number;
-  vales_despues: number;
-  descuadre_medido_l: number | null;
-  mediciones_despues: number;
-}
-
-interface TanqueVigilado {
-  id: number;
-  codigo: string;
-  tanque_nombre: string;
-  activo: boolean;
-  controles_apagados: string[];
-  vigilancia: "completa" | "parcial" | "ninguna";
-}
-
-interface ReporteControles {
-  eventos: EventoControl[];
-  tanques: TanqueVigilado[];
-  resumen: {
-    eventos: number;
-    litros_bajo_vigilancia_reducida: number;
-    peor_descuadre_medido_l: number | null;
-    sin_mediciones: number;
-  };
-}
-
-interface FilaSegregacion {
-  persona: string;
-  usuario_id: string;
-  vales_cargados: number;
-  recepciones_cargadas: number;
-  lecturas_cargadas: number;
-  precintos_colocados: number;
-  // Entrega 4 de urea: el conteo físico es el único control independiente
-  // de la urea; "sobre lo propio" = contó quien también movió urea.
-  conteos_urea: number;
-  conteos_urea_sobre_lo_propio: number;
-  anulaciones: number;
-  anulaciones_propias: number;
-  alertas_revisadas: number;
-  autorevisiones: number;
-}
-
-interface ReporteSegregacion {
-  personas: FilaSegregacion[];
-  resumen: {
-    personas: number;
-    concentracion_pct: number | null;
-    anulaciones_propias: number;
-    autorevisiones: number;
-  };
-}
-
-interface TramoConsumo {
-  consumo: number;
-  litros: number;
-  recorrido: number;
-  cargas: number;
-}
-
-type DiagnosticoConsumo =
-  "subio_y_alto" | "subio" | "alto" | "bajo" | "sin_referencia" | "normal" | "sin_datos";
-
-interface FilaConsumoEquipo {
-  equipo_id: number;
-  placa_codigo: string;
-  tipo: string | null;
-  marca: string | null;
-  modelo: string | null;
-  unidad_medida: "h" | "km";
-  litros_cargados: number;
-  consumo_maximo_l: number | null;
-  periodo: TramoConsumo | null;
-  pasado: TramoConsumo | null;
-  pares: { cantidad: number; mediana: number } | null;
-  vs_pares_pct: number | null;
-  vs_pasado_pct: number | null;
-  supera_maximo: boolean | null;
-  diagnostico: DiagnosticoConsumo;
-  lectura: string;
-}
-
-interface ReporteConsumoEquipos {
-  criterio: { tolerancia_pct: number; min_cargas: number; dias_pasado: number; min_pares: number };
-  equipos: FilaConsumoEquipo[];
-  resumen: Partial<Record<DiagnosticoConsumo, number>>;
-}
-
-/** Color por urgencia: lo que CAMBIÓ es rojo porque se está pagando hoy. */
-const ESTILO_DIAGNOSTICO_CONSUMO: Record<DiagnosticoConsumo, { etiqueta: string; clase: string }> =
-  {
-    subio_y_alto: { etiqueta: "Subió y alto", clase: "bg-red-100 text-red-700" },
-    subio: { etiqueta: "Subió", clase: "bg-red-100 text-red-700" },
-    alto: { etiqueta: "Alto vs pares", clase: "bg-amber-100 text-amber-700" },
-    bajo: { etiqueta: "Bajo: ¿medidor?", clase: "bg-sky-100 text-sky-700" },
-    sin_referencia: { etiqueta: "Sin referencia", clase: "bg-slate-100 text-slate-500" },
-    normal: { etiqueta: "Normal", clase: "bg-emerald-100 text-emerald-700" },
-    sin_datos: { etiqueta: "Sin datos", clase: "bg-slate-100 text-slate-400" },
-  };
-
-const pctConSigno = (v: number | null) => (v === null ? "—" : `${v > 0 ? "+" : ""}${v}%`);
-
 interface FilaKardex {
   ocurrido_en: string;
   tipo:
@@ -600,62 +502,9 @@ interface Kardex {
   };
 }
 
-interface EventoBitacora {
-  id: string;
-  accion: string;
-  usuario: string;
-  detalle: Record<string, unknown>;
-  creado_en: string;
-}
-
-/** Las acciones auditadas, en castellano. Las que REDUCEN la vigilancia se
- *  marcan aparte: son las que un auditor busca primero, y perderlas entre
- *  cincuenta "tanque actualizado" es como no tenerlas. */
 /** La etiqueta «Nuevo» del botón Talonarios (ver controlTv/novedad.ts): sale hasta 24 horas después
  *  del primer clic de cada persona. */
 const NOVEDAD_TALONARIOS = "talonarios-2026-11";
-
-const ETIQUETA_ACCION: Record<string, string> = {
-  "combustible.tanque_crear": "Tanque creado",
-  "combustible.tanque_actualizar": "Tanque editado",
-  "combustible.tanque_eliminar": "Tanque desactivado",
-  "combustible.tanque_vigilancia_reducida": "⚠ Vigilancia reducida",
-  "combustible.config_vigilancia_reducida": "⚠ Vigilancia reducida (configuración)",
-  "equipos.capacidad_tanque_ampliada": "⚠ Se amplió el techo de un equipo",
-  "combustible.alerta_resuelta": "Alerta dada por revisada",
-  "combustible.alerta_autorevisada": "⚠ Alerta cerrada por quien la generó",
-  "combustible.tanques_carga_masiva": "Importación de tanques",
-  "combustible.registrar_lectura": "Lectura de varilla",
-  "combustible.actualizar_nivel": "Nivel actualizado",
-  "combustible.anular_lectura": "Lectura anulada",
-  "combustible.despacho_crear": "Vale registrado",
-  "combustible.despacho_anular": "Vale anulado",
-  "combustible.recepcion_crear": "Recepción registrada",
-  "combustible.recepcion_anular": "Recepción anulada",
-  "combustible.precio_crear": "Precio cargado",
-  "combustible.precio_anular": "Precio anulado",
-  "combustible.grifo_crear": "Proveedor creado",
-  "combustible.grifo_actualizar": "Proveedor editado",
-  "combustible.config_actualizar": "Configuración del módulo",
-  // Llevarse datos del módulo es una acción de auditoría, no una consulta:
-  // si el archivo aparece circulando, la bitácora dice quién lo sacó.
-  "combustible.kardex_exportar": "Kardex exportado",
-  "combustible.vales_baja": "Vales regularizados",
-  "combustible.vales_baja_deshecha": "Regularización deshecha",
-  "combustible.calibracion_exportar": "Detalle de calibración exportado",
-};
-
-// Las tres formas de aflojar que el sistema conoce. La última vive en el
-// módulo de Equipos pero ensancha un control de combustible, así que se
-// marca en rojo igual que las otras dos.
-const ACCIONES_QUE_AFLOJAN = new Set([
-  "combustible.tanque_vigilancia_reducida",
-  "combustible.config_vigilancia_reducida",
-  "equipos.capacidad_tanque_ampliada",
-  // No afloja un umbral, pero es la misma familia: el control lo cerró la
-  // persona controlada. Un auditor lo mira igual que un aflojamiento.
-  "combustible.alerta_autorevisada",
-]);
 
 /** Las sugerencias vienen juntas del mismo endpoint: salen del mismo
  *  historial del tanque, y partirlas en varios requests haría varias pasadas
@@ -2000,7 +1849,6 @@ export default function CombustiblePanel({
       return true;
     });
   }, [bitacora, bitDesde, bitHasta, bitQuien, bitAccion, bitSoloAflojan]);
-  const bitHayFiltros = bitDesde || bitHasta || bitQuien || bitAccion || bitSoloAflojan;
   /** Cómo se vigila el tanque que se está creando. Arranca en null y hay que
    *  elegir: es la diferencia entre que el tanque quede ciego porque alguien
    *  lo decidió y que quede ciego porque nadie miró el formulario. */
@@ -6747,506 +6595,52 @@ export default function CombustiblePanel({
           se puede reescribir. El segundo mide algo distinto y previo: si una
           sola persona hace y controla, ningún control interno alcanza. */}
       {pestanaCombustible === "auditoria" && (
-        <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
-          {!sinEncabezado && (
-            <div className="px-6 pt-5">
-              <h2 className="text-base sm:text-lg font-bold text-slate-800 tracking-tight">
-                Auditoría del período
-              </h2>
-              <p className="text-sm text-slate-500">
-                Qué controles estuvieron flojos mientras salía combustible, y quién revisa a quién.
-              </p>
-            </div>
-          )}
-          <div className="px-6 py-4 bg-slate-50 border-b flex flex-wrap items-end gap-3 shrink-0">
-            <div>
-              <label
-                htmlFor="aud-desde"
-                className="block text-xs font-bold text-slate-700 uppercase mb-1"
-              >
-                Desde
-              </label>
-              <input
-                id="aud-desde"
-                type="date"
-                className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs sm:text-sm"
-                value={kardexDesde}
-                onChange={(e) => setKardexDesde(e.target.value)}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="aud-hasta"
-                className="block text-xs font-bold text-slate-700 uppercase mb-1"
-              >
-                Hasta
-              </label>
-              <input
-                id="aud-hasta"
-                type="date"
-                className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs sm:text-sm"
-                value={kardexHasta}
-                onChange={(e) => setKardexHasta(e.target.value)}
-              />
-            </div>
-            <button
-              onClick={abrirModalAuditoria}
-              disabled={cargandoAuditoria}
-              className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 disabled:opacity-50"
-            >
-              {cargandoAuditoria ? "Armando..." : "Ver período"}
-            </button>
-            <div className="ml-auto flex gap-2">
-              <button
-                type="button"
-                onClick={() =>
-                  exportarCsvCombustible(
-                    (repControles?.tanques ?? []) as unknown as Record<string, unknown>[],
-                    `auditoria-controles-${kardexDesde}-a-${kardexHasta}.csv`
-                  )
-                }
-                disabled={!repControles || repControles.tanques.length === 0}
-                className="flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium rounded-xl transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Download className="w-4 h-4 shrink-0" />
-                Exportar controles
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  exportarCsvCombustible(
-                    (repSegregacion?.personas ?? []) as unknown as Record<string, unknown>[],
-                    `auditoria-segregacion-${kardexDesde}-a-${kardexHasta}.csv`
-                  )
-                }
-                disabled={!repSegregacion || repSegregacion.personas.length === 0}
-                className="flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium rounded-xl transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Download className="w-4 h-4 shrink-0" />
-                Exportar segregación
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  exportarCsvCombustible(
-                    (repConsumo?.equipos ?? []).map((e) => ({
-                      equipo: e.placa_codigo,
-                      tipo: e.tipo,
-                      marca: e.marca,
-                      modelo: e.modelo,
-                      unidad: `L/${e.unidad_medida}`,
-                      litros_cargados: e.litros_cargados,
-                      consumo_periodo: e.periodo?.consumo ?? null,
-                      cargas_periodo: e.periodo?.cargas ?? null,
-                      consumo_pares: e.pares?.mediana ?? null,
-                      pares: e.pares?.cantidad ?? null,
-                      vs_pares_pct: e.vs_pares_pct,
-                      consumo_pasado: e.pasado?.consumo ?? null,
-                      vs_pasado_pct: e.vs_pasado_pct,
-                      consumo_maximo: e.consumo_maximo_l,
-                      diagnostico: ESTILO_DIAGNOSTICO_CONSUMO[e.diagnostico].etiqueta,
-                      lectura: e.lectura,
-                    })),
-                    `auditoria-consumo-equipos-${kardexDesde}-a-${kardexHasta}.csv`
-                  )
-                }
-                disabled={!repConsumo || repConsumo.equipos.length === 0}
-                className="flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium rounded-xl transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <Download className="w-4 h-4 shrink-0" />
-                Exportar consumo
-              </button>
-            </div>
-          </div>
-
-          <div className="flex-1 min-h-0 space-y-8 overflow-auto p-6">
-            {cargandoAuditoria ? (
-              <p className="text-slate-400 text-center py-8">Armando los reportes...</p>
-            ) : (
-              <>
-                {/* ── 1. La vigilancia durante el período ── */}
-                <section>
-                  <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Vigilancia durante el período
-                  </h4>
-                  <p className="text-xs text-slate-500 mb-3">
-                    Cada vez que alguien redujo un control, y{" "}
-                    <strong>cuánto faltaba en el tanque después</strong>. Ojo con las dos columnas
-                    de la derecha: bajar un umbral sirve justamente para sacar{" "}
-                    <em>sin emitir vale</em>, así que “declarado” puede decir cero mientras el
-                    tanque se vacía. La que cuenta es el faltante medido.
-                  </p>
-
-                  {repControles && repControles.resumen.eventos > 0 && (
-                    <p className="text-sm mb-3">
-                      {repControles.resumen.peor_descuadre_medido_l === null ? (
-                        <span className="text-slate-500">
-                          Nadie tomó varilla después de estos cambios — no hay con qué medir qué
-                          pasó.
-                        </span>
-                      ) : (
-                        <>
-                          El peor faltante medido con la vigilancia baja fue{" "}
-                          <strong
-                            className={
-                              repControles.resumen.peor_descuadre_medido_l < 0
-                                ? "text-red-600"
-                                : "text-slate-900"
-                            }
-                          >
-                            {repControles.resumen.peor_descuadre_medido_l} L
-                          </strong>
-                          .
-                        </>
-                      )}
-                      {repControles.resumen.sin_mediciones > 0 &&
-                        repControles.resumen.peor_descuadre_medido_l !== null && (
-                          <span className="text-slate-500">
-                            {" "}
-                            · {repControles.resumen.sin_mediciones} cambio(s) sin varilla posterior
-                          </span>
-                        )}
-                    </p>
-                  )}
-
-                  {!repControles || repControles.eventos.length === 0 ? (
-                    <p className="text-sm text-emerald-700 bg-emerald-50 rounded-xl p-3">
-                      Nadie redujo ningún control en este período.
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-max text-sm border-collapse">
-                        <thead>
-                          <tr className="text-left text-xs font-bold text-slate-700 uppercase border-b">
-                            <th className="p-2">Cuándo</th>
-                            <th className="p-2">Quién</th>
-                            <th className="p-2">Qué se aflojó</th>
-                            <th className="p-2">Motivo</th>
-                            <th className="p-2 text-right">Declarado</th>
-                            <th
-                              className="p-2 text-right"
-                              title="Lo que dice la varilla, calculado sin mirar el umbral. Es lo que el aflojamiento habilita: sacar sin emitir vale."
-                            >
-                              Faltante medido
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {repControles.eventos.map((e, i) => (
-                            <tr key={`${e.cuando}-${i}`} className="border-b">
-                              <td className="p-2 whitespace-nowrap">
-                                {new Date(e.cuando).toLocaleString("es-PE", {
-                                  day: "2-digit",
-                                  month: "2-digit",
-                                  hour: "2-digit",
-                                  minute: "2-digit",
-                                })}
-                              </td>
-                              <td className="p-2">{e.quien}</td>
-                              <td className="p-2">
-                                {e.aflojados.map((a, j) => (
-                                  <span key={j} className="block text-xs">
-                                    <strong>{a.control}</strong>: {a.de} → {a.a}
-                                  </span>
-                                ))}
-                              </td>
-                              <td className="p-2 text-xs text-slate-500">{e.motivo ?? "—"}</td>
-                              <td
-                                className={`p-2 text-right font-bold ${
-                                  e.despachado_despues_l > 0 ? "text-red-600" : "text-slate-400"
-                                }`}
-                              >
-                                {e.despachado_despues_l > 0 ? `${e.despachado_despues_l} L` : "—"}
-                                {e.vales_despues > 0 && (
-                                  <span className="block text-[11px] font-normal text-slate-500">
-                                    {e.vales_despues} vale(s)
-                                  </span>
-                                )}
-                              </td>
-                              {/* La columna que importa. Un aflojamiento sirve
-                                  para sacar SIN vale, así que "declarado"
-                                  puede ser cero mientras el tanque se vacía. */}
-                              <td
-                                className={`p-2 text-right font-bold ${
-                                  e.descuadre_medido_l === null
-                                    ? "text-slate-400"
-                                    : e.descuadre_medido_l < 0
-                                      ? "text-red-600"
-                                      : e.descuadre_medido_l > 0
-                                        ? "text-amber-600"
-                                        : "text-emerald-600"
-                                }`}
-                              >
-                                {e.descuadre_medido_l === null
-                                  ? "sin medir"
-                                  : `${e.descuadre_medido_l} L`}
-                                <span className="block text-[11px] font-normal text-slate-500">
-                                  {e.mediciones_despues} varilla(s)
-                                </span>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-
-                  {/* La FOTO de hoy: un control apagado ANTES del período no
-                        genera ningún evento arriba, y sin esto sería invisible. */}
-                  {repControles && repControles.tanques.length > 0 && (
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      {repControles.tanques.map((t) => (
-                        <span
-                          key={t.id}
-                          className={`text-xs px-2 py-1 rounded-lg border ${
-                            t.vigilancia === "completa"
-                              ? "border-emerald-200 bg-emerald-50 text-emerald-700"
-                              : t.vigilancia === "ninguna"
-                                ? "border-red-200 bg-red-50 text-red-700"
-                                : "border-amber-200 bg-amber-50 text-amber-700"
-                          }`}
-                          title={
-                            t.controles_apagados.length
-                              ? `Apagados: ${t.controles_apagados.join(", ")}`
-                              : "Los cuatro controles configurados"
-                          }
-                        >
-                          {t.codigo} · {t.vigilancia}
-                          {!t.activo && " (desactivado)"}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                </section>
-
-                {/* ── 2. Quién hace y quién controla ── */}
-                <section>
-                  <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Quién hace y quién controla
-                  </h4>
-                  <p className="text-xs text-slate-500 mb-3">
-                    No acusa a nadie: cuenta. Si una sola persona carga, anula y da por revisado,
-                    ningún control interno alcanza — y eso se compensa con otra persona mirando, no
-                    con más software.
-                  </p>
-
-                  {repSegregacion && repSegregacion.resumen.concentracion_pct !== null && (
-                    <p className="text-sm mb-3">
-                      <strong>{repSegregacion.resumen.concentracion_pct}%</strong> de los
-                      movimientos los cargó una sola persona
-                      {repSegregacion.resumen.autorevisiones > 0 && (
-                        <span className="text-red-600">
-                          {" "}
-                          · {repSegregacion.resumen.autorevisiones} alerta(s) cerrada(s) por quien
-                          la generó
-                        </span>
-                      )}
-                    </p>
-                  )}
-
-                  {!repSegregacion || repSegregacion.personas.length === 0 ? (
-                    <p className="text-sm text-slate-400">Sin movimientos en este período.</p>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-max text-sm border-collapse">
-                        <thead>
-                          <tr className="text-left text-xs font-bold text-slate-700 uppercase border-b">
-                            <th className="p-2">Persona</th>
-                            <th className="p-2 text-right">Vales</th>
-                            <th className="p-2 text-right">Recepciones</th>
-                            <th className="p-2 text-right">Varillas</th>
-                            <th className="p-2 text-right" title="Precintos que colocó">
-                              Precintos
-                            </th>
-                            <th className="p-2 text-right" title="Conteos físicos de urea">
-                              Conteos urea
-                            </th>
-                            <th
-                              className="p-2 text-right"
-                              title="Contó la urea y también registró vales o entradas de urea en el período: el conteo deja de ser un control independiente"
-                            >
-                              …sobre lo propio
-                            </th>
-                            <th className="p-2 text-right">Anulaciones</th>
-                            <th
-                              className="p-2 text-right"
-                              title="Anuló algo que había cargado él mismo"
-                            >
-                              …propias
-                            </th>
-                            <th className="p-2 text-right">Alertas cerradas</th>
-                            <th
-                              className="p-2 text-right"
-                              title="Cerró una alerta que generó su propio movimiento"
-                            >
-                              …propias
-                            </th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {repSegregacion.personas.map((p) => (
-                            <tr key={p.usuario_id} className="border-b">
-                              <td className="p-2 font-medium">{p.persona}</td>
-                              <td className="p-2 text-right">{p.vales_cargados}</td>
-                              <td className="p-2 text-right">{p.recepciones_cargadas}</td>
-                              <td className="p-2 text-right">{p.lecturas_cargadas}</td>
-                              <td className="p-2 text-right">{p.precintos_colocados}</td>
-                              <td className="p-2 text-right">{p.conteos_urea}</td>
-                              <td
-                                className={`p-2 text-right font-bold ${
-                                  p.conteos_urea_sobre_lo_propio > 0
-                                    ? "text-amber-600"
-                                    : "text-slate-300"
-                                }`}
-                              >
-                                {p.conteos_urea_sobre_lo_propio}
-                              </td>
-                              <td className="p-2 text-right">{p.anulaciones}</td>
-                              <td
-                                className={`p-2 text-right font-bold ${
-                                  p.anulaciones_propias > 0 ? "text-amber-600" : "text-slate-300"
-                                }`}
-                              >
-                                {p.anulaciones_propias}
-                              </td>
-                              <td className="p-2 text-right">{p.alertas_revisadas}</td>
-                              <td
-                                className={`p-2 text-right font-bold ${
-                                  p.autorevisiones > 0 ? "text-red-600" : "text-slate-300"
-                                }`}
-                              >
-                                {p.autorevisiones}
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </section>
-
-                {/* ── 3. Consumo por equipo ── */}
-                <section>
-                  <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-1">
-                    Consumo por equipo
-                  </h4>
-                  <p className="text-xs text-slate-500 mb-3">
-                    El único control que ve el robo que sale <strong>con</strong> vale: se declaran
-                    400 L y el equipo recibe 380. El tanque cuadra; lo que no cuadra es el trabajo.
-                    Cada equipo se compara contra <strong>sus pares</strong> (mismo tipo, marca y
-                    modelo, en este período) y contra <strong>su pasado</strong> (el año anterior).
-                    Si subió contra su pasado, algo cambió: robo nuevo o falla mecánica. Si siempre
-                    fue alto contra sus pares, traga o le roban desde el inicio.
-                  </p>
-                  {repConsumo && (
-                    <p className="text-[11px] text-slate-400 mb-3">
-                      Se marca lo que se aparta más de ±{repConsumo.criterio.tolerancia_pct}%. Hacen
-                      falta {repConsumo.criterio.min_cargas} cargas con medidor en el período y{" "}
-                      {repConsumo.criterio.min_pares} pares del mismo modelo para comparar. Los
-                      vales de proveedores externos se toman en litros.
-                    </p>
-                  )}
-
-                  {!repConsumo || repConsumo.equipos.length === 0 ? (
-                    <p className="text-sm text-slate-400">
-                      Ningún equipo cargó combustible en este período.
-                    </p>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <table className="w-full min-w-max text-sm border-collapse">
-                        <thead>
-                          <tr className="text-left text-xs font-bold text-slate-700 uppercase border-b">
-                            <th className="p-2">Equipo</th>
-                            <th className="p-2 text-right">Consumo</th>
-                            <th className="p-2 text-right" title="Mediana de sus pares">
-                              Pares
-                            </th>
-                            <th className="p-2 text-right">vs pares</th>
-                            <th className="p-2 text-right" title="El año anterior al período">
-                              Su pasado
-                            </th>
-                            <th className="p-2 text-right">vs pasado</th>
-                            <th className="p-2">Lectura</th>
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {repConsumo.equipos.map((e) => {
-                            const u = `L/${e.unidad_medida}`;
-                            const estilo = ESTILO_DIAGNOSTICO_CONSUMO[e.diagnostico];
-                            return (
-                              <tr key={e.equipo_id} className="border-b align-top">
-                                <td className="p-2">
-                                  <div className="font-medium">{e.placa_codigo}</div>
-                                  <div className="text-[11px] text-slate-400">
-                                    {[e.tipo, e.marca, e.modelo].filter(Boolean).join(" · ")}
-                                  </div>
-                                </td>
-                                <td className="p-2 text-right whitespace-nowrap">
-                                  {e.periodo ? (
-                                    <>
-                                      <span
-                                        className={e.supera_maximo ? "font-bold text-red-600" : ""}
-                                        title={
-                                          e.consumo_maximo_l !== null
-                                            ? `Máximo configurado: ${e.consumo_maximo_l} ${u}`
-                                            : "Sin máximo configurado"
-                                        }
-                                      >
-                                        {e.periodo.consumo} {u}
-                                      </span>
-                                      <div className="text-[11px] text-slate-400">
-                                        {e.periodo.cargas} cargas
-                                      </div>
-                                    </>
-                                  ) : (
-                                    <span className="text-slate-300">—</span>
-                                  )}
-                                </td>
-                                <td className="p-2 text-right whitespace-nowrap">
-                                  {e.pares ? (
-                                    <>
-                                      {e.pares.mediana} {u}
-                                      <div className="text-[11px] text-slate-400">
-                                        {e.pares.cantidad} equipos
-                                      </div>
-                                    </>
-                                  ) : (
-                                    <span className="text-slate-300">—</span>
-                                  )}
-                                </td>
-                                <td className="p-2 text-right font-bold">
-                                  {pctConSigno(e.vs_pares_pct)}
-                                </td>
-                                <td className="p-2 text-right whitespace-nowrap">
-                                  {e.pasado ? (
-                                    `${e.pasado.consumo} ${u}`
-                                  ) : (
-                                    <span className="text-slate-300">—</span>
-                                  )}
-                                </td>
-                                <td className="p-2 text-right font-bold">
-                                  {pctConSigno(e.vs_pasado_pct)}
-                                </td>
-                                <td className="p-2">
-                                  <span
-                                    className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-bold ${estilo.clase}`}
-                                  >
-                                    {estilo.etiqueta}
-                                  </span>
-                                  <div className="text-xs text-slate-500 mt-1">{e.lectura}</div>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </section>
-              </>
-            )}
-          </div>
-        </div>
+        <AuditoriaVistaOperaciones
+          desde={kardexDesde}
+          hasta={kardexHasta}
+          cambiarDesde={setKardexDesde}
+          cambiarHasta={setKardexHasta}
+          verPeriodo={abrirModalAuditoria}
+          cargando={cargandoAuditoria}
+          controles={repControles}
+          segregacion={repSegregacion}
+          consumo={repConsumo}
+          exportarControles={() =>
+            exportarCsvCombustible(
+              (repControles?.tanques ?? []) as unknown as Record<string, unknown>[],
+              `auditoria-controles-${kardexDesde}-a-${kardexHasta}.csv`
+            )
+          }
+          exportarSegregacion={() =>
+            exportarCsvCombustible(
+              (repSegregacion?.personas ?? []) as unknown as Record<string, unknown>[],
+              `auditoria-segregacion-${kardexDesde}-a-${kardexHasta}.csv`
+            )
+          }
+          exportarConsumo={() =>
+            exportarCsvCombustible(
+              (repConsumo?.equipos ?? []).map((e) => ({
+                equipo: e.placa_codigo,
+                tipo: e.tipo,
+                marca: e.marca,
+                modelo: e.modelo,
+                unidad: `L/${e.unidad_medida}`,
+                litros_cargados: e.litros_cargados,
+                consumo_periodo: e.periodo?.consumo ?? null,
+                cargas_periodo: e.periodo?.cargas ?? null,
+                consumo_pares: e.pares?.mediana ?? null,
+                pares: e.pares?.cantidad ?? null,
+                vs_pares_pct: e.vs_pares_pct,
+                consumo_pasado: e.pasado?.consumo ?? null,
+                vs_pasado_pct: e.vs_pasado_pct,
+                consumo_maximo: e.consumo_maximo_l,
+                diagnostico: ESTILO_DIAGNOSTICO_CONSUMO[e.diagnostico].etiqueta,
+                lectura: e.lectura,
+              })),
+              `auditoria-consumo-equipos-${kardexDesde}-a-${kardexHasta}.csv`
+            )
+          }
+        />
       )}
       {/* Bitácora: quién cambió qué en el módulo.
 
@@ -7255,190 +6649,43 @@ export default function CombustiblePanel({
           control de la empresa: gerencia tiene que poder responder "¿quién
           cambió esto?" sin pedirle nada a nadie. */}
       {pestanaCombustible === "bitacora" && (
-        <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
-          <div
-            className={`p-6 border-b flex items-start shrink-0 ${
-              sinEncabezado ? "justify-end" : "justify-between"
-            }`}
-          >
-            {!sinEncabezado && (
-              <div>
-                <h3 className="text-xl font-bold">Bitácora del módulo</h3>
-                <p className="text-sm text-slate-500">
-                  Quién cambió qué, y cuándo. Los cambios que reducen la vigilancia van marcados.
-                </p>
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() =>
-                exportarCsvCombustible(
-                  bitacoraFiltrada.map((e) => ({
-                    cuando: new Date(e.creado_en).toLocaleString("es-PE"),
-                    quien: e.usuario,
-                    que_hizo: ETIQUETA_ACCION[e.accion] ?? e.accion,
-                    motivo: typeof e.detalle.motivo === "string" ? e.detalle.motivo : "",
-                  })),
-                  `bitacora-combustible-${new Date().toISOString().slice(0, 10)}.csv`
-                )
-              }
-              disabled={bitacoraFiltrada.length === 0}
-              className="flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium rounded-xl transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
-            >
-              <Download className="w-4 h-4 shrink-0" />
-              Exportar
-            </button>
-          </div>
-
-          <div className="px-6 py-4 border-b flex flex-wrap items-end gap-3">
-            <label className="text-xs font-bold text-slate-500 uppercase">
-              Desde
-              <input
-                type="date"
-                value={bitDesde}
-                onChange={(e) => setBitDesde(e.target.value)}
-                className="mt-1 block border border-slate-200 rounded-lg px-3 py-2 text-sm font-normal normal-case"
-              />
-            </label>
-            <label className="text-xs font-bold text-slate-500 uppercase">
-              Hasta
-              <input
-                type="date"
-                value={bitHasta}
-                onChange={(e) => setBitHasta(e.target.value)}
-                className="mt-1 block border border-slate-200 rounded-lg px-3 py-2 text-sm font-normal normal-case"
-              />
-            </label>
-            <label className="text-xs font-bold text-slate-500 uppercase">
-              Quién
-              <select
-                value={bitQuien}
-                onChange={(e) => setBitQuien(e.target.value)}
-                className="mt-1 block border border-slate-200 rounded-lg px-3 py-2 text-sm font-normal normal-case"
-              >
-                <option value="">Todos</option>
-                {bitUsuarios.map((u) => (
-                  <option key={u} value={u}>
-                    {u}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-xs font-bold text-slate-500 uppercase">
-              Qué hizo
-              <select
-                value={bitAccion}
-                onChange={(e) => setBitAccion(e.target.value)}
-                className="mt-1 block border border-slate-200 rounded-lg px-3 py-2 text-sm font-normal normal-case"
-              >
-                <option value="">Todo</option>
-                {bitAcciones.map((a) => (
-                  <option key={a} value={a}>
-                    {ETIQUETA_ACCION[a] ?? a}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="flex items-center gap-2 text-sm text-slate-600 pb-2">
-              <input
-                type="checkbox"
-                checked={bitSoloAflojan}
-                onChange={(e) => setBitSoloAflojan(e.target.checked)}
-              />
-              Solo los que reducen la vigilancia
-            </label>
-            {bitHayFiltros && (
-              <button
-                type="button"
-                onClick={() => {
-                  setBitDesde("");
-                  setBitHasta("");
-                  setBitQuien("");
-                  setBitAccion("");
-                  setBitSoloAflojan(false);
-                }}
-                className="px-3 py-2 border border-slate-200 text-slate-600 rounded-lg text-sm hover:bg-slate-50"
-              >
-                Limpiar
-              </button>
-            )}
-            <span className="ml-auto pb-2 text-xs text-slate-400">
-              {bitacoraFiltrada.length} de {bitacora.length}
-            </span>
-          </div>
-
-          <div className="overflow-x-auto p-6">
-            {cargandoBitacora ? (
-              <p className="text-slate-400 text-center py-8">Cargando...</p>
-            ) : bitacora.length === 0 ? (
-              <p className="text-slate-400 text-center py-8">Todavía no hay movimientos.</p>
-            ) : bitacoraFiltrada.length === 0 ? (
-              <p className="text-slate-400 text-center py-8">
-                Ningún movimiento coincide con los filtros.
-              </p>
-            ) : (
-              // min-w: sin esto, en mobile la tabla se angosta hasta el ancho
-              // de la pantalla y cada celda -- sobre todo "Detalle", que trae
-              // frases largas -- termina partida en una palabra por línea.
-              // Mejor que scrollee de costado a que se vea así de apretada.
-              <table className="w-full min-w-[720px] text-sm">
-                <thead>
-                  <tr className="text-left text-xs font-bold text-slate-700 uppercase border-b">
-                    <th className="p-3 whitespace-nowrap">Cuándo</th>
-                    <th className="p-3 whitespace-nowrap">Quién</th>
-                    <th className="p-3 whitespace-nowrap">Qué hizo</th>
-                    <th className="p-3">Detalle</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {bitacoraFiltrada.map((e) => {
-                    const afloja = ACCIONES_QUE_AFLOJAN.has(e.accion);
-                    const cambios = (e.detalle.aflojados ?? []) as Array<{
-                      control: string;
-                      de: string;
-                      a: string;
-                    }>;
-                    return (
-                      <tr key={e.id} className="align-top border-b border-slate-50">
-                        <td className="p-3 whitespace-nowrap text-slate-600">
-                          {new Date(e.creado_en).toLocaleString("es-PE")}
-                        </td>
-                        <td className="p-3 text-slate-800">{e.usuario}</td>
-                        <td
-                          className={
-                            afloja ? "p-3 font-semibold text-red-700" : "p-3 text-slate-800"
-                          }
-                        >
-                          {ETIQUETA_ACCION[e.accion] ?? e.accion}
-                        </td>
-                        <td className="p-3 text-slate-600">
-                          {cambios.length > 0 ? (
-                            <>
-                              {cambios.map((c, i) => (
-                                <span key={i} className="block">
-                                  {c.control}: {c.de} → <strong>{c.a}</strong>
-                                </span>
-                              ))}
-                              {typeof e.detalle.motivo === "string" && (
-                                <span className="block mt-1 italic">
-                                  Motivo: {e.detalle.motivo}
-                                </span>
-                              )}
-                            </>
-                          ) : typeof e.detalle.codigo === "string" ? (
-                            <span>{e.detalle.codigo}</span>
-                          ) : (
-                            <span className="text-slate-300">—</span>
-                          )}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
-        </div>
+        <BitacoraVistaOperaciones
+          filas={bitacoraFiltrada}
+          total={bitacora.length}
+          cargando={cargandoBitacora}
+          usuarios={bitUsuarios}
+          acciones={bitAcciones}
+          desde={bitDesde}
+          hasta={bitHasta}
+          quien={bitQuien}
+          accion={bitAccion}
+          soloAflojan={bitSoloAflojan}
+          cambiarDesde={setBitDesde}
+          cambiarHasta={setBitHasta}
+          cambiarQuien={setBitQuien}
+          cambiarQueHizo={(accion, soloAflojan) => {
+            setBitAccion(accion);
+            setBitSoloAflojan(soloAflojan);
+          }}
+          limpiar={() => {
+            setBitDesde("");
+            setBitHasta("");
+            setBitQuien("");
+            setBitAccion("");
+            setBitSoloAflojan(false);
+          }}
+          exportar={() =>
+            exportarCsvCombustible(
+              bitacoraFiltrada.map((e) => ({
+                cuando: new Date(e.creado_en).toLocaleString("es-PE"),
+                quien: e.usuario,
+                que_hizo: ETIQUETA_ACCION[e.accion] ?? e.accion,
+                motivo: typeof e.detalle.motivo === "string" ? e.detalle.motivo : "",
+              })),
+              `bitacora-combustible-${new Date().toISOString().slice(0, 10)}.csv`
+            )
+          }
+        />
       )}
       {/* Panel: alertas (migrations/0068) -- a donde lleva la campanita del
           Header. Hueco de talonario se resuelve solo; vale anulado necesita

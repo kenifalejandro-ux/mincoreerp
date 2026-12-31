@@ -150,6 +150,12 @@ describe("combustible: historial de cargas desde tanqueta del conductor", () => 
     });
     expect(carga.status, JSON.stringify(carga.body)).toBe(201);
 
+    // El Histórico escribe la unidad junto a cada cantidad: viene la del tanque del que salió.
+    const delTanque = (await admin.get(`${base}/despachos?origen=tanque_propio`)).body.data.find(
+      (d: { id: number }) => d.id === llenado.body.id
+    );
+    expect(delTanque.tanque_unidad).toBe("gal");
+
     const suyas = await a.get(`${base}/despachos?origen=tanqueta`);
     expect(suyas.status).toBe(200);
     expect(suyas.body.data).toHaveLength(1);

@@ -118,6 +118,11 @@ test("Auditoría y Bitácora se abren en Operaciones y ya no están en el menú 
   await expect(page.getByRole("heading", { name: "Bitácora del módulo", level: 1 })).toBeVisible();
   await expect(page.getByRole("button", { name: "Exportar", exact: true })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Bitácora del módulo" })).toHaveCount(1);
+  // Arranca mostrando solo lo que reduce la vigilancia; «Limpiar» trae todo.
+  const queHizo = page.getByRole("combobox", { name: "Qué hizo" });
+  await expect(queHizo).toHaveValue("solo-aflojan");
+  await page.getByRole("button", { name: "Limpiar" }).click();
+  await expect(queHizo).toHaveValue("");
   await expect(page).toHaveURL(/\/operaciones\/bitacora$/);
 
   // Lectura de la misma empresa: ni en el menú de Combustible, ni en Operaciones, ni por la dirección.

@@ -1876,6 +1876,11 @@ export class CombustibleRepository {
                LEFT JOIN combustible_urea_presentaciones pr
                  ON pr.tenant_id = l.tenant_id AND pr.codigo = l.presentacion
               WHERE l.despacho_id = combustible_despachos.id AND l.tenant_id = combustible_despachos.tenant_id) AS renglones,
+        -- En qué se mide la cantidad del vale.
+        (SELECT c.unidad FROM combustible c
+          WHERE c.id = COALESCE(combustible_despachos.combustible_id,
+                                combustible_despachos.tanque_excedente_id)
+            AND c.tenant_id = combustible_despachos.tenant_id) AS tanque_unidad,
         -- Para el historial (0112/0114): de qué tanque vino un excedente y qué
         -- tanqueta llenó o descargó el vale, sin que la pantalla lo busque.
         (SELECT c.codigo FROM combustible c
