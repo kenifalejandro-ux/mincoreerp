@@ -13,6 +13,7 @@ import { loginPorUI } from "./fixtures/auth";
 import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
+import { abrirTanquesDelErp } from "./fixtures/tanques";
 
 const hoy = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
 
@@ -137,7 +138,7 @@ test("Los botones de recepción viven en Cisternas y salieron de Tanques", async
   const admin = adminA();
   await loginPorUI(page, admin.email, admin.password);
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Tanques", exact: true }).click();
+  await abrirTanquesDelErp(page);
   await expect(page.getByRole("button", { name: "Registrar despacho" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Registrar recepción" })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Validar recepciones" })).toHaveCount(0);

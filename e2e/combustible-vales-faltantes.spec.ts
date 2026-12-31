@@ -13,6 +13,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
+import { abrirTanquesDelErp } from "./fixtures/tanques";
 
 async function prepararTanqueConVales(page: Page, marca: string, vales = [1, 2, 5]) {
   const grifoInternoId = await primerGrifoActivo(page);
@@ -79,7 +80,7 @@ test.afterAll(async () => {
 async function irATanques(page: Page) {
   await page.reload();
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Tanques", exact: true }).click();
+  await abrirTanquesDelErp(page);
 }
 
 test("Tanques: el clic en la fila abre el kardex, los íconos no, y el aviso lista los tramos que faltan", async () => {

@@ -17,12 +17,15 @@ export function CabeceraDeFicha({
   estado,
   detalle,
   acciones,
+  claro = false,
 }: {
   Icono: LucideIcon;
   titulo: string;
   estado: ReactNode;
   detalle: string;
   acciones?: ReactNode;
+  /** Sobre el panel claro (las pestañas con tablas). */
+  claro?: boolean;
 }) {
   return (
     <header className="flex flex-wrap items-center justify-between gap-4">
@@ -32,10 +35,12 @@ export function CabeceraDeFicha({
         </span>
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-xl font-bold text-white">{titulo}</h2>
+            <h2 className={`text-xl font-bold ${claro ? "text-slate-900" : "text-white"}`}>
+              {titulo}
+            </h2>
             {estado}
           </div>
-          <p className="mt-1 text-sm text-slate-400">{detalle}</p>
+          <p className={`mt-1 text-sm ${claro ? "text-slate-500" : "text-slate-400"}`}>{detalle}</p>
         </div>
       </div>
       {acciones && <div className="flex flex-wrap gap-2">{acciones}</div>}

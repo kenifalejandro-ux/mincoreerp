@@ -216,6 +216,8 @@ export const ECOSISTEMAS = [
       "combustible:bitacora",
       "combustible:precios",
       "combustible:cisternas",
+      // «combustible» a secas es la pestaña «Tanques».
+      "combustible",
     ],
 
     novedad: "gestion-operaciones-2026-12",

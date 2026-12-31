@@ -370,6 +370,8 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
                       return;
                     }
                     if (esCombustible) setCombustibleDesplegado(true);
+                    // Con «Tanques» ya en Gestión de operaciones, «Combustible» solo despliega lo que queda.
+                    if (esCombustible && pestaniaTrasladada("combustible", usuario)) return;
                     if (esFlota) setFlotaDesplegada(true);
                     if (tab.id === "checklists") marcarJornadaDeRutaVista(usuario?.rol);
                     setActiveTab(

@@ -9,6 +9,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { crearEmpresaSola, entrarPorPrimeraVez, type EmpresaSola } from "./fixtures/empresaSola";
+import { abrirTanquesDelErp } from "./fixtures/tanques";
 
 const C = "/api/erp/combustible";
 const SECCION = /Quién usa tanquetas/;
@@ -21,10 +22,10 @@ const menuCombustible = (page: Page) =>
 
 /** Entra como administrador a «Configurar alertas» (la pantalla donde vive la sección). */
 async function abrirConfigurarAlertas(page: Page) {
-  if (!(await page.getByRole("button", { name: "Tanques", exact: true }).isVisible())) {
+  if (!(await page.getByRole("button", { name: "Tanquetas", exact: true }).isVisible())) {
     await menuCombustible(page).click();
   }
-  await page.getByRole("button", { name: "Tanques", exact: true }).click();
+  await abrirTanquesDelErp(page);
   await page.getByRole("button", { name: "Configurar alertas" }).click();
 }
 

@@ -144,9 +144,12 @@ export function CamposPrecintoRecepcion({
 export function VentanaPrecintos({
   tanque,
   onCerrar,
+  enPanel = false,
 }: {
   tanque: { id: number; codigo: string; tanque_nombre: string };
   onCerrar: () => void;
+  /** Dentro del detalle del tanque: el mismo contenido, sin ventana propia. */
+  enPanel?: boolean;
 }) {
   const { puntos, error, recargar } = usePuntosPrecinto(tanque.id, true);
   const [historial, setHistorial] = useState<FilaHistorialPrecinto[] | null>(null);
@@ -242,6 +245,233 @@ export function VentanaPrecintos({
     refrescar();
   };
 
+  const cuerpo = (
+    <div className="p-6 space-y-6 overflow-auto">
+      <p className="text-xs text-slate-500">
+        Cada apertura del tanque tiene que quedar registrada como un cambio de precinto. La
+        recepción lo registra sola en los puntos que se abren al recibir; cualquier otro cambio se
+        anota acá, con motivo, y avisa a los administradores.
+      </p>
+
+      {error && <p className="text-sm text-red-600">{error}</p>}
+
+      <section>
+        <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-2">
+          Puntos precintados
+        </h4>
+        {!puntos || puntos.length === 0 ? (
+          <p className="text-sm text-slate-400">Este tanque todavía no tiene puntos.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-max text-sm border-collapse">
+              <thead>
+                <tr className="text-left text-xs font-bold text-slate-700 uppercase border-b">
+                  <th className="p-2">Punto</th>
+                  <th className="p-2">Precinto vigente</th>
+                  <th className="p-2">Desde</th>
+                  <th className="p-2" />
+                </tr>
+              </thead>
+              <tbody>
+                {puntos.map((p) => (
+                  <tr key={p.id} className={`border-b ${p.activo ? "" : "text-slate-400"}`}>
+                    <td className="p-2">
+                      <div className="font-medium">{p.nombre}</div>
+                      <div className="text-[11px] text-slate-400">
+                        {!p.activo
+                          ? `Dado de baja: ${p.motivo_baja ?? ""}`
+                          : p.se_abre_en_recepcion
+                            ? "Se abre al recibir"
+                            : "No se abre al recibir"}
+                      </div>
+                    </td>
+                    <td className="p-2 font-mono">{p.numero_vigente ?? "—"}</td>
+                    <td className="p-2">
+                      <div>{fecha(p.colocado_en)}</div>
+                      <div className="text-[11px] text-slate-400">
+                        {p.colocado_por ?? ""} {p.motivo_vigente ? `· ${p.motivo_vigente}` : ""}
+                      </div>
+                    </td>
+                    <td className="p-2 text-right whitespace-nowrap">
+                      {p.activo && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => setCambio({ puntoId: p.id, numero: "", motivo: "" })}
+                            className="px-2 py-1 text-xs border border-slate-200 rounded-lg hover:bg-slate-50"
+                          >
+                            Cambiar
+                          </button>{" "}
+                          <button
+                            type="button"
+                            onClick={() => darDeBaja(p)}
+                            className="px-2 py-1 text-xs text-red-600 border border-red-200 rounded-lg hover:bg-red-50"
+                          >
+                            Dar de baja
+                          </button>
+                        </>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+
+      {cambio && (
+        <form
+          onSubmit={guardarCambio}
+          className="space-y-3 border border-amber-200 bg-amber-50 rounded-xl p-4"
+        >
+          <p className="text-sm text-amber-800">
+            Cambio fuera de una recepción en{" "}
+            <strong>{puntos?.find((p) => p.id === cambio.puntoId)?.nombre}</strong>. Queda como
+            alerta y les llega un correo a los administradores.
+          </p>
+          <label htmlFor="precinto-cambio-numero" className="block text-xs font-bold uppercase">
+            Número del precinto nuevo
+          </label>
+          <input
+            id="precinto-cambio-numero"
+            required
+            className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none bg-white"
+            value={cambio.numero}
+            onChange={(e) => setCambio({ ...cambio, numero: e.target.value })}
+          />
+          <label htmlFor="precinto-cambio-motivo" className="block text-xs font-bold uppercase">
+            Motivo
+          </label>
+          <input
+            id="precinto-cambio-motivo"
+            required
+            className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none bg-white"
+            placeholder="Ej.: se cortó para cambiar el filtro"
+            value={cambio.motivo}
+            onChange={(e) => setCambio({ ...cambio, motivo: e.target.value })}
+          />
+          <div className="flex gap-2">
+            <button
+              type="submit"
+              disabled={enviando}
+              className="px-4 py-2 bg-slate-900 text-white text-sm rounded-lg disabled:opacity-50"
+            >
+              Registrar cambio
+            </button>
+            <button
+              type="button"
+              onClick={() => setCambio(null)}
+              className="px-4 py-2 border border-slate-200 text-sm rounded-lg"
+            >
+              Cancelar
+            </button>
+          </div>
+        </form>
+      )}
+
+      <form onSubmit={crearPunto} className="space-y-3 border border-slate-200 rounded-xl p-4">
+        <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wide">
+          Agregar un punto
+        </h4>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label htmlFor="precinto-punto-nombre" className="text-xs font-bold uppercase">
+              Dónde
+            </label>
+            <input
+              id="precinto-punto-nombre"
+              required
+              maxLength={60}
+              className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none"
+              placeholder="Boca de llenado, drenaje..."
+              value={nuevo.nombre}
+              onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <label htmlFor="precinto-punto-numero" className="text-xs font-bold uppercase">
+              Número del precinto colocado
+            </label>
+            <input
+              id="precinto-punto-numero"
+              required
+              maxLength={40}
+              className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none"
+              value={nuevo.numero}
+              onChange={(e) => setNuevo({ ...nuevo, numero: e.target.value })}
+            />
+          </div>
+        </div>
+        <label className="flex items-start gap-2 text-sm text-slate-600">
+          <input
+            type="checkbox"
+            className="mt-1"
+            checked={nuevo.seAbre}
+            onChange={(e) => setNuevo({ ...nuevo, seAbre: e.target.checked })}
+          />
+          <span>
+            Se abre en cada recepción
+            <span className="block text-xs text-slate-500">
+              La recepción va a exigir el número del precinto nuevo de este punto.
+            </span>
+          </span>
+        </label>
+        <button
+          type="submit"
+          disabled={enviando}
+          className="px-4 py-2 bg-slate-900 text-white text-sm rounded-lg disabled:opacity-50"
+        >
+          Agregar punto
+        </button>
+      </form>
+
+      {historial && (
+        <section>
+          <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-2">
+            Historial
+          </h4>
+          {historial.length === 0 ? (
+            <p className="text-sm text-slate-400">Sin movimientos.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-max text-sm border-collapse">
+                <thead>
+                  <tr className="text-left text-xs font-bold text-slate-700 uppercase border-b">
+                    <th className="p-2">Cuándo</th>
+                    <th className="p-2">Punto</th>
+                    <th className="p-2">Qué pasó</th>
+                    <th className="p-2">Quién</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {historial.map((h, i) => (
+                    <tr
+                      key={`${h.tipo}-${h.ocurrido_en}-${i}`}
+                      className={`border-b ${h.tipo === "no_coincide" ? "text-red-700" : ""}`}
+                    >
+                      <td className="p-2 whitespace-nowrap">{fecha(h.ocurrido_en)}</td>
+                      <td className="p-2">{h.punto}</td>
+                      <td className="p-2">
+                        {h.tipo === "colocacion"
+                          ? `Se colocó el ${h.numero} · ${h.motivo ?? ""}`
+                          : h.numero === null
+                            ? `Varilla: no había precinto (registrado ${h.numero_esperado})`
+                            : `Varilla: se vio el ${h.numero}, registrado ${h.numero_esperado}`}
+                      </td>
+                      <td className="p-2">{h.persona ?? "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+      )}
+    </div>
+  );
+  if (enPanel) return cuerpo;
+
   return (
     <VentanaFlotante
       id="combustible-precintos"
@@ -251,229 +481,7 @@ export function VentanaPrecintos({
       anchoInicial={760}
       altoInicial={640}
     >
-      <div className="p-6 space-y-6 overflow-auto">
-        <p className="text-xs text-slate-500">
-          Cada apertura del tanque tiene que quedar registrada como un cambio de precinto. La
-          recepción lo registra sola en los puntos que se abren al recibir; cualquier otro cambio se
-          anota acá, con motivo, y avisa a los administradores.
-        </p>
-
-        {error && <p className="text-sm text-red-600">{error}</p>}
-
-        <section>
-          <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-2">
-            Puntos precintados
-          </h4>
-          {!puntos || puntos.length === 0 ? (
-            <p className="text-sm text-slate-400">Este tanque todavía no tiene puntos.</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-max text-sm border-collapse">
-                <thead>
-                  <tr className="text-left text-xs font-bold text-slate-700 uppercase border-b">
-                    <th className="p-2">Punto</th>
-                    <th className="p-2">Precinto vigente</th>
-                    <th className="p-2">Desde</th>
-                    <th className="p-2" />
-                  </tr>
-                </thead>
-                <tbody>
-                  {puntos.map((p) => (
-                    <tr key={p.id} className={`border-b ${p.activo ? "" : "text-slate-400"}`}>
-                      <td className="p-2">
-                        <div className="font-medium">{p.nombre}</div>
-                        <div className="text-[11px] text-slate-400">
-                          {!p.activo
-                            ? `Dado de baja: ${p.motivo_baja ?? ""}`
-                            : p.se_abre_en_recepcion
-                              ? "Se abre al recibir"
-                              : "No se abre al recibir"}
-                        </div>
-                      </td>
-                      <td className="p-2 font-mono">{p.numero_vigente ?? "—"}</td>
-                      <td className="p-2">
-                        <div>{fecha(p.colocado_en)}</div>
-                        <div className="text-[11px] text-slate-400">
-                          {p.colocado_por ?? ""} {p.motivo_vigente ? `· ${p.motivo_vigente}` : ""}
-                        </div>
-                      </td>
-                      <td className="p-2 text-right whitespace-nowrap">
-                        {p.activo && (
-                          <>
-                            <button
-                              type="button"
-                              onClick={() => setCambio({ puntoId: p.id, numero: "", motivo: "" })}
-                              className="px-2 py-1 text-xs border border-slate-200 rounded-lg hover:bg-slate-50"
-                            >
-                              Cambiar
-                            </button>{" "}
-                            <button
-                              type="button"
-                              onClick={() => darDeBaja(p)}
-                              className="px-2 py-1 text-xs text-red-600 border border-red-200 rounded-lg hover:bg-red-50"
-                            >
-                              Dar de baja
-                            </button>
-                          </>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
-
-        {cambio && (
-          <form
-            onSubmit={guardarCambio}
-            className="space-y-3 border border-amber-200 bg-amber-50 rounded-xl p-4"
-          >
-            <p className="text-sm text-amber-800">
-              Cambio fuera de una recepción en{" "}
-              <strong>{puntos?.find((p) => p.id === cambio.puntoId)?.nombre}</strong>. Queda como
-              alerta y les llega un correo a los administradores.
-            </p>
-            <label htmlFor="precinto-cambio-numero" className="block text-xs font-bold uppercase">
-              Número del precinto nuevo
-            </label>
-            <input
-              id="precinto-cambio-numero"
-              required
-              className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none bg-white"
-              value={cambio.numero}
-              onChange={(e) => setCambio({ ...cambio, numero: e.target.value })}
-            />
-            <label htmlFor="precinto-cambio-motivo" className="block text-xs font-bold uppercase">
-              Motivo
-            </label>
-            <input
-              id="precinto-cambio-motivo"
-              required
-              className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none bg-white"
-              placeholder="Ej.: se cortó para cambiar el filtro"
-              value={cambio.motivo}
-              onChange={(e) => setCambio({ ...cambio, motivo: e.target.value })}
-            />
-            <div className="flex gap-2">
-              <button
-                type="submit"
-                disabled={enviando}
-                className="px-4 py-2 bg-slate-900 text-white text-sm rounded-lg disabled:opacity-50"
-              >
-                Registrar cambio
-              </button>
-              <button
-                type="button"
-                onClick={() => setCambio(null)}
-                className="px-4 py-2 border border-slate-200 text-sm rounded-lg"
-              >
-                Cancelar
-              </button>
-            </div>
-          </form>
-        )}
-
-        <form onSubmit={crearPunto} className="space-y-3 border border-slate-200 rounded-xl p-4">
-          <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wide">
-            Agregar un punto
-          </h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="space-y-1">
-              <label htmlFor="precinto-punto-nombre" className="text-xs font-bold uppercase">
-                Dónde
-              </label>
-              <input
-                id="precinto-punto-nombre"
-                required
-                maxLength={60}
-                className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none"
-                placeholder="Boca de llenado, drenaje..."
-                value={nuevo.nombre}
-                onChange={(e) => setNuevo({ ...nuevo, nombre: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1">
-              <label htmlFor="precinto-punto-numero" className="text-xs font-bold uppercase">
-                Número del precinto colocado
-              </label>
-              <input
-                id="precinto-punto-numero"
-                required
-                maxLength={40}
-                className="w-full border border-slate-200 rounded-xl p-3 text-sm outline-none"
-                value={nuevo.numero}
-                onChange={(e) => setNuevo({ ...nuevo, numero: e.target.value })}
-              />
-            </div>
-          </div>
-          <label className="flex items-start gap-2 text-sm text-slate-600">
-            <input
-              type="checkbox"
-              className="mt-1"
-              checked={nuevo.seAbre}
-              onChange={(e) => setNuevo({ ...nuevo, seAbre: e.target.checked })}
-            />
-            <span>
-              Se abre en cada recepción
-              <span className="block text-xs text-slate-500">
-                La recepción va a exigir el número del precinto nuevo de este punto.
-              </span>
-            </span>
-          </label>
-          <button
-            type="submit"
-            disabled={enviando}
-            className="px-4 py-2 bg-slate-900 text-white text-sm rounded-lg disabled:opacity-50"
-          >
-            Agregar punto
-          </button>
-        </form>
-
-        {historial && (
-          <section>
-            <h4 className="text-sm font-bold text-slate-700 uppercase tracking-wide mb-2">
-              Historial
-            </h4>
-            {historial.length === 0 ? (
-              <p className="text-sm text-slate-400">Sin movimientos.</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-max text-sm border-collapse">
-                  <thead>
-                    <tr className="text-left text-xs font-bold text-slate-700 uppercase border-b">
-                      <th className="p-2">Cuándo</th>
-                      <th className="p-2">Punto</th>
-                      <th className="p-2">Qué pasó</th>
-                      <th className="p-2">Quién</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {historial.map((h, i) => (
-                      <tr
-                        key={`${h.tipo}-${h.ocurrido_en}-${i}`}
-                        className={`border-b ${h.tipo === "no_coincide" ? "text-red-700" : ""}`}
-                      >
-                        <td className="p-2 whitespace-nowrap">{fecha(h.ocurrido_en)}</td>
-                        <td className="p-2">{h.punto}</td>
-                        <td className="p-2">
-                          {h.tipo === "colocacion"
-                            ? `Se colocó el ${h.numero} · ${h.motivo ?? ""}`
-                            : h.numero === null
-                              ? `Varilla: no había precinto (registrado ${h.numero_esperado})`
-                              : `Varilla: se vio el ${h.numero}, registrado ${h.numero_esperado}`}
-                        </td>
-                        <td className="p-2">{h.persona ?? "—"}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        )}
-      </div>
+      {cuerpo}
     </VentanaFlotante>
   );
 }

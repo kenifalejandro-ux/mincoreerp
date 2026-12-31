@@ -15,6 +15,7 @@ import { loginPorUI } from "./fixtures/auth";
 import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
+import { abrirTanquesDelErp } from "./fixtures/tanques";
 
 test("nuevo tanque: sin tolerancia, capacidad 10000 por defecto, y el excedente se reparte", async ({
   page,
@@ -73,6 +74,7 @@ test("nuevo tanque: sin tolerancia, capacidad 10000 por defecto, y el excedente 
   expect(grifo.status()).toBe(201);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
+  await abrirTanquesDelErp(page);
 
   // ── El formulario de "Nuevo tanque" ────────────────────────────────────
   await page

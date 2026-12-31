@@ -11,6 +11,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
+import { abrirTanquesDelErp } from "./fixtures/tanques";
 
 const config = async (page: Page) =>
   (await (await page.request.get("/api/erp/combustible/config")).json()) as Record<string, unknown>;
@@ -35,7 +36,7 @@ test("Configurar alertas: el plazo de la cisterna baja directo y subirlo pide mo
   await fijarPlazo(page, 10);
   try {
     await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await page.getByRole("button", { name: "Tanques", exact: true }).click();
+    await abrirTanquesDelErp(page);
     await page.getByRole("button", { name: "Configurar alertas" }).click();
 
     const plazo = page.locator("#dias-cisterna");

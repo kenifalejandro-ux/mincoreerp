@@ -16,6 +16,7 @@ import { loginPorUI } from "./fixtures/auth";
 import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
+import { abrirTanquesDelErp } from "./fixtures/tanques";
 
 interface Cisterna {
   id: string;
@@ -92,8 +93,6 @@ async function vaciar(page: Page, marca: string, equipoId: number, serie: string
   expect(r.status(), "no se pudo vaciar la cisterna de prueba").toBe(201);
 }
 
-const irATanques = (page: Page) => page.getByRole("button", { name: "Tanques", exact: true });
-
 /** La tarjeta de la cisterna de ESTA corrida en la pestaña "Cisternas". */
 const tarjetaDe = (page: Page, recepcionId: string) =>
   page.locator("article").filter({ hasText: `Recepción #${recepcionId} ` });
@@ -148,7 +147,7 @@ test("Dejar en cisterna: el reparto no pide unidad y el saldo se reparte a una u
     expect(Number(ficha.nivel_teorico), "al tanque no entró nada").toBe(2000);
 
     // ── El aviso corto en Tanques lleva a la pestaña "Cisternas" ───────────
-    await irATanques(page).click();
+    await abrirTanquesDelErp(page);
     const aviso = page.getByText(/con saldo por repartir/).locator("..");
     await expect(aviso).toBeVisible();
     await aviso.getByRole("button", { name: "Ver" }).click();
@@ -404,7 +403,7 @@ test("Cisternas: el perfil Lectura ve la pestaña y la cisterna, pero sin el bot
     await expect(tarjeta).toContainText(`CISTERNA ${marca}`);
     await expect(tarjeta.getByRole("button", { name: "Repartir" })).toHaveCount(0);
     // Tampoco el aviso de Tanques (que es de quien reparte).
-    await irATanques(lectura).click();
+    await abrirTanquesDelErp(lectura);
     await expect(lectura.getByText(/con saldo por repartir/)).toHaveCount(0);
   } finally {
     await contexto.close();
