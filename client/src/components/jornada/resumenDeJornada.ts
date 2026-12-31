@@ -35,6 +35,7 @@ export const EVENTOS_DE_JORNADA = [
   "checklists.creado",
   "checklists.eliminado",
   "checklists.salida_decidida",
+  "checklists.firmado",
   "iperc.creado",
   "iperc.firmado",
   "iperc.estado_cambiado",

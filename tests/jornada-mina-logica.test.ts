@@ -12,6 +12,7 @@ import {
   hayFormatosPorArea,
 } from "../client/src/components/checklists/formatos";
 import {
+  decisionDeSalida,
   deHoy,
   diaEnLima,
   estadoDeLaJornada,
@@ -44,6 +45,32 @@ const checklist = (extra: Partial<ChecklistDeLaJornada>): ChecklistDeLaJornada =
   salida: null,
   creado_en: "2026-12-18T15:00:00Z",
   ...extra,
+});
+
+describe("la decisión de la salida", () => {
+  it("dice quién, cuándo y por qué; sin decisión no dice nada", () => {
+    expect(decisionDeSalida(undefined)).toBeNull();
+    expect(decisionDeSalida(checklist({ salida: "pendiente" }))).toBeNull();
+    const datos = {
+      salida_por_nombre: "Líder Uno",
+      salida_en: "2026-12-18T15:30:00Z",
+      salida_motivo: " Falta el espejo ",
+    };
+    expect(decisionDeSalida(checklist({ salida: "rechazada", ...datos }))).toEqual({
+      autorizada: false,
+      titulo: "No autorizaron la salida de T0J-829",
+      por: "Líder Uno",
+      en: datos.salida_en,
+      motivo: "Falta el espejo",
+    });
+    expect(decisionDeSalida(checklist({ salida: "autorizada", salida_motivo: "" }))).toEqual({
+      autorizada: true,
+      titulo: "Autorizaron la salida de T0J-829",
+      por: null,
+      en: null,
+      motivo: null,
+    });
+  });
 });
 
 describe("quién entra por «Mi jornada»", () => {

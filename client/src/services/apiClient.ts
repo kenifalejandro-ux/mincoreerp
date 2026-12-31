@@ -23,7 +23,9 @@ import { usuarioActivo } from "../offline/sesionOffline";
  *  el servidor lo rechace: sin señal la sesión puede seguir siendo válida. */
 type ResultadoRefresh = "ok" | "rechazado" | "red";
 
-let refrescoEnCurso: Promise<ResultadoRefresh> | null = null;
+let turnoAnterior: Promise<unknown> = Promise.resolve();
+// Cuántas veces se renovó la sesión en esta pestaña (ver refrescarAccessToken).
+let renovaciones = 0;
 let onSesionExpirada: (() => void) | null = null;
 
 // Nombre del lock coordinado por el navegador (ver refrescarAccessToken).
@@ -36,18 +38,32 @@ export function registrarSesionExpirada(callback: () => void) {
   onSesionExpirada = callback;
 }
 
+/** Lo que cambia las cookies de la sesión va de a uno: quien espera su turno sale con las cookies que dejó el anterior. */
+function enTurno<T>(tarea: () => Promise<T>): Promise<T> {
+  // El lock del navegador vale entre TODAS las pestañas; sin él, al menos se ordena esta.
+  if (typeof navigator !== "undefined" && "locks" in navigator) {
+    return navigator.locks.request(LOCK_REFRESH, tarea) as Promise<T>;
+  }
+  const mia = turnoAnterior.then(tarea, tarea);
+  turnoAnterior = mia.catch(() => undefined);
+  return mia;
+}
+
 async function pedirRefreshAlServidor(): Promise<ResultadoRefresh> {
   try {
     const res = await fetch("/api/auth/refresh", { method: "POST", credentials: "include" });
     // 5xx: el servidor no respondió bien (deploy, caída): no es un rechazo.
     if (res.status >= 500) return "red";
-    return res.ok ? "ok" : "rechazado";
+    if (!res.ok) return "rechazado";
+    renovaciones++;
+    return "ok";
   } catch {
     return "red";
   }
 }
 
-async function refrescarAccessToken(): Promise<ResultadoRefresh> {
+/** `alEnviar`: las renovaciones que había al mandar la request que recibió el 401. */
+async function refrescarAccessToken(alEnviar: number): Promise<ResultadoRefresh> {
   // El backend rota el refresh token en cada uso y trata un reuso como
   // robo, revocando la sesión entera (ver auth.service.ts,
   // refrescarTokenService) — así que dos pestañas del mismo navegador
@@ -57,25 +73,21 @@ async function refrescarAccessToken(): Promise<ResultadoRefresh> {
   // dispositivos, como si hubiera sido un ataque real.
   //
   // navigator.locks coordina esto entre TODAS las pestañas del mismo
-  // origen en el mismo navegador (no solo dentro de una pestaña como el
-  // fallback de abajo). Cuando la segunda pestaña por fin obtiene el
-  // lock, el navegador ya tiene la cookie nueva que dejó la primera —
-  // así que su propio fetch sale con la cookie al día, sin colisión.
-  if (typeof navigator !== "undefined" && "locks" in navigator) {
-    return navigator.locks.request(LOCK_REFRESH, () => pedirRefreshAlServidor());
-  }
-
-  // Fallback para navegadores sin Web Locks API: al menos serializa
-  // dentro de esta misma pestaña (protección parcial, mejor que nada).
-  if (!refrescoEnCurso) {
-    refrescoEnCurso = pedirRefreshAlServidor().finally(() => {
-      refrescoEnCurso = null;
-    });
-  }
-  return refrescoEnCurso;
+  // origen en el mismo navegador (sin él, enTurno ordena al menos esta
+  // pestaña). Cuando la segunda pestaña por fin obtiene el lock, el navegador
+  // ya tiene la cookie nueva que dejó la primera — así que su propio fetch
+  // sale con la cookie al día, sin colisión.
+  //
+  // Si mientras esperaba ya se renovó en esta pestaña, basta con reintentar:
+  // renovar otra vez anularía el token con el que los demás ya reintentan.
+  return enTurno(async () => (renovaciones !== alEnviar ? "ok" : pedirRefreshAlServidor()));
 }
 
 const SIN_REINTENTO = ["/api/auth/login", "/api/auth/refresh", "/api/auth/logout"];
+
+// Cambiar la clave renueva la sesión y anula la anterior. Una lectura de fondo que reciba 401 en ese instante no puede
+// renovarla con la cookie vieja: el servidor lo toma como robo y cierra todas las sesiones de la persona.
+const RENUEVAN_LA_SESION = ["/api/auth/mi-password"];
 
 /** El camino de siempre: manda la request y, ante un 401, refresca el
  *  token y reintenta una vez. NO toca la cola offline — si falla por red,
@@ -85,13 +97,28 @@ const SIN_REINTENTO = ["/api/auth/login", "/api/auth/refresh", "/api/auth/logout
  *  apiFetch, un fallo de red las volvería a encolar (ya están en la cola) y
  *  el drenaje se perseguiría la cola a sí mismo. */
 export async function enviarSinCola(input: string, init?: RequestInit): Promise<Response> {
+  if (!RENUEVAN_LA_SESION.includes(input)) return enviarYRenovar(input, init, refrescarAccessToken);
+  return enTurno(async () => {
+    // Ya tiene el turno: si hay que renovar antes, lo hace sin volver a pedirlo.
+    const respuesta = await enviarYRenovar(input, init, pedirRefreshAlServidor);
+    if (respuesta.ok) renovaciones++;
+    return respuesta;
+  });
+}
+
+async function enviarYRenovar(
+  input: string,
+  init: RequestInit | undefined,
+  renovar: (alEnviar: number) => Promise<ResultadoRefresh>
+): Promise<Response> {
+  const alEnviar = renovaciones;
   const respuesta = await fetch(input, { credentials: "include", ...init });
 
   if (respuesta.status !== 401 || SIN_REINTENTO.some((ruta) => input.startsWith(ruta))) {
     return respuesta;
   }
 
-  const refresco = await refrescarAccessToken();
+  const refresco = await renovar(alEnviar);
   if (refresco === "red") {
     // Sin señal el refresh no dice nada de la sesión: no se cierra. Se tira
     // como cualquier fallo de red, para que apiFetch encole lo encolable y

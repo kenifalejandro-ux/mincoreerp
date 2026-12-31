@@ -40,6 +40,13 @@ export const columnasDeVistoBueno = (c = "c", u = "u") => `
      ${FIRMA_VALIDA(c)}
     ORDER BY f.firmado_en LIMIT 1) AS visto_bueno`;
 
+/** Cuándo firmó el checklist `c` quien lo llenó; null si falta su firma. */
+export const columnaDeFirmaPropia = (c = "c") => `
+  (SELECT p.firmado_en FROM firmas_registros p
+    WHERE p.tenant_id = ${c}.tenant_id AND p.registro_tipo = 'checklist'
+      AND p.registro_id = ${c}.id::text AND p.usuario_id = ${c}.usuario_id
+    LIMIT 1) AS firmada_en`;
+
 /** Condición SQL: el checklist `c` es de un líder, es de la última semana y todavía no tiene el visto bueno.
  *  No necesita unir `usuarios`: sirve igual sobre `checklists` sin alias. */
 export const condicionSinVistoBueno = (c = "c") => `
