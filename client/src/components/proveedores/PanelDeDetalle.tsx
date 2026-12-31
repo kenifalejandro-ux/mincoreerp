@@ -12,6 +12,7 @@ export default function PanelDeDetalle({
   etiqueta,
   titulo,
   onCerrar,
+  oscuro = false,
   children,
 }: {
   /** Nombre accesible del panel («Detalle del proveedor»). */
@@ -19,6 +20,8 @@ export default function PanelDeDetalle({
   /** El texto pequeño de arriba («Proveedor», «Compra»). */
   titulo: string;
   onCerrar: () => void;
+  /** Para lo que ya se dibuja en oscuro, como la ficha de una cisterna en «Gestión de operaciones». */
+  oscuro?: boolean;
   children: ReactNode;
 }) {
   const panel = useRef<HTMLElement>(null);
@@ -93,16 +96,28 @@ export default function PanelDeDetalle({
         role="dialog"
         aria-modal="true"
         aria-label={etiqueta}
-        className="absolute inset-y-0 right-0 flex w-full flex-col border-l border-slate-200 bg-[#f4f6f9] shadow-2xl outline-none lg:w-[min(1040px,calc(100vw-16rem-1.5rem))]"
+        className={`absolute inset-y-0 right-0 flex w-full flex-col border-l shadow-2xl outline-none lg:w-[min(1040px,calc(100vw-16rem-1.5rem))] ${
+          oscuro ? "border-[#2a2e37] bg-[#0d1719] text-slate-200" : "border-slate-200 bg-[#f4f6f9]"
+        }`}
       >
-        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5 sm:px-6">
-          <span className="text-[10px] font-bold uppercase tracking-[0.13em] text-slate-500">
+        <div
+          className={`flex shrink-0 items-center justify-between gap-3 border-b px-4 py-2.5 sm:px-6 ${
+            oscuro ? "border-[#2a2e37]" : "border-slate-200 bg-white"
+          }`}
+        >
+          <span
+            className={`text-[10px] font-bold uppercase tracking-[0.13em] ${oscuro ? "text-slate-400" : "text-slate-500"}`}
+          >
             {titulo}
           </span>
           <button
             onClick={onCerrar}
             aria-label="Cerrar el panel"
-            className="rounded-md p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            className={`rounded-md p-2 ${
+              oscuro
+                ? "text-slate-400 hover:bg-white/10 hover:text-white"
+                : "text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+            }`}
           >
             <X size={18} />
           </button>

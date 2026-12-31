@@ -12,6 +12,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
+import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
@@ -19,7 +20,6 @@ import { primerGrifoActivo } from "./fixtures/grifos";
 // navegador (`page.route`) no la vería.
 test.use({ serviceWorkers: "block" });
 
-const irACisternas = (page: Page) => page.getByRole("button", { name: "Cisternas", exact: true });
 const tarjetaDe = (page: Page, recepcionId: string) =>
   page.locator("article").filter({ hasText: `Recepción #${recepcionId} ` });
 
@@ -84,7 +84,7 @@ test("excedente con placa escrita: el reparto de la recepción y la salida de la
   };
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await irACisternas(page).click();
+  await abrirCisternasDelErp(page);
 
   // ── 1. El reparto de la recepción: «Directo a unidades» pide la placa ────
   await recibir("300");

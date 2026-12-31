@@ -14,6 +14,7 @@ import {
   ScrollText,
   SearchCheck,
   Tag,
+  Truck,
   X,
   type LucideIcon,
 } from "lucide-react";
@@ -33,7 +34,7 @@ import { useBarraLima } from "../comunes/useBarraLima";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 import HistoricoCliente from "../HistoricoCliente";
 
-// Precios, Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga al abrirlas.
+// Precios, Cisternas, Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga al abrirlas.
 const CombustiblePanel = lazy(() => import("../combustible/CombustiblePanel"));
 
 /** El menú, agrupado como en la maqueta. `novedad` enciende la etiqueta «Nuevo» de lo recién trasladado. */
@@ -46,6 +47,12 @@ const MENU: {
     grupo: "Combustible",
     entradas: [
       { seccion: "precios", label: "Precios", Icono: Tag, novedad: "operaciones-precios-2026-12" },
+      {
+        seccion: "cisternas",
+        label: "Cisternas",
+        Icono: Truck,
+        novedad: "operaciones-cisternas-2026-12",
+      },
       {
         seccion: "historico",
         label: "Histórico",
@@ -302,7 +309,10 @@ export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => voi
             </>
           )}
           {visible === "historico" && <HistoricoCliente enOperaciones />}
-          {(visible === "precios" || visible === "auditoria" || visible === "bitacora") && (
+          {(visible === "precios" ||
+            visible === "cisternas" ||
+            visible === "auditoria" ||
+            visible === "bitacora") && (
             // Cada una es una sección del panel de Combustible, que pinta su propio encabezado.
             <Suspense fallback={<p className="text-sm text-slate-500">Cargando…</p>}>
               <CombustiblePanel pestanaInicial={visible} sinEncabezado />

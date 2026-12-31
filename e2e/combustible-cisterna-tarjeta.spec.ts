@@ -10,6 +10,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
+import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
@@ -81,7 +82,7 @@ test("Tarjeta: el desglose de la recepción, el kardex con saldo y la escala del
 
   await page.reload();
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Cisternas", exact: true }).click();
+  await abrirCisternasDelErp(page);
   const tarjeta = page.locator("article").filter({ hasText: `Recepción #${rec.id} ` });
   await expect(tarjeta).toBeVisible();
 

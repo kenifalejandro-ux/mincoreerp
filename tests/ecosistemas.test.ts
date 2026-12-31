@@ -106,6 +106,7 @@ describe("ecosistemas: el declarado hoy", () => {
         "combustible:auditoria",
         "combustible:bitacora",
         "combustible:precios",
+        "combustible:cisternas",
       ]) {
         expect(pestaniaTrasladada(tab, { rol, modulosPermitidos: todos }), `${rol} ${tab}`).toBe(
           true

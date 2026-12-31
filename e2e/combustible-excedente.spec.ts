@@ -12,6 +12,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
+import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
@@ -90,7 +91,7 @@ test("nuevo tanque: sin tolerancia, capacidad 10000 por defecto, y el excedente 
 
   // ── La recepción que no cabe: tanque lleno, llegan 600 ─────────────────
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Cisternas", exact: true }).click();
+  await abrirCisternasDelErp(page);
   await page.getByRole("button", { name: "Recepción sin compra registrada" }).click();
   await page.locator("#recepcion-tanque").selectOption(String(tanqueId));
   await page.locator("#recepcion-grifo").selectOption({ label: `CISTERNA ${marca}` });

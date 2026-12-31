@@ -61,3 +61,23 @@ export function diasQueDuro(c: CisternaDeLista): number | null {
   if (!Number.isFinite(llego)) return null;
   return Math.max(0, Math.floor((new Date(ultima).getTime() - llego) / MS_POR_DIA));
 }
+
+/** Qué pasó con una cisterna del historial, en una frase. */
+export function textoDelCierre(c: CisternaDeLista): string {
+  const fecha = (iso: string) => new Date(iso).toLocaleDateString("es-PE");
+  const inicial = `${Number(c.cantidad).toLocaleString("es-PE", { maximumFractionDigits: 3 })} ${c.unidad}`;
+  if (c.estado === "anulada") {
+    const quienYCuando = [c.anulada_por_nombre, c.anulada_en ? fecha(c.anulada_en) : null]
+      .filter(Boolean)
+      .join(", ");
+    return `Se registraron ${inicial}, pero la recepción se anuló${quienYCuando ? ` (${quienYCuando})` : ""}.${
+      c.motivo_anulacion ? ` Motivo: ${c.motivo_anulacion}.` : ""
+    }`;
+  }
+  const ultima = fechaDeLaUltimaSalida(c);
+  const duro = diasQueDuro(c);
+  if (!ultima || duro === null) return `Se repartieron ${inicial}.`;
+  const cuanto =
+    duro === 0 ? "el mismo día" : `${duro} ${duro === 1 ? "día" : "días"} después de llegar`;
+  return `Se repartieron ${inicial} hasta el ${fecha(ultima)}, ${cuanto}.`;
+}

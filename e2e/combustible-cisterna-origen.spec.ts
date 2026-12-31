@@ -9,6 +9,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
+import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
@@ -23,7 +24,7 @@ async function crear(page: Page, ruta: string, data: object) {
 async function irACisternas(page: Page) {
   await page.reload();
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Cisternas", exact: true }).click();
+  await abrirCisternasDelErp(page);
 }
 
 test("Tarjeta de cisterna: de dónde viene, la diferencia y el vale y la persona de cada movimiento", async ({

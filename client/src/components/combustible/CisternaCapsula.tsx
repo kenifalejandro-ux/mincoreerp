@@ -2,7 +2,7 @@
 // grande. Pesa poco y se lee bien en el celular. Una cisterna vaciada tiene la barra en cero; una
 // anulada, gris y sin nivel (su recepción no existió, no se dibuja saldo que no hubo).
 import type { CisternaDeLista } from "./cisternasTipos";
-import { diasQueDuro, fechaDeLaUltimaSalida, QUE_ES } from "./historialCisternas";
+import { QUE_ES, textoDelCierre } from "./historialCisternas";
 import { porcentajeDelNivel } from "./nivelCisterna";
 
 const formatear = (n: number) => n.toLocaleString("es-PE", { maximumFractionDigits: 3 });
@@ -21,7 +21,14 @@ const ESTADO: Record<"vaciada" | "anulada", { texto: string; chip: string; barra
   },
 };
 
-export default function CisternaCapsula({ c }: { c: CisternaDeLista }) {
+export default function CisternaCapsula({
+  c,
+  enPanel = false,
+}: {
+  c: CisternaDeLista;
+  /** En el panel de detalle: sin cabecera (ya va arriba) y con las salidas a la vista. */
+  enPanel?: boolean;
+}) {
   const anulada = c.estado === "anulada";
   const marca = ESTADO[anulada ? "anulada" : "vaciada"];
   const inicial = Number(c.cantidad);
@@ -29,25 +36,25 @@ export default function CisternaCapsula({ c }: { c: CisternaDeLista }) {
   // La anulada nunca muestra nivel; la vaciada, lo que le quede (cero).
   const pct = anulada ? 0 : porcentajeDelNivel(saldo, inicial);
   const salidas = c.salidas ?? [];
-  const duro = diasQueDuro(c);
-  const ultima = fechaDeLaUltimaSalida(c);
   return (
     <article className="bg-[#192526] border border-[#2a2e37] rounded-2xl p-4 shadow-lg flex flex-col gap-3">
-      <header className="flex flex-wrap items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h3 className="text-sm font-bold text-white truncate">
-            {c.proveedor ?? "Sin proveedor"}
-          </h3>
-          <p className="text-[11px] font-mono text-[#94a3b8]">
-            Recepción #{c.recepcion_id} · {fecha(c.recibido_en)} · tanque {c.tanque_codigo}
-          </p>
-        </div>
-        <span
-          className={`shrink-0 text-[11px] font-bold uppercase tracking-wide border rounded-full px-3 py-1 ${marca.chip}`}
-        >
-          {marca.texto}
-        </span>
-      </header>
+      {!enPanel && (
+        <header className="flex flex-wrap items-center justify-between gap-2">
+          <div className="min-w-0">
+            <h3 className="text-sm font-bold text-white truncate">
+              {c.proveedor ?? "Sin proveedor"}
+            </h3>
+            <p className="text-[11px] font-mono text-[#94a3b8]">
+              Recepción #{c.recepcion_id} · {fecha(c.recibido_en)} · tanque {c.tanque_codigo}
+            </p>
+          </div>
+          <span
+            className={`shrink-0 text-[11px] font-bold uppercase tracking-wide border rounded-full px-3 py-1 ${marca.chip}`}
+          >
+            {marca.texto}
+          </span>
+        </header>
+      )}
       <div
         role="img"
         aria-label={`${marca.texto}: ${formatear(anulada ? inicial : saldo)} de ${formatear(inicial)} ${c.unidad}`}
@@ -58,27 +65,9 @@ export default function CisternaCapsula({ c }: { c: CisternaDeLista }) {
           style={{ width: `${pct}%`, background: marca.barra }}
         />
       </div>
-      <p className="text-xs text-[#e2e8f0]">
-        {anulada ? (
-          <>
-            Se registraron {formatear(inicial)} {c.unidad}, pero la recepción se anuló
-            {c.anulada_por_nombre ? ` (${c.anulada_por_nombre}` : ""}
-            {c.anulada_en ? `${c.anulada_por_nombre ? ", " : " ("}${fecha(c.anulada_en)}` : ""}
-            {c.anulada_por_nombre || c.anulada_en ? ")" : ""}.
-            {c.motivo_anulacion ? ` Motivo: ${c.motivo_anulacion}.` : ""}
-          </>
-        ) : (
-          <>
-            Se repartieron {formatear(inicial)} {c.unidad}
-            {ultima && duro !== null
-              ? ` hasta el ${fecha(ultima)}, ${duro === 0 ? "el mismo día" : `${duro} ${duro === 1 ? "día" : "días"} después de llegar`}`
-              : ""}
-            .
-          </>
-        )}
-      </p>
+      <p className="text-xs text-[#e2e8f0]">{textoDelCierre(c)}</p>
       {salidas.length > 0 && (
-        <details className="text-xs text-[#e2e8f0]">
+        <details open={enPanel} className="text-xs text-[#e2e8f0]">
           <summary className="cursor-pointer text-[#94a3b8] font-semibold">
             Salidas ({salidas.length})
           </summary>

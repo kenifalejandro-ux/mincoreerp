@@ -26,6 +26,18 @@ export function estadoDelPlazo(dias: number, plazoDias: number | null | undefine
   return "en_plazo";
 }
 
+/** "Lleva 3 días con saldo · plazo 7 días", tal como se lee bajo la cisterna. */
+export function textoDelPlazo(
+  dias: number,
+  plazoDias: number | null | undefined,
+  plazo: EstadoDelPlazo
+): string {
+  const cuanto =
+    dias === 0 ? "Llegó hoy" : `Lleva ${dias} ${dias === 1 ? "día" : "días"} con saldo`;
+  const tope = plazoDias ? ` · plazo ${plazoDias} días` : "";
+  return `${cuanto}${tope}${plazo === "vencido" ? " · plazo vencido" : ""}`;
+}
+
 /** [base, claro (reflejo), oscuro (bordes), resplandor]. Cian mientras está en plazo; el color de
  *  alerta del plazo le gana al azul para que se note. */
 export function coloresDeLaCisterna(

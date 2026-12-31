@@ -12,6 +12,7 @@ import {
   type FiltroDeEstadoRecepcion,
   type RecepcionDeLista,
 } from "./recepcionesCisternaLogica";
+import RecepcionesVistaOperaciones from "./RecepcionesVistaOperaciones";
 import { apiFetch } from "../../services/apiClient";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 
@@ -33,7 +34,14 @@ const DOCUMENTO: Record<string, string> = { factura: "Factura", guia_remision: "
 const aFechaLocal = (d: Date) =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(d);
 
-export default function RecepcionesCisterna({ onCambio = () => {} }: { onCambio?: () => void }) {
+export default function RecepcionesCisterna({
+  onCambio = () => {},
+  enOperaciones = false,
+}: {
+  onCambio?: () => void;
+  /** En «Gestión de operaciones» se dibuja como la maqueta; los datos y la anulación son los mismos. */
+  enOperaciones?: boolean;
+}) {
   const [desde, setDesde] = useState(() => aFechaLocal(new Date(Date.now() - 30 * 86_400_000)));
   const [hasta, setHasta] = useState(() => aFechaLocal(new Date()));
   const [estado, setEstado] = useState<FiltroDeEstadoRecepcion>("todas");
@@ -95,6 +103,72 @@ export default function RecepcionesCisterna({ onCambio = () => {} }: { onCambio?
   };
 
   const visibles = recepciones ? filtrarRecepciones(recepciones, estado) : [];
+
+  const ventanaAnular = anulando && (
+    <div className="fixed inset-0 bg-[#0D1719]/90 backdrop-blur-sm flex justify-center items-center z-[60] p-4">
+      <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-3 text-slate-800">
+        <h3 className="text-lg font-bold">Anular la recepción #{anulando.id}</h3>
+        <p className="text-sm text-slate-600">
+          Queda anulada con su motivo; no se borra. El costo promedio del tanque se recalcula sin
+          ella.
+        </p>
+        <label
+          htmlFor="recepcion-anular-motivo"
+          className="text-xs font-bold text-slate-700 uppercase"
+        >
+          Motivo
+        </label>
+        <textarea
+          id="recepcion-anular-motivo"
+          rows={3}
+          maxLength={500}
+          className="w-full border border-slate-200 rounded-xl p-3 text-sm"
+          value={motivo}
+          onChange={(e) => setMotivo(e.target.value)}
+        />
+        <div className="flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setAnulando(null)}
+            className="px-4 py-2 rounded-lg text-sm font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50"
+          >
+            Volver
+          </button>
+          <button
+            type="button"
+            disabled={motivo.trim() === "" || enviando}
+            onClick={() => void anular()}
+            className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
+          >
+            Anular recepción
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (enOperaciones) {
+    return (
+      <>
+        <RecepcionesVistaOperaciones
+          recepciones={recepciones}
+          visibles={visibles}
+          desde={desde}
+          onDesde={setDesde}
+          hasta={hasta}
+          onHasta={setHasta}
+          estado={estado}
+          onEstado={setEstado}
+          error={error}
+          onAnular={(r) => {
+            setAnulando(r);
+            setMotivo("");
+          }}
+        />
+        {ventanaAnular}
+      </>
+    );
+  }
 
   return (
     <div>
@@ -257,48 +331,7 @@ export default function RecepcionesCisterna({ onCambio = () => {} }: { onCambio?
           })}
         </div>
       )}
-      {anulando && (
-        <div className="fixed inset-0 bg-[#0D1719]/90 backdrop-blur-sm flex justify-center items-center z-[60] p-4">
-          <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl p-6 space-y-3">
-            <h3 className="text-lg font-bold">Anular la recepción #{anulando.id}</h3>
-            <p className="text-sm text-slate-600">
-              Queda anulada con su motivo; no se borra. El costo promedio del tanque se recalcula
-              sin ella.
-            </p>
-            <label
-              htmlFor="recepcion-anular-motivo"
-              className="text-xs font-bold text-slate-700 uppercase"
-            >
-              Motivo
-            </label>
-            <textarea
-              id="recepcion-anular-motivo"
-              rows={3}
-              maxLength={500}
-              className="w-full border border-slate-200 rounded-xl p-3 text-sm"
-              value={motivo}
-              onChange={(e) => setMotivo(e.target.value)}
-            />
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setAnulando(null)}
-                className="px-4 py-2 rounded-lg text-sm font-semibold border border-slate-200 text-slate-700 hover:bg-slate-50"
-              >
-                Volver
-              </button>
-              <button
-                type="button"
-                disabled={motivo.trim() === "" || enviando}
-                onClick={() => void anular()}
-                className="px-4 py-2 rounded-lg text-sm font-semibold bg-red-600 text-white hover:bg-red-700 disabled:opacity-50"
-              >
-                Anular recepción
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {ventanaAnular}
     </div>
   );
 }

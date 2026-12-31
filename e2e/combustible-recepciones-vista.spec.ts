@@ -10,6 +10,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
+import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
@@ -98,7 +99,7 @@ test("Recepciones: la diferencia contra el documento, las anuladas con su motivo
 
   await page.reload();
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Cisternas", exact: true }).click();
+  await abrirCisternasDelErp(page);
   await page
     .getByRole("group", { name: "Vista de cisternas" })
     .getByRole("button", { name: /^Recepciones/ })

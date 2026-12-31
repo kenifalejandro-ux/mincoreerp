@@ -174,3 +174,10 @@ export function diasParaLaLlegada(llegada: string, hoy: string): number {
   const ms = (f: string) => new Date(`${f}T00:00:00Z`).getTime();
   return Math.round((ms(llegada) - ms(hoy)) / 86_400_000);
 }
+
+/** "en 3 días", "hoy" o "hace 1 día", según lo que devuelve `diasParaLaLlegada`. */
+export function textoDeLosDias(dias: number): string {
+  if (dias === 0) return "hoy";
+  const n = Math.abs(dias);
+  return `${dias > 0 ? "en" : "hace"} ${n} ${n === 1 ? "día" : "días"}`;
+}

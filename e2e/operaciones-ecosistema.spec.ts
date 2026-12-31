@@ -7,6 +7,8 @@
  * 2. «Volver al ERP» lo devuelve, y Combustible sigue en el menú: la base no quita nada.
  * 3. Abrir /operaciones directamente (F5 o un enlace guardado) se queda ahí.
  *
+ * Cisternas se prueba en operaciones-cisternas.spec.ts; aquí, solo lo que ve Lectura.
+ *
  * 4. Histórico, Auditoría y Bitácora viven dentro de Operaciones: salen del submenú de Combustible y abren la misma
  *    pantalla, cada una con su dirección propia. Auditoría es solo del administrador y Bitácora, del
  *    administrador y el operador: Lectura no las ve en ningún menú.
@@ -143,6 +145,14 @@ test("Auditoría y Bitácora se abren en Operaciones y ya no están en el menú 
   await expect(menu.getByRole("button", { name: /^Histórico/ })).toBeVisible();
   await expect(menu.getByRole("button", { name: /^Auditoría/ })).toHaveCount(0);
   await expect(menu.getByRole("button", { name: /^Bitácora/ })).toHaveCount(0);
+  // Cisternas sí la ve, sin botones para registrar y sin las pestañas de quien gestiona.
+  await menu.getByRole("button", { name: /^Cisternas/ }).click();
+  await expect(page.getByRole("heading", { name: "Cisternas", level: 1 })).toBeVisible();
+  const vistas = page.getByRole("group", { name: "Vista de cisternas" });
+  await expect(vistas.getByRole("button", { name: /^Historial/ })).toBeVisible();
+  await expect(vistas.getByRole("button", { name: /^(Compras|Recepciones)/ })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Registrar compra" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^Recepción sin compra/ })).toHaveCount(0);
 });
 
 test("sin Flota, Viajes ni Combustible no hay Operaciones", async ({ page, request }) => {

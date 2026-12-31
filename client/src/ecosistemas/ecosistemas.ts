@@ -215,6 +215,7 @@ export const ECOSISTEMAS = [
       "combustible:auditoria",
       "combustible:bitacora",
       "combustible:precios",
+      "combustible:cisternas",
     ],
 
     novedad: "gestion-operaciones-2026-12",
