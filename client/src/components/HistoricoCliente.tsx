@@ -38,12 +38,13 @@
 import { Download, FileSpreadsheet } from "lucide-react";
 import { useCallback, useEffect, useState, type ChangeEvent } from "react";
 
+import HistoricoVistaOperaciones from "./combustible/HistoricoVistaOperaciones";
 import { useSedes } from "./comunes/useSedes";
 import { useAuth } from "../context/AuthContext";
 import { apiFetch } from "../services/apiClient";
 import { exportarCsv } from "../utils/exportarCsv";
 
-type Vista =
+export type Vista =
   "despachos" | "recepciones" | "compras_externas" | "por_conductor" | "por_vehiculo" | "por_grifo";
 
 const VISTAS: { valor: Vista; etiqueta: string }[] = [
@@ -80,7 +81,7 @@ const VISTAS_CON_PERIODO: ReadonlySet<Vista> = new Set([
   "por_grifo",
 ]);
 
-type Agrupacion = "" | "dia" | "semana" | "mes" | "anio";
+export type Agrupacion = "" | "dia" | "semana" | "mes" | "anio";
 
 const OPCIONES_AGRUPACION: { valor: Agrupacion; etiqueta: string }[] = [
   { valor: "", etiqueta: "Todo el período junto" },
@@ -92,7 +93,7 @@ const OPCIONES_AGRUPACION: { valor: Agrupacion; etiqueta: string }[] = [
 
 const PAGE_SIZE = 500;
 
-interface DespachoFila {
+export interface DespachoFila {
   id: number;
   origen: "tanque_propio" | "compra_externa";
   n_vale: number | null;
@@ -104,9 +105,15 @@ interface DespachoFila {
   observaciones: string | null;
   despachado_en: string;
   anulada_en: string | null;
+  producto?: "combustible" | "urea";
+  cantidad_unidad?: "gal" | "L" | null;
+  tanque_unidad?: "gal" | "L" | null;
+  /** Null en una empresa sin unidades. */
+  placa_codigo?: string | null;
+  placa_sin_alta?: string | null;
 }
 
-interface RecepcionFila {
+export interface RecepcionFila {
   id: number;
   cantidad: string;
   costo_total: string;
@@ -116,9 +123,11 @@ interface RecepcionFila {
   numero_documento: string | null;
   recibido_en: string;
   anulada_en: string | null;
+  producto?: "combustible" | "urea";
+  tanque_unidad?: "gal" | "L" | null;
 }
 
-interface ConductorFila {
+export interface ConductorFila {
   periodo?: string;
   conductor_nombre: string;
   conductor_dni: string | null;
@@ -133,7 +142,7 @@ interface ConductorFila {
   ultimo_despacho: string;
 }
 
-interface VehiculoFila {
+export interface VehiculoFila {
   periodo?: string;
   equipo_id: number;
   placa_codigo: string | null;
@@ -149,7 +158,7 @@ interface VehiculoFila {
   ultimo_despacho: string;
 }
 
-interface GrifoFila {
+export interface GrifoFila {
   periodo?: string;
   tipo_grifo: "interno" | "externo";
   grifo_nombre: string;
@@ -205,7 +214,12 @@ function mensajeDeFallo(status: number): string {
     : "No se pudo cargar el histórico.";
 }
 
-export default function HistoricoCliente() {
+export default function HistoricoCliente({
+  enOperaciones = false,
+}: {
+  /** Dentro de «Gestión de operaciones» se dibuja con el formato de la maqueta. */
+  enOperaciones?: boolean;
+}) {
   const { usuario } = useAuth();
   // Cada vista tiene su permiso (filas 24-29 de la matriz robusta): el admin
   // del tenant puede darle a un perfil de cancha una sola consulta sin
@@ -339,6 +353,42 @@ export default function HistoricoCliente() {
   const handleSeleccionArchivo = (e: ChangeEvent<HTMLInputElement>) => {
     setArchivoAImportar(e.target.files?.[0] ?? null);
   };
+
+  if (enOperaciones) {
+    const conPeriodo = VISTAS_CON_PERIODO.has(vista);
+    return (
+      <HistoricoVistaOperaciones
+        vista={vista}
+        vistas={vistasVisibles}
+        cambiarVista={setVista}
+        desde={desde}
+        hasta={hasta}
+        cambiarDesde={setDesde}
+        cambiarHasta={setHasta}
+        agrupacion={agrupacion}
+        opcionesAgrupacion={OPCIONES_AGRUPACION}
+        cambiarAgrupacion={setAgrupacion}
+        esRanking={conPeriodo}
+        sedes={conPeriodo && hayVarios ? sedes : null}
+        filtroSede={filtroSede}
+        cambiarSede={setFiltroSede}
+        consultar={handleVerPeriodo}
+        cargando={cargando}
+        error={error}
+        archivo={archivoAImportar}
+        elegirArchivo={handleSeleccionArchivo}
+        exportar={handleExportar}
+        hayFilas={filasDeLaVista().length > 0}
+        totales={totalesDeLaVista()}
+        despachos={despachosInternos}
+        compras={comprasExternas}
+        recepciones={recepciones}
+        porConductor={porConductor}
+        porVehiculo={porVehiculo}
+        porGrifo={porGrifo}
+      />
+    );
+  }
 
   return (
     <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">

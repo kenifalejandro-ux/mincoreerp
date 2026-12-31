@@ -68,18 +68,6 @@ const MENU: {
   },
 ];
 
-/** Las pantallas que viven dentro del panel de Combustible, con el encabezado que ponemos aquí. */
-const DEL_PANEL = {
-  auditoria: {
-    titulo: "Auditoría del período",
-    detalle: "Qué controles estuvieron flojos mientras salía combustible, y quién revisa a quién.",
-  },
-  bitacora: {
-    titulo: "Bitácora del módulo",
-    detalle: "Quién cambió qué, y cuándo. Los cambios que reducen la vigilancia van marcados.",
-  },
-} as const;
-
 /** Los perfiles que entran aquí (ver operacionesAcceso.ts). */
 const NOMBRE_DEL_PERFIL: Record<string, string> = {
   admin: "Administrador",
@@ -313,35 +301,12 @@ export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => voi
               </section>
             </>
           )}
-          {visible === "historico" && (
-            <>
-              <Encabezado
-                ruta="Operaciones / Combustible"
-                titulo="Histórico"
-                detalle="Lo despachado, recibido y comprado, por período."
-              />
-              {/* Las filas de la tabla no tienen color de línea propio: en el ERP oscuro salen claras y aquí,
-                  sobre blanco, saldrían casi negras. */}
-              <div className="mt-6 [&_tr]:border-slate-200">
-                <HistoricoCliente />
-              </div>
-            </>
-          )}
-          {/* Precios pone su propio encabezado: el botón «Nuevo precio» es suyo. */}
-          {visible === "precios" && (
+          {visible === "historico" && <HistoricoCliente enOperaciones />}
+          {(visible === "precios" || visible === "auditoria" || visible === "bitacora") && (
+            // Cada una es una sección del panel de Combustible, que pinta su propio encabezado.
             <Suspense fallback={<p className="text-sm text-slate-500">Cargando…</p>}>
-              <CombustiblePanel pestanaInicial="precios" sinEncabezado />
+              <CombustiblePanel pestanaInicial={visible} sinEncabezado />
             </Suspense>
-          )}
-          {(visible === "auditoria" || visible === "bitacora") && (
-            <>
-              <Encabezado ruta="Operaciones / Combustible" {...DEL_PANEL[visible]} />
-              <div className="mt-6 [&_.border-b]:border-slate-200">
-                <Suspense fallback={<p className="text-sm text-slate-500">Cargando…</p>}>
-                  <CombustiblePanel pestanaInicial={visible} sinEncabezado />
-                </Suspense>
-              </div>
-            </>
           )}
         </div>
       </main>
