@@ -6,6 +6,7 @@
 // Las pantallas de Flota, Viajes y Combustible se suman una por una y hasta entonces siguen en el menú del ERP.
 // Se reutilizan tal cual: aquí solo cambian el encabezado y el menú.
 import {
+  Cylinder,
   Fuel,
   History,
   LayoutGrid,
@@ -35,7 +36,7 @@ import { useBarraLima } from "../comunes/useBarraLima";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 import HistoricoCliente from "../HistoricoCliente";
 
-// Precios, Cisternas, Tanques, Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga al abrirlas.
+// Precios, Cisternas, Tanques, Tanquetas, Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga al abrirlas.
 const CombustiblePanel = lazy(() => import("../combustible/CombustiblePanel"));
 
 /** El menú, agrupado como en la maqueta. `novedad` enciende la etiqueta «Nuevo» de lo recién trasladado. */
@@ -55,6 +56,12 @@ const MENU: {
         novedad: "operaciones-cisternas-2026-12",
       },
       { seccion: "tanques", label: "Tanques", Icono: Fuel, novedad: "operaciones-tanques-2026-12" },
+      {
+        seccion: "tanquetas",
+        label: "Tanquetas",
+        Icono: Cylinder,
+        novedad: "operaciones-tanquetas-2026-12",
+      },
       {
         seccion: "historico",
         label: "Histórico",
@@ -316,6 +323,7 @@ export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => voi
           {(visible === "precios" ||
             visible === "cisternas" ||
             visible === "tanques" ||
+            visible === "tanquetas" ||
             visible === "auditoria" ||
             visible === "bitacora") && (
             // Cada una es una sección del panel de Combustible, que pinta su propio encabezado.

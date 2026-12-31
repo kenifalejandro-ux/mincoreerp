@@ -52,6 +52,12 @@ export function puedeAbrirSeccion(
       usuario.permisosPestanas?.["combustible:tanques"] !== false
     );
   }
+  if (seccion === "tanquetas") {
+    return (
+      usuario.modulosPermitidos.includes("combustible") &&
+      usuario.permisosPestanas?.["combustible:tanquetas"] !== false
+    );
+  }
   if (seccion === "auditoria") return puedeVerAuditoria(usuario);
   if (seccion === "bitacora") return puedeVerBitacora(usuario);
   if (seccion === "precios") return puedeVerPrecios({ ...usuario, rol: usuario.rol ?? "" });

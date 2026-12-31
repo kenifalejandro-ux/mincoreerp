@@ -32,15 +32,16 @@ test("el submenú de Combustible sigue el flujo: alta, recepción, reparto y con
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
 
   const submenu = page.locator('div[aria-hidden="false"] button');
-  await expect(submenu.filter({ hasText: /^Tanquetas$/ })).toBeVisible();
+  await expect(submenu.filter({ hasText: /^Urea$/ })).toBeVisible();
   const textos = (await submenu.allTextContents()).map((t) => t.trim());
   const vistos = textos.filter((t) => ORDEN.includes(t));
 
-  // El admin ve al menos la tanqueta. «Precios», «Cisternas», «Tanques», «Histórico», «Auditoría» y «Bitácora» ya
+  // El admin ve al menos la urea. «Precios», «Cisternas», «Tanques», «Tanquetas», «Histórico», «Auditoría» y «Bitácora» ya
   // viven en «Gestión de operaciones». «Proveedores» NO: el tenant e2e tiene el
   // módulo Gestión de proveedores y, con él, los proveedores se manejan allá (ver proveedoresEnEcosistema.ts).
   expect(vistos, `sobra Tanques en ${textos.join(" | ")}`).not.toContain("Tanques");
-  for (const base of ["Tanquetas"]) {
+  expect(vistos, `sobra Tanquetas en ${textos.join(" | ")}`).not.toContain("Tanquetas");
+  for (const base of ["Urea"]) {
     expect(vistos, `falta ${base} en ${textos.join(" | ")}`).toContain(base);
   }
   expect(vistos, `sobra Proveedores en ${textos.join(" | ")}`).not.toContain("Proveedores");

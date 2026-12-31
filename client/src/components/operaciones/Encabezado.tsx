@@ -9,18 +9,25 @@ export default function Encabezado({
   titulo,
   detalle,
   accion,
+  detalleAngosto = false,
 }: {
   ruta: string;
   titulo: string;
   detalle?: string;
   accion?: ReactNode;
+  /** Con una explicación larga: la parte en dos líneas y la acción se queda a la derecha. */
+  detalleAngosto?: boolean;
 }) {
   return (
     <header className="flex flex-wrap items-end justify-between gap-4">
       <div>
         <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">{ruta}</p>
         <h1 className="mt-1 text-2xl font-bold text-slate-900">{titulo}</h1>
-        {detalle && <p className="mt-1 text-sm text-slate-500">{detalle}</p>}
+        {detalle && (
+          <p className={`mt-1 text-sm text-slate-500 ${detalleAngosto ? "max-w-3xl" : ""}`}>
+            {detalle}
+          </p>
+        )}
       </div>
       {accion}
     </header>

@@ -218,6 +218,7 @@ export const ECOSISTEMAS = [
       "combustible:cisternas",
       // «combustible» a secas es la pestaña «Tanques».
       "combustible",
+      "combustible:tanquetas",
     ],
 
     novedad: "gestion-operaciones-2026-12",
