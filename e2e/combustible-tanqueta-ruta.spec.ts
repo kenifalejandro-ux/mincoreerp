@@ -9,6 +9,7 @@ import { test, expect } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
+import { abrirTanquesDelErp } from "./fixtures/tanques";
 
 test("tanqueta: previsión desde el tanque y carga en ruta", async ({ page }) => {
   // Cuatro formularios seguidos: los 30 s por defecto no alcanzan.
@@ -53,6 +54,7 @@ test("tanqueta: previsión desde el tanque y carga en ruta", async ({ page }) =>
   expect(equipo.status()).toBe(201);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
+  await abrirTanquesDelErp(page);
 
   // ── 3c: previsión desde el tanque a la tanqueta ────────────────────────
   await page.getByRole("button", { name: "Registrar despacho" }).first().click();

@@ -10,6 +10,7 @@ import { test, expect } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
+import { abrirTanquesDelErp } from "./fixtures/tanques";
 
 test("tanqueta: se asigna a una unidad desde la pestaña y se recibe de vuelta", async ({
   page,
@@ -225,6 +226,7 @@ test("tanqueta: llenarla sin unidad no pide vale (con unidad sí) y funciona sin
   expect(equipo.status()).toBe(201);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
+  await abrirTanquesDelErp(page);
 
   const abrirYLlenar = async (codigoTanqueta: string) => {
     await page.getByRole("button", { name: "Registrar despacho" }).first().click();

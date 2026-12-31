@@ -6,6 +6,7 @@
 // Las pantallas de Flota, Viajes y Combustible se suman una por una y hasta entonces siguen en el menú del ERP.
 // Se reutilizan tal cual: aquí solo cambian el encabezado y el menú.
 import {
+  Fuel,
   History,
   LayoutGrid,
   LogOut,
@@ -34,7 +35,7 @@ import { useBarraLima } from "../comunes/useBarraLima";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 import HistoricoCliente from "../HistoricoCliente";
 
-// Precios, Cisternas, Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga al abrirlas.
+// Precios, Cisternas, Tanques, Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga al abrirlas.
 const CombustiblePanel = lazy(() => import("../combustible/CombustiblePanel"));
 
 /** El menú, agrupado como en la maqueta. `novedad` enciende la etiqueta «Nuevo» de lo recién trasladado. */
@@ -53,6 +54,7 @@ const MENU: {
         Icono: Truck,
         novedad: "operaciones-cisternas-2026-12",
       },
+      { seccion: "tanques", label: "Tanques", Icono: Fuel, novedad: "operaciones-tanques-2026-12" },
       {
         seccion: "historico",
         label: "Histórico",
@@ -202,6 +204,8 @@ export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => voi
 
       <aside
         aria-label="Menú de Gestión de operaciones"
+        // Las ventanas de Combustible se abren a la derecha de este menú, no debajo (ver VentanaFlotante).
+        data-menu-lateral
         className={`fixed top-16 bottom-0 left-0 z-50 w-64 overflow-y-auto bg-[#192526] border-l-[3px] border-[#BADC1E] flex flex-col transition-transform duration-300 lg:translate-x-0 ${
           menuAbierto ? "translate-x-0" : "-translate-x-full"
         }`}
@@ -311,11 +315,16 @@ export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => voi
           {visible === "historico" && <HistoricoCliente enOperaciones />}
           {(visible === "precios" ||
             visible === "cisternas" ||
+            visible === "tanques" ||
             visible === "auditoria" ||
             visible === "bitacora") && (
             // Cada una es una sección del panel de Combustible, que pinta su propio encabezado.
             <Suspense fallback={<p className="text-sm text-slate-500">Cargando…</p>}>
-              <CombustiblePanel pestanaInicial={visible} sinEncabezado />
+              <CombustiblePanel
+                pestanaInicial={visible}
+                sinEncabezado
+                onVerCisternas={() => mostrar("cisternas")}
+              />
             </Suspense>
           )}
         </div>

@@ -5,11 +5,12 @@
 export const PREFIJO_DE_RUTA = "/operaciones";
 
 export type SeccionDeRuta =
-  "centro" | "cisternas" | "historico" | "auditoria" | "bitacora" | "precios";
+  "centro" | "cisternas" | "tanques" | "historico" | "auditoria" | "bitacora" | "precios";
 
 const SLUG_DE_SECCION: Record<SeccionDeRuta, string> = {
   centro: "",
   cisternas: "cisternas",
+  tanques: "tanques",
   historico: "historico",
   auditoria: "auditoria",
   bitacora: "bitacora",
@@ -19,6 +20,7 @@ const SLUG_DE_SECCION: Record<SeccionDeRuta, string> = {
 const ETIQUETA_DE_SECCION: Record<SeccionDeRuta, string> = {
   centro: "Centro de operaciones",
   cisternas: "Cisternas",
+  tanques: "Tanques",
   historico: "Histórico",
   auditoria: "Auditoría",
   bitacora: "Bitácora",

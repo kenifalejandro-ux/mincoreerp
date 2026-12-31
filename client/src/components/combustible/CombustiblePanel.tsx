@@ -50,6 +50,7 @@ import { BotonValesFaltantes, PanelValesFaltantes } from "./AvisoValesFaltantes"
 import type { SerieTalonario } from "./valesFaltantesLogica";
 import TalonariosModal from "./TalonariosModal";
 import { VentanaPrecintos, CamposPrecintoVarilla, CamposPrecintoRecepcion } from "./Precintos";
+import TanquesVistaOperaciones from "./TanquesVistaOperaciones";
 import { usePuntosPrecinto, puntosAVerificar, type PrecintoVisto } from "./precintosDatos";
 import VentanaSurtidores from "./Surtidores";
 import PreciosPagina from "./PreciosPagina";
@@ -1478,11 +1479,14 @@ export interface CombustiblePanelProps {
   /** La pantalla va dentro de un ecosistema que ya pone su encabezado: acá no se repiten el título del
    *  panel, el de la sección ni el margen de la página. */
   sinEncabezado?: boolean;
+  /** En «Gestión de operaciones», el «Ver» del aviso de cisternas cambia de pantalla sin salir. */
+  onVerCisternas?: () => void;
 }
 
 export default function CombustiblePanel({
   pestanaInicial,
   sinEncabezado = false,
+  onVerCisternas = () => {},
 }: CombustiblePanelProps = {}) {
   const { usuario } = useAuth();
   const esAdmin = usuario?.rol === "admin";
@@ -3690,6 +3694,494 @@ export default function CombustiblePanel({
     usuario?.permisosPestanas?.["combustible:urea:precios"] ??
     (esAdmin || usuario?.rol === "operador");
 
+  // El historial de lecturas y el kardex: van en su ventana o, en Operaciones, dentro del detalle del tanque.
+  const contenidoLecturas = tanqueHistorial && (
+    <>
+      <BarraDePeriodo
+        idBase="lecturas"
+        desde={lecturasDesde}
+        hasta={lecturasHasta}
+        onCambiarDesde={setLecturasDesde}
+        onCambiarHasta={setLecturasHasta}
+        onVerPeriodo={() => cargarLecturas(tanqueHistorial.id, lecturasDesde, lecturasHasta)}
+        onLimpiar={() => {
+          setLecturasDesde("");
+          setLecturasHasta("");
+          cargarLecturas(tanqueHistorial.id, "", "");
+        }}
+        cargando={cargandoLecturas}
+        error={errorLecturas}
+        mostrados={lecturas.length}
+        total={lecturasTotal}
+        queSeCuenta="lecturas"
+      />
+
+      <div className="flex-1 min-h-0 overflow-y-auto p-6">
+        {cargandoLecturas ? (
+          <p className="text-center text-slate-500 py-8">Cargando historial...</p>
+        ) : lecturas.length === 0 ? (
+          <p className="text-center text-slate-500 py-8">
+            Este tanque todavía no tiene lecturas registradas.
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-max text-left border-collapse">
+              <thead className="bg-slate-50">
+                <tr>
+                  <th className="p-3 text-xs font-bold text-slate-400 uppercase tracking-widest">
+                    Fecha de la lectura
+                  </th>
+                  <th className="p-3 text-xs font-bold text-slate-400 uppercase tracking-widest text-right">
+                    Nivel
+                  </th>
+                  <th className="p-3 text-xs font-bold text-slate-400 uppercase tracking-widest text-right">
+                    Variación
+                  </th>
+                  <th className="p-3 text-xs font-bold text-slate-400 uppercase tracking-widest text-right">
+                    Acciones
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {lecturas.map((l) => {
+                  const anulada = l.anulada_en !== null;
+                  const variacion = variacionPorLectura.get(l.id) ?? null;
+                  return (
+                    <tr key={l.id} className="hover:bg-slate-50/50 transition-colors">
+                      <td className="p-3 text-sm text-slate-600">
+                        <span className={anulada ? "line-through text-slate-400" : ""}>
+                          {formatearFecha(l.leido_en)}
+                        </span>
+                        {l.origen !== "manual" && (
+                          <span className="ml-2 text-xs text-slate-400">({l.origen})</span>
+                        )}
+                        {/* Quién tomó la medición. Va SIEMPRE visible,
+                                incluso en las anuladas: si una lectura
+                                resultó estar mal, quién la cargó es parte
+                                de lo que hay que poder ver. */}
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {l.registrada_por_nombre
+                            ? `Registró: ${l.registrada_por_nombre}`
+                            : "Registró: —"}
+                        </p>
+                        {(l.totalizadores ?? []).length > 1
+                          ? l.totalizadores!.map((t) => (
+                              <p key={t.surtidor_id} className="text-xs text-slate-500 mt-0.5">
+                                {t.surtidor}: {Number(t.valor).toLocaleString("es-PE")}
+                              </p>
+                            ))
+                          : l.totalizador_lectura !== null && (
+                              <p className="text-xs text-slate-500 mt-0.5">
+                                Totalizador: {Number(l.totalizador_lectura).toLocaleString("es-PE")}
+                              </p>
+                            )}
+                        {anulada && (
+                          <p className="text-xs text-amber-700 mt-0.5">
+                            Anulada: {l.motivo_anulacion}
+                            {l.anulada_por_nombre && ` — ${l.anulada_por_nombre}`}
+                          </p>
+                        )}
+                      </td>
+                      <td
+                        className={`p-3 text-sm font-semibold text-right ${
+                          anulada ? "line-through text-slate-400" : "text-slate-800"
+                        }`}
+                      >
+                        {Number(l.nivel).toLocaleString("es-PE")} {tanqueHistorial.unidad}
+                      </td>
+                      <td className="p-3 text-sm text-right">
+                        {variacion === null ? (
+                          <span className="text-slate-300">—</span>
+                        ) : (
+                          <span
+                            className={
+                              variacion < 0
+                                ? "text-red-500 font-medium"
+                                : variacion > 0
+                                  ? "text-emerald-600 font-medium"
+                                  : "text-slate-400"
+                            }
+                          >
+                            {variacion > 0 ? "+" : ""}
+                            {variacion.toLocaleString("es-PE")} {tanqueHistorial.unidad}
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3 text-sm text-right">
+                        {permiteAccionTanque("anular_lectura_varilla") && !anulada && (
+                          <button
+                            onClick={() => {
+                              // El modal que pide el motivo se abre en la
+                              // página, no acá adentro: si este panel está
+                              // desprendido, hay que ir a buscar la
+                              // ventana principal o parece no pasar nada.
+                              enfocarPaginaPrincipal();
+                              setLecturaAAnular(l);
+                              setMotivoAnulacion("");
+                            }}
+                            className="px-2 py-1 text-xs text-slate-400 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-all"
+                            title="Anular esta lectura"
+                          >
+                            Anular
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+    </>
+  );
+  const contenidoKardex = modalKardexAbierto && (
+    <>
+      <div className="px-6 py-4 bg-slate-50 border-b flex flex-wrap items-end gap-3 shrink-0">
+        <div>
+          <label
+            htmlFor="kardex-desde"
+            className="block text-xs font-bold text-slate-700 uppercase mb-1"
+          >
+            Desde
+          </label>
+          <input
+            id="kardex-desde"
+            type="date"
+            className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs sm:text-sm"
+            value={kardexDesde}
+            onChange={(e) => setKardexDesde(e.target.value)}
+          />
+        </div>
+        <div>
+          <label
+            htmlFor="kardex-hasta"
+            className="block text-xs font-bold text-slate-700 uppercase mb-1"
+          >
+            Hasta
+          </label>
+          <input
+            id="kardex-hasta"
+            type="date"
+            className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs sm:text-sm"
+            value={kardexHasta}
+            onChange={(e) => setKardexHasta(e.target.value)}
+          />
+        </div>
+        <button
+          onClick={() => kardexTanqueId !== null && cargarKardex(kardexTanqueId)}
+          disabled={cargandoKardex}
+          className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 disabled:opacity-50"
+        >
+          {cargandoKardex ? "Armando..." : "Ver período"}
+        </button>
+        <button
+          onClick={() => descargarKardex("xlsx")}
+          disabled={descargandoKardex || !kardex || kardex.filas.length === 0}
+          className="flex items-center gap-2 px-4 py-2 border border-slate-300 text-slate-700 text-sm font-medium rounded-lg hover:bg-white disabled:opacity-40"
+          title="Planilla con dos hojas: el detalle y un resumen con totales que se recalculan"
+        >
+          <Download className="w-4 h-4 shrink-0" />
+          {descargandoKardex ? "Exportando..." : "Excel (.xlsx)"}
+        </button>
+        <button
+          onClick={() => descargarKardex("csv")}
+          disabled={descargandoKardex || !kardex || kardex.filas.length === 0}
+          className="px-4 py-2 border border-slate-300 text-slate-500 text-sm font-medium rounded-lg hover:bg-white disabled:opacity-40"
+          title="Texto plano separado por comas, para pegar en otro sistema"
+        >
+          CSV
+        </button>
+        {errorKardex && <span className="text-xs font-semibold text-red-600">{errorKardex}</span>}
+
+        {/* El cierre del período: lo que un auditor copia al informe. */}
+        {kardex && (
+          <div className="flex flex-wrap gap-4 ml-auto text-sm">
+            <span className="text-slate-500">
+              Entradas <strong className="text-slate-900">{kardex.resumen.entradas}</strong>
+            </span>
+            <span className="text-slate-500">
+              Salidas <strong className="text-slate-900">{kardex.resumen.salidas}</strong>
+            </span>
+            <span className="text-slate-500">
+              Mediciones <strong className="text-slate-900">{kardex.resumen.mediciones}</strong>
+            </span>
+            <span
+              className={
+                kardex.resumen.descuadre_final === null
+                  ? "text-slate-400"
+                  : kardex.resumen.descuadre_final < 0
+                    ? "text-red-600 font-bold"
+                    : kardex.resumen.descuadre_final > 0
+                      ? "text-amber-600 font-bold"
+                      : "text-emerald-600 font-bold"
+              }
+            >
+              {kardex.resumen.descuadre_final === null
+                ? "Sin varilla en el período"
+                : `Descuadre ${kardex.resumen.descuadre_final} ${kardex.tanque.unidad}`}
+            </span>
+            {valesKardex && (
+              <BotonValesFaltantes
+                series={valesKardex}
+                abierto={valesKardexAbierto}
+                onAlternar={() => setValesKardexAbierto((a) => !a)}
+              />
+            )}
+          </div>
+        )}
+      </div>
+      {valesKardex && valesKardexAbierto && <PanelValesFaltantes series={valesKardex} />}
+
+      {/* `px-6 pb-6` y no `p-6`: el padding SUPERIOR scrollea junto
+              con el contenido, así que dejaba una franja de 24px por encima
+              del encabezado fijo en la que se veían desfilar las filas.
+              Sin ese padding, el encabezado se pega al borde de verdad. */}
+      <div className="flex-1 min-h-0 overflow-auto px-6 pb-6">
+        {cargandoKardex ? (
+          <p className="text-slate-400 text-center py-8">Armando el kardex...</p>
+        ) : !kardex || kardex.filas.length === 0 ? (
+          <p className="text-slate-400 text-center py-8">Sin movimientos en este período.</p>
+        ) : (
+          <table className="w-full min-w-max text-sm border-collapse">
+            {/* El encabezado queda fijo al scrollear: el kardex se lee
+                    comparando "saldo teórico" contra "medido" columna por
+                    columna, y a la fila treinta ya nadie se acuerda de cuál
+                    era cuál.
+
+                    El `sticky` va en los <th> y no en el <thead> porque la
+                    tabla es `border-collapse`, y ahí el navegador pinta los
+                    bordes a nivel de tabla: el `border-b` del <tr>
+                    desaparecía apenas el encabezado se despegaba. Por eso la
+                    línea de abajo es una sombra INTERIOR de la celda, que sí
+                    viaja con ella. El fondo opaco es lo que hace que las
+                    filas pasen por detrás en vez de encimarse. */}
+            <thead>
+              <tr
+                className={`text-left text-xs font-bold text-slate-700 uppercase [&>th]:sticky [&>th]:top-0 [&>th]:z-10 ${sinEncabezado ? "[&>th]:bg-slate-50 [&>th]:shadow-[inset_0_-1px_0_#e2e8f0]" : "[&>th]:bg-[#192526] [&>th]:shadow-[inset_0_-1px_0_#2a2e37]"}`}
+              >
+                <th className="p-2">Fecha</th>
+                <th className="p-2">Movimiento</th>
+                <th className="p-2">Documento</th>
+                <th className="p-2 text-right">Entrada</th>
+                <th className="p-2 text-right">Salida</th>
+                <th className="p-2 text-right">Saldo teórico</th>
+                <th className="p-2 text-right">Medido</th>
+                {kardexConTotalizador && (
+                  <th
+                    className="p-2 text-right"
+                    title="El contador acumulativo del surtidor en ese vale o varilla"
+                  >
+                    Totalizador
+                  </th>
+                )}
+                <th
+                  className="p-2 text-right"
+                  title="Contra la varilla anterior: ubica CUÁNDO pasó"
+                >
+                  Dif. tramo
+                </th>
+                <th
+                  className="p-2 text-right"
+                  title="Contra el inicio del período: CUÁNTO falta en total"
+                >
+                  Dif. acumulada
+                </th>
+                <th className="p-2">Quién</th>
+              </tr>
+            </thead>
+            <tbody>
+              {kardex.saldo_inicial !== null && (
+                <tr className="border-b bg-slate-50 text-slate-500">
+                  <td className="p-2 italic" colSpan={5}>
+                    Saldo al inicio del período (última varilla anterior)
+                  </td>
+                  <td className="p-2 text-right font-bold">{kardex.saldo_inicial}</td>
+                  <td className="p-2" colSpan={kardexConTotalizador ? 5 : 4}></td>
+                </tr>
+              )}
+              {kardex.filas.map((f) => {
+                const etiqueta =
+                  f.tipo === "recepcion"
+                    ? "Recepción"
+                    : f.tipo === "despacho"
+                      ? "Despacho"
+                      : f.tipo === "traspaso_tanqueta"
+                        ? "Traspaso a tanqueta"
+                        : f.tipo === "cisterna_al_tanque"
+                          ? "Cisterna al tanque"
+                          : f.tipo === "retorno_tanqueta"
+                            ? "Retorno de tanqueta"
+                            : f.tipo === "precinto"
+                              ? "Precinto"
+                              : "Varilla";
+                return (
+                  <tr
+                    key={`${f.tipo}-${f.referencia_id}`}
+                    className={`border-b ${f.anulada ? "text-slate-400 line-through bg-slate-50/60" : ""}`}
+                  >
+                    <td className="p-2 whitespace-nowrap">
+                      {new Date(f.ocurrido_en).toLocaleString("es-PE", {
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "2-digit",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </td>
+                    <td className="p-2">
+                      {etiqueta}
+                      {f.historico && !f.anulada && (
+                        <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-500">
+                          consumo histórico
+                        </span>
+                      )}
+                      {f.detalle && <span className="text-slate-400 text-xs"> · {f.detalle}</span>}
+                      {/* El motivo va SIN tachar: es lo único que
+                                distingue un error de tipeo de un borrado
+                                conveniente, así que tiene que leerse. */}
+                      {f.anulada && f.motivo_anulacion && (
+                        <span className="block text-[11px] text-red-500 no-underline">
+                          Anulado: {f.motivo_anulacion}
+                        </span>
+                      )}
+                    </td>
+                    <td className="p-2 font-mono text-xs">{f.documento ?? "—"}</td>
+                    <td className="p-2 text-right text-emerald-700">
+                      {f.entrada > 0 ? f.entrada : ""}
+                    </td>
+                    <td className="p-2 text-right text-slate-700">
+                      {f.salida > 0 ? f.salida : ""}
+                    </td>
+                    <td className="p-2 text-right font-semibold">{f.saldo_teorico ?? "—"}</td>
+                    <td className="p-2 text-right font-semibold">{f.nivel_medido ?? ""}</td>
+                    {kardexConTotalizador && (
+                      <td className="p-2 text-right">
+                        {f.totalizador ?? f.totalizador_texto ?? ""}
+                      </td>
+                    )}
+                    <td className="p-2 text-right">{f.dif_tramo === null ? "" : f.dif_tramo}</td>
+                    <td
+                      className={`p-2 text-right font-bold ${
+                        f.dif_acumulada === null
+                          ? ""
+                          : f.dif_acumulada < 0
+                            ? "text-red-600"
+                            : f.dif_acumulada > 0
+                              ? "text-amber-600"
+                              : "text-emerald-600"
+                      }`}
+                    >
+                      {f.dif_acumulada === null ? "" : f.dif_acumulada}
+                    </td>
+                    <td className="p-2 text-slate-500 text-xs">{f.usuario}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+
+        {kardex && kardex.resumen.historico && (
+          <p className="text-xs text-slate-600 mt-4">
+            Los movimientos marcados como consumo histórico son anteriores a la primera medición del
+            tanque: se muestran, pero ninguna varilla los contrasta y no mueven el saldo.
+          </p>
+        )}
+        {kardex && kardex.resumen.anulados > 0 && (
+          <p className="text-xs text-slate-600 mt-4">
+            Las filas tachadas están anuladas: se muestran porque son evidencia, pero no suman al
+            saldo.
+          </p>
+        )}
+      </div>
+    </>
+  );
+
+  const tanqueDeId = (id: number) => tanques.find((t) => t.id === id);
+  const conTanque = (id: number, accion: (t: Tanque) => unknown) => {
+    const t = tanqueDeId(id);
+    if (t) accion(t);
+  };
+  const vistaDeOperaciones = sinEncabezado && (
+    <TanquesVistaOperaciones
+      filas={tanquesVisibles.map((t) => ({
+        id: t.id,
+        codigo: t.codigo,
+        nombre: t.tanque_nombre,
+        ubicacion: t.ubicacion,
+        grifo: grifosInternos.hayVarios ? grifosInternos.nombreDeGrifo(t.grifo_interno_id) : null,
+        tipo: ETIQUETA_TIPO_COMBUSTIBLE[t.tipo_combustible],
+        punto: ETIQUETA_TIPO_PUNTO[t.tipo_punto],
+        minimo: Number(t.nivel_minimo),
+        unidad: t.unidad,
+        nivel: t.nivel_actual === null ? null : Number(t.nivel_actual),
+        capacidad: Number(t.capacidad_total),
+        porcentaje: t.porcentaje,
+        ultimaLectura: t.fecha_actualizacion
+          ? new Date(t.fecha_actualizacion).toLocaleString("es-PE", {
+              day: "2-digit",
+              month: "2-digit",
+              year: "numeric",
+              hour: "2-digit",
+              minute: "2-digit",
+              hourCycle: "h23",
+            })
+          : null,
+        activo: t.activo,
+        vigilancia: vigilanciaDe(t),
+        usaPrecintos: t.usa_precintos,
+      }))}
+      hayTanques={tanques.length > 0}
+      grifos={grifosInternos.hayVarios ? grifosInternos.grifosActivos : []}
+      filtroGrifo={filtroGrifo}
+      onFiltroGrifo={setFiltroGrifo}
+      puede={permiteTanque}
+      puedeAccion={permiteAccionTanque}
+      importando={importacion.cargando}
+      onImportar={importacion.handleFile}
+      onHistorialDespachos={() => abrirModalHistorialDespachos("tanque_propio")}
+      talonariosNuevo={novedadVigente(undefined, undefined, NOVEDAD_TALONARIOS)}
+      onTalonarios={() => {
+        marcarNovedadVista(Date.now(), undefined, NOVEDAD_TALONARIOS);
+        setTalonariosAbierto(true);
+      }}
+      onHistorialCompras={() => abrirModalHistorialDespachos("compra_externa")}
+      onAlertas={abrirModalAlertas}
+      onSurtidores={() => setVentanaSurtidores(true)}
+      onDespacho={abrirModalDespacho}
+      onNuevo={abrirModalNuevo}
+      cisternasPorRepartir={puedeDespachar && verCisternas ? cisternasConSaldo.length : 0}
+      onVerCisternas={onVerCisternas}
+      mensaje={mensajeExito}
+      onCerrarMensaje={() => setMensajeExito(null)}
+      errorDeImportacion={importacion.error}
+      onCerrarError={importacion.limpiarMensajes}
+      onLectura={(id) => conTanque(id, abrirModalLectura)}
+      onEditar={(id) => conTanque(id, abrirModalEditar)}
+      onDesactivar={(id) => conTanque(id, handleDesactivar)}
+      onPestania={(id, pestania) => {
+        if (pestania === "kardex") void abrirModalKardex(id);
+        if (pestania === "lecturas") conTanque(id, abrirModalHistorial);
+      }}
+      onCerrarPanel={() => {
+        setModalKardexAbierto(false);
+        setTanqueHistorial(null);
+      }}
+      dibujo={(id) => {
+        const t = tanqueDeId(id);
+        return t ? <TanqueVisual tanques={[t]} /> : null;
+      }}
+      kardex={contenidoKardex}
+      lecturas={contenidoLecturas}
+      precintos={(id) => {
+        const t = tanqueDeId(id);
+        return t ? <VentanaPrecintos enPanel tanque={t} onCerrar={() => {}} /> : null;
+      }}
+    />
+  );
+
   return (
     <div className={`${sinEncabezado ? "" : "p-2 sm:p-4 lg:p-8"} animate-in fade-in duration-500`}>
       {/* Urea tiene su propio encabezado con su barra de herramientas
@@ -3720,7 +4212,7 @@ export default function CombustiblePanel({
           </p>
         </div>
 
-        {pestanaCombustible === "tanques" && (
+        {pestanaCombustible === "tanques" && !sinEncabezado && (
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
             {permiteTanque("importar_excel") && (
               <label
@@ -3848,7 +4340,7 @@ export default function CombustiblePanel({
           </div>
         </div>
       )}
-      {!esTanquetero && pestanaCombustible === "tanques" && importacion.error && (
+      {!sinEncabezado && !esTanquetero && pestanaCombustible === "tanques" && importacion.error && (
         <div className="mb-6 bg-red-50 border border-red-200 rounded-lg p-4 flex items-start gap-3">
           <p className="text-sm text-red-900 font-light flex-1">{importacion.error}</p>
           <button
@@ -3860,16 +4352,20 @@ export default function CombustiblePanel({
           </button>
         </div>
       )}
-      {!esTanquetero && pestanaCombustible === "tanques" && puedeDespachar && verCisternas && (
-        <AvisoCisternas
-          cantidad={cisternasConSaldo.length}
-          onVer={() =>
-            window.dispatchEvent(
-              new CustomEvent("mincore:ir-a-pestana", { detail: "combustible:cisternas" })
-            )
-          }
-        />
-      )}
+      {!sinEncabezado &&
+        !esTanquetero &&
+        pestanaCombustible === "tanques" &&
+        puedeDespachar &&
+        verCisternas && (
+          <AvisoCisternas
+            cantidad={cisternasConSaldo.length}
+            onVer={() =>
+              window.dispatchEvent(
+                new CustomEvent("mincore:ir-a-pestana", { detail: "combustible:cisternas" })
+              )
+            }
+          />
+        )}
       {pestanaCombustible === "cisternas" && verCisternas && (
         <CisternasPestana
           cisternas={cisternasLista}
@@ -3905,7 +4401,7 @@ export default function CombustiblePanel({
       )}
       {/* También al conductor: es la única confirmación de su "Carga desde
           tanqueta" (con señal, o "guardado en este equipo" sin ella). */}
-      {(pestanaCombustible === "tanques" ||
+      {((pestanaCombustible === "tanques" && !sinEncabezado) ||
         pestanaCombustible === "cisternas" ||
         pestanaCombustible === "despacho_grifo") &&
         mensajeExito && (
@@ -3921,7 +4417,9 @@ export default function CombustiblePanel({
           </div>
         )}
       {/**AGREGAR MAS COLUMNAS  */}{" "}
-      {!esTanquetero &&
+      {!esTanquetero && pestanaCombustible === "tanques" && sinEncabezado && vistaDeOperaciones}
+      {!sinEncabezado &&
+        !esTanquetero &&
         pestanaCombustible === "tanques" &&
         (tanques.length === 0 ? (
           <div className="bg-slate-50 border border-dashed rounded-xl p-10 text-center text-slate-500">
@@ -4844,7 +5342,7 @@ export default function CombustiblePanel({
           contra el historial de despachos es exactamente la comparación que
           hace un auditor). Ver components/comunes/VentanaFlotante.tsx. */}
       {/* Panel: historial de lecturas (solo lectura) */}
-      {tanqueHistorial && (
+      {!sinEncabezado && tanqueHistorial && (
         <VentanaFlotante
           id="combustible-historial-lecturas"
           titulo={`Historial — ${tanqueHistorial.tanque_nombre}`}
@@ -4853,150 +5351,16 @@ export default function CombustiblePanel({
           anchoInicial={720}
           altoInicial={600}
         >
-          <BarraDePeriodo
-            idBase="lecturas"
-            desde={lecturasDesde}
-            hasta={lecturasHasta}
-            onCambiarDesde={setLecturasDesde}
-            onCambiarHasta={setLecturasHasta}
-            onVerPeriodo={() => cargarLecturas(tanqueHistorial.id, lecturasDesde, lecturasHasta)}
-            onLimpiar={() => {
-              setLecturasDesde("");
-              setLecturasHasta("");
-              cargarLecturas(tanqueHistorial.id, "", "");
-            }}
-            cargando={cargandoLecturas}
-            error={errorLecturas}
-            mostrados={lecturas.length}
-            total={lecturasTotal}
-            queSeCuenta="lecturas"
-          />
-
-          <div className="flex-1 min-h-0 overflow-y-auto p-6">
-            {cargandoLecturas ? (
-              <p className="text-center text-slate-500 py-8">Cargando historial...</p>
-            ) : lecturas.length === 0 ? (
-              <p className="text-center text-slate-500 py-8">
-                Este tanque todavía no tiene lecturas registradas.
-              </p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-max text-left border-collapse">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="p-3 text-xs font-bold text-slate-400 uppercase tracking-widest">
-                        Fecha de la lectura
-                      </th>
-                      <th className="p-3 text-xs font-bold text-slate-400 uppercase tracking-widest text-right">
-                        Nivel
-                      </th>
-                      <th className="p-3 text-xs font-bold text-slate-400 uppercase tracking-widest text-right">
-                        Variación
-                      </th>
-                      <th className="p-3 text-xs font-bold text-slate-400 uppercase tracking-widest text-right">
-                        Acciones
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {lecturas.map((l) => {
-                      const anulada = l.anulada_en !== null;
-                      const variacion = variacionPorLectura.get(l.id) ?? null;
-                      return (
-                        <tr key={l.id} className="hover:bg-slate-50/50 transition-colors">
-                          <td className="p-3 text-sm text-slate-600">
-                            <span className={anulada ? "line-through text-slate-400" : ""}>
-                              {formatearFecha(l.leido_en)}
-                            </span>
-                            {l.origen !== "manual" && (
-                              <span className="ml-2 text-xs text-slate-400">({l.origen})</span>
-                            )}
-                            {/* Quién tomó la medición. Va SIEMPRE visible,
-                                incluso en las anuladas: si una lectura
-                                resultó estar mal, quién la cargó es parte
-                                de lo que hay que poder ver. */}
-                            <p className="text-xs text-slate-500 mt-0.5">
-                              {l.registrada_por_nombre
-                                ? `Registró: ${l.registrada_por_nombre}`
-                                : "Registró: —"}
-                            </p>
-                            {(l.totalizadores ?? []).length > 1
-                              ? l.totalizadores!.map((t) => (
-                                  <p key={t.surtidor_id} className="text-xs text-slate-500 mt-0.5">
-                                    {t.surtidor}: {Number(t.valor).toLocaleString("es-PE")}
-                                  </p>
-                                ))
-                              : l.totalizador_lectura !== null && (
-                                  <p className="text-xs text-slate-500 mt-0.5">
-                                    Totalizador:{" "}
-                                    {Number(l.totalizador_lectura).toLocaleString("es-PE")}
-                                  </p>
-                                )}
-                            {anulada && (
-                              <p className="text-xs text-amber-700 mt-0.5">
-                                Anulada: {l.motivo_anulacion}
-                                {l.anulada_por_nombre && ` — ${l.anulada_por_nombre}`}
-                              </p>
-                            )}
-                          </td>
-                          <td
-                            className={`p-3 text-sm font-semibold text-right ${
-                              anulada ? "line-through text-slate-400" : "text-slate-800"
-                            }`}
-                          >
-                            {Number(l.nivel).toLocaleString("es-PE")} {tanqueHistorial.unidad}
-                          </td>
-                          <td className="p-3 text-sm text-right">
-                            {variacion === null ? (
-                              <span className="text-slate-300">—</span>
-                            ) : (
-                              <span
-                                className={
-                                  variacion < 0
-                                    ? "text-red-500 font-medium"
-                                    : variacion > 0
-                                      ? "text-emerald-600 font-medium"
-                                      : "text-slate-400"
-                                }
-                              >
-                                {variacion > 0 ? "+" : ""}
-                                {variacion.toLocaleString("es-PE")} {tanqueHistorial.unidad}
-                              </span>
-                            )}
-                          </td>
-                          <td className="p-3 text-sm text-right">
-                            {permiteAccionTanque("anular_lectura_varilla") && !anulada && (
-                              <button
-                                onClick={() => {
-                                  // El modal que pide el motivo se abre en la
-                                  // página, no acá adentro: si este panel está
-                                  // desprendido, hay que ir a buscar la
-                                  // ventana principal o parece no pasar nada.
-                                  enfocarPaginaPrincipal();
-                                  setLecturaAAnular(l);
-                                  setMotivoAnulacion("");
-                                }}
-                                className="px-2 py-1 text-xs text-slate-400 hover:text-amber-700 hover:bg-amber-50 rounded-lg transition-all"
-                                title="Anular esta lectura"
-                              >
-                                Anular
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+          {contenidoLecturas}
         </VentanaFlotante>
       )}
       {/* Modal: anular lectura (motivo obligatorio) -- se monta por encima
           del historial, que queda abierto detrás. */}
       {lecturaAAnular && tanqueHistorial && (
-        <div className="fixed inset-0 bg-[#0D1719]/90 backdrop-blur-sm flex justify-center items-center z-[60] p-4">
+        <div
+          {...(sinEncabezado && { role: "dialog", "aria-label": "Anular la lectura" })}
+          className="fixed inset-0 bg-[#0D1719]/90 backdrop-blur-sm flex justify-center items-center z-[60] p-4"
+        >
           <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl">
             <div className="p-6 border-b flex justify-between items-center">
               <h3 className="text-xl font-bold">Anular lectura</h3>
@@ -6315,7 +6679,7 @@ export default function CombustiblePanel({
           La columna que importa es la última: el saldo teórico NO se corrige
           con la varilla, así que la diferencia ARRASTRA. Un faltante de 50 L
           por medición es invisible; los 1.000 L del final no. */}
-      {modalKardexAbierto && (
+      {!sinEncabezado && modalKardexAbierto && (
         <VentanaFlotante
           id="combustible-kardex"
           titulo={`Kardex${kardex ? ` — ${kardex.tanque.codigo}` : ""}`}
@@ -6324,268 +6688,7 @@ export default function CombustiblePanel({
           anchoInicial={1120}
           altoInicial={660}
         >
-          <div className="px-6 py-4 bg-slate-50 border-b flex flex-wrap items-end gap-3 shrink-0">
-            <div>
-              <label
-                htmlFor="kardex-desde"
-                className="block text-xs font-bold text-slate-700 uppercase mb-1"
-              >
-                Desde
-              </label>
-              <input
-                id="kardex-desde"
-                type="date"
-                className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs sm:text-sm"
-                value={kardexDesde}
-                onChange={(e) => setKardexDesde(e.target.value)}
-              />
-            </div>
-            <div>
-              <label
-                htmlFor="kardex-hasta"
-                className="block text-xs font-bold text-slate-700 uppercase mb-1"
-              >
-                Hasta
-              </label>
-              <input
-                id="kardex-hasta"
-                type="date"
-                className="border border-slate-200 rounded-lg px-2 py-1.5 text-xs sm:text-sm"
-                value={kardexHasta}
-                onChange={(e) => setKardexHasta(e.target.value)}
-              />
-            </div>
-            <button
-              onClick={() => kardexTanqueId !== null && cargarKardex(kardexTanqueId)}
-              disabled={cargandoKardex}
-              className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 disabled:opacity-50"
-            >
-              {cargandoKardex ? "Armando..." : "Ver período"}
-            </button>
-            <button
-              onClick={() => descargarKardex("xlsx")}
-              disabled={descargandoKardex || !kardex || kardex.filas.length === 0}
-              className="flex items-center gap-2 px-4 py-2 border border-slate-300 text-slate-700 text-sm font-medium rounded-lg hover:bg-white disabled:opacity-40"
-              title="Planilla con dos hojas: el detalle y un resumen con totales que se recalculan"
-            >
-              <Download className="w-4 h-4 shrink-0" />
-              {descargandoKardex ? "Exportando..." : "Excel (.xlsx)"}
-            </button>
-            <button
-              onClick={() => descargarKardex("csv")}
-              disabled={descargandoKardex || !kardex || kardex.filas.length === 0}
-              className="px-4 py-2 border border-slate-300 text-slate-500 text-sm font-medium rounded-lg hover:bg-white disabled:opacity-40"
-              title="Texto plano separado por comas, para pegar en otro sistema"
-            >
-              CSV
-            </button>
-            {errorKardex && (
-              <span className="text-xs font-semibold text-red-600">{errorKardex}</span>
-            )}
-
-            {/* El cierre del período: lo que un auditor copia al informe. */}
-            {kardex && (
-              <div className="flex flex-wrap gap-4 ml-auto text-sm">
-                <span className="text-slate-500">
-                  Entradas <strong className="text-slate-900">{kardex.resumen.entradas}</strong>
-                </span>
-                <span className="text-slate-500">
-                  Salidas <strong className="text-slate-900">{kardex.resumen.salidas}</strong>
-                </span>
-                <span className="text-slate-500">
-                  Mediciones <strong className="text-slate-900">{kardex.resumen.mediciones}</strong>
-                </span>
-                <span
-                  className={
-                    kardex.resumen.descuadre_final === null
-                      ? "text-slate-400"
-                      : kardex.resumen.descuadre_final < 0
-                        ? "text-red-600 font-bold"
-                        : kardex.resumen.descuadre_final > 0
-                          ? "text-amber-600 font-bold"
-                          : "text-emerald-600 font-bold"
-                  }
-                >
-                  {kardex.resumen.descuadre_final === null
-                    ? "Sin varilla en el período"
-                    : `Descuadre ${kardex.resumen.descuadre_final} ${kardex.tanque.unidad}`}
-                </span>
-                {valesKardex && (
-                  <BotonValesFaltantes
-                    series={valesKardex}
-                    abierto={valesKardexAbierto}
-                    onAlternar={() => setValesKardexAbierto((a) => !a)}
-                  />
-                )}
-              </div>
-            )}
-          </div>
-          {valesKardex && valesKardexAbierto && <PanelValesFaltantes series={valesKardex} />}
-
-          {/* `px-6 pb-6` y no `p-6`: el padding SUPERIOR scrollea junto
-              con el contenido, así que dejaba una franja de 24px por encima
-              del encabezado fijo en la que se veían desfilar las filas.
-              Sin ese padding, el encabezado se pega al borde de verdad. */}
-          <div className="flex-1 min-h-0 overflow-auto px-6 pb-6">
-            {cargandoKardex ? (
-              <p className="text-slate-400 text-center py-8">Armando el kardex...</p>
-            ) : !kardex || kardex.filas.length === 0 ? (
-              <p className="text-slate-400 text-center py-8">Sin movimientos en este período.</p>
-            ) : (
-              <table className="w-full min-w-max text-sm border-collapse">
-                {/* El encabezado queda fijo al scrollear: el kardex se lee
-                    comparando "saldo teórico" contra "medido" columna por
-                    columna, y a la fila treinta ya nadie se acuerda de cuál
-                    era cuál.
-
-                    El `sticky` va en los <th> y no en el <thead> porque la
-                    tabla es `border-collapse`, y ahí el navegador pinta los
-                    bordes a nivel de tabla: el `border-b` del <tr>
-                    desaparecía apenas el encabezado se despegaba. Por eso la
-                    línea de abajo es una sombra INTERIOR de la celda, que sí
-                    viaja con ella. El fondo opaco es lo que hace que las
-                    filas pasen por detrás en vez de encimarse. */}
-                <thead>
-                  <tr className="text-left text-xs font-bold text-slate-700 uppercase [&>th]:sticky [&>th]:top-0 [&>th]:z-10 [&>th]:bg-[#192526] [&>th]:shadow-[inset_0_-1px_0_#2a2e37]">
-                    <th className="p-2">Fecha</th>
-                    <th className="p-2">Movimiento</th>
-                    <th className="p-2">Documento</th>
-                    <th className="p-2 text-right">Entrada</th>
-                    <th className="p-2 text-right">Salida</th>
-                    <th className="p-2 text-right">Saldo teórico</th>
-                    <th className="p-2 text-right">Medido</th>
-                    {kardexConTotalizador && (
-                      <th
-                        className="p-2 text-right"
-                        title="El contador acumulativo del surtidor en ese vale o varilla"
-                      >
-                        Totalizador
-                      </th>
-                    )}
-                    <th
-                      className="p-2 text-right"
-                      title="Contra la varilla anterior: ubica CUÁNDO pasó"
-                    >
-                      Dif. tramo
-                    </th>
-                    <th
-                      className="p-2 text-right"
-                      title="Contra el inicio del período: CUÁNTO falta en total"
-                    >
-                      Dif. acumulada
-                    </th>
-                    <th className="p-2">Quién</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {kardex.saldo_inicial !== null && (
-                    <tr className="border-b bg-slate-50 text-slate-500">
-                      <td className="p-2 italic" colSpan={5}>
-                        Saldo al inicio del período (última varilla anterior)
-                      </td>
-                      <td className="p-2 text-right font-bold">{kardex.saldo_inicial}</td>
-                      <td className="p-2" colSpan={kardexConTotalizador ? 5 : 4}></td>
-                    </tr>
-                  )}
-                  {kardex.filas.map((f) => {
-                    const etiqueta =
-                      f.tipo === "recepcion"
-                        ? "Recepción"
-                        : f.tipo === "despacho"
-                          ? "Despacho"
-                          : f.tipo === "traspaso_tanqueta"
-                            ? "Traspaso a tanqueta"
-                            : f.tipo === "cisterna_al_tanque"
-                              ? "Cisterna al tanque"
-                              : f.tipo === "retorno_tanqueta"
-                                ? "Retorno de tanqueta"
-                                : f.tipo === "precinto"
-                                  ? "Precinto"
-                                  : "Varilla";
-                    return (
-                      <tr
-                        key={`${f.tipo}-${f.referencia_id}`}
-                        className={`border-b ${f.anulada ? "text-slate-400 line-through bg-slate-50/60" : ""}`}
-                      >
-                        <td className="p-2 whitespace-nowrap">
-                          {new Date(f.ocurrido_en).toLocaleString("es-PE", {
-                            day: "2-digit",
-                            month: "2-digit",
-                            year: "2-digit",
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          })}
-                        </td>
-                        <td className="p-2">
-                          {etiqueta}
-                          {f.historico && !f.anulada && (
-                            <span className="ml-1 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase text-slate-500">
-                              consumo histórico
-                            </span>
-                          )}
-                          {f.detalle && (
-                            <span className="text-slate-400 text-xs"> · {f.detalle}</span>
-                          )}
-                          {/* El motivo va SIN tachar: es lo único que
-                                distingue un error de tipeo de un borrado
-                                conveniente, así que tiene que leerse. */}
-                          {f.anulada && f.motivo_anulacion && (
-                            <span className="block text-[11px] text-red-500 no-underline">
-                              Anulado: {f.motivo_anulacion}
-                            </span>
-                          )}
-                        </td>
-                        <td className="p-2 font-mono text-xs">{f.documento ?? "—"}</td>
-                        <td className="p-2 text-right text-emerald-700">
-                          {f.entrada > 0 ? f.entrada : ""}
-                        </td>
-                        <td className="p-2 text-right text-slate-700">
-                          {f.salida > 0 ? f.salida : ""}
-                        </td>
-                        <td className="p-2 text-right font-semibold">{f.saldo_teorico ?? "—"}</td>
-                        <td className="p-2 text-right font-semibold">{f.nivel_medido ?? ""}</td>
-                        {kardexConTotalizador && (
-                          <td className="p-2 text-right">
-                            {f.totalizador ?? f.totalizador_texto ?? ""}
-                          </td>
-                        )}
-                        <td className="p-2 text-right">
-                          {f.dif_tramo === null ? "" : f.dif_tramo}
-                        </td>
-                        <td
-                          className={`p-2 text-right font-bold ${
-                            f.dif_acumulada === null
-                              ? ""
-                              : f.dif_acumulada < 0
-                                ? "text-red-600"
-                                : f.dif_acumulada > 0
-                                  ? "text-amber-600"
-                                  : "text-emerald-600"
-                          }`}
-                        >
-                          {f.dif_acumulada === null ? "" : f.dif_acumulada}
-                        </td>
-                        <td className="p-2 text-slate-500 text-xs">{f.usuario}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-
-            {kardex && kardex.resumen.historico && (
-              <p className="text-xs text-slate-600 mt-4">
-                Los movimientos marcados como consumo histórico son anteriores a la primera medición
-                del tanque: se muestran, pero ninguna varilla los contrasta y no mueven el saldo.
-              </p>
-            )}
-            {kardex && kardex.resumen.anulados > 0 && (
-              <p className="text-xs text-slate-600 mt-4">
-                Las filas tachadas están anuladas: se muestran porque son evidencia, pero no suman
-                al saldo.
-              </p>
-            )}
-          </div>
+          {contenidoKardex}
         </VentanaFlotante>
       )}
       {/* AUDITORÍA: los dos reportes que contestan lo que un auditor pregunta.

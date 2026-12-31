@@ -34,6 +34,16 @@ describe("puedeAbrirSeccion", () => {
     expect(puedeAbrirSeccion(oficina("grifero"), "cisternas")).toBe(false);
   });
 
+  it("Tanques: la oficina con Combustible, salvo que a la persona se los hayan quitado", () => {
+    for (const rol of ["admin", "operador", "lectura"]) {
+      expect(puedeAbrirSeccion(oficina(rol), "tanques"), rol).toBe(true);
+      const sinTanques = oficina(rol, { "combustible:tanques": false });
+      expect(puedeAbrirSeccion(sinTanques, "tanques"), rol).toBe(false);
+    }
+    // El grifero los sigue usando en el ERP, no aquí.
+    expect(puedeAbrirSeccion(oficina("grifero"), "tanques")).toBe(false);
+  });
+
   it("Auditoría: solo el administrador, salvo que se la hayan quitado", () => {
     expect(puedeAbrirSeccion(oficina("admin"), "auditoria")).toBe(true);
     const sinAuditoria = oficina("admin", { "combustible:auditoria": false });
@@ -77,6 +87,7 @@ describe("puedeAbrirSeccion", () => {
     expect(puedeAbrirSeccion(soloFlota, "centro")).toBe(true);
     expect(puedeAbrirSeccion(soloFlota, "historico")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "cisternas")).toBe(false);
+    expect(puedeAbrirSeccion(soloFlota, "tanques")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "auditoria")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "bitacora")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "precios")).toBe(false);
@@ -95,6 +106,7 @@ describe("direcciones", () => {
     for (const s of [
       "centro",
       "cisternas",
+      "tanques",
       "historico",
       "auditoria",
       "bitacora",

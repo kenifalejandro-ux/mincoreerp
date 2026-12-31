@@ -46,6 +46,7 @@ import {
   ecosistemaDeLaRuta,
   ecosistemaDeModulo,
   imagenesDeEcosistemas,
+  pestaniaTrasladada,
   moduloDeLaPestana,
   type DefinicionDeEcosistema,
 } from "./ecosistemas/ecosistemas";
@@ -262,6 +263,8 @@ function primeraPestania(usuario: UsuarioDeSesion): string {
   if (
     usuario?.rol === "operador" &&
     override("tanques") !== false &&
+    // Ya no aterriza en una pantalla que salió de su menú (vive en Gestión de operaciones).
+    !pestaniaTrasladada("combustible", usuario) &&
     (usuario.modulosPermitidos ?? []).includes("combustible")
   ) {
     return "combustible";

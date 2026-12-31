@@ -10,6 +10,7 @@ import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
+import { abrirTanquesDelErp } from "./fixtures/tanques";
 
 // JPEG de 1x1 píxel: válido para el navegador y para el filtro de tipos.
 const JPEG_1X1 = Buffer.from(
@@ -70,6 +71,7 @@ async function abrirMenuCombustible(page: Page) {
   const mostrar = page.getByRole("button", { name: "Mostrar menú" });
   if (await mostrar.isVisible()) await mostrar.click();
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
+  await abrirTanquesDelErp(page);
 }
 
 test("reemplazar el comprobante: no deja confirmar sin foto y sin motivo, y deja la nueva", async ({
