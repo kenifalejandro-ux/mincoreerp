@@ -3,6 +3,7 @@
 // El resumen de la jornada (#774), sin React: cómo está cada registro del día (fatiga, checklist, IPERC y la salida)
 // y si la jornada ya está cerrada para bajar el PDF. Sin señal se arma con la última copia guardada en el teléfono
 // y con lo que está en la cola por enviar.
+import type { EnElTelefono } from "./enElTelefono";
 import type { ResultadoDeFatiga } from "./fatigaDeLaJornada";
 import { estadoDelChecklist, type ChecklistDeLaJornada, type ColorDeEstado } from "./jornadaAcceso";
 import { finDeJornada, type Turno } from "./jornadaTurnos";
@@ -12,7 +13,12 @@ export interface JornadaDelDia {
   usuario_id: string;
   usuario_nombre: string;
   /** Una parte ausente = quien consulta no tiene ese módulo. */
-  fatiga?: { resultado: ResultadoDeFatiga; creado_en: string }[];
+  fatiga?: {
+    id?: number;
+    resultado: ResultadoDeFatiga;
+    creado_en: string;
+    firmada_en?: string | null;
+  }[];
   checklists?: ChecklistDeLaJornada[];
   ipercs?: {
     id: number;
@@ -125,6 +131,8 @@ export interface LineaDeResumen {
 export interface DatosDelResumen {
   jornada: JornadaDelDia | null;
   porEnviar: PorEnviar;
+  /** Lo de esta jornada que sigue en el teléfono: un «no conduce» o una unidad detenida se dicen sin esperar señal. */
+  telefono?: Pick<EnElTelefono, "fatigas" | "checklists">;
   con: { fatiga: boolean; checklists: boolean; iperc: boolean };
   /** El resumen es de quien lo mira (cambia «tu firma» por «su firma»). */
   propio: boolean;
@@ -146,7 +154,8 @@ export function lineasDelResumen(d: DatosDelResumen): LineaDeResumen[] {
     [texto, color, listo]: [string, ColorDeEstado, boolean]
   ) => lineas.push({ clave, titulo, texto, color, listo });
 
-  const fatiga = d.jornada?.fatiga?.at(-1);
+  const enTelefono = d.porEnviar.fatiga ? d.telefono?.fatigas.at(-1) : undefined;
+  const fatiga = enTelefono ?? d.jornada?.fatiga?.at(-1);
   // Con una fatiga que no sale «apto» la jornada termina ahí: lo demás ya no se le pide.
   const detenido = d.con.fatiga && !!fatiga && fatiga.resultado !== "apto";
   const sinRegistro: [string, ColorDeEstado, boolean] = detenido
@@ -157,7 +166,7 @@ export function lineasDelResumen(d: DatosDelResumen): LineaDeResumen[] {
     linea(
       "fatiga",
       "Fatiga y somnolencia",
-      d.porEnviar.fatiga
+      d.porEnviar.fatiga && !(enTelefono && detenido)
         ? EN_EL_TELEFONO
         : fatiga
           ? [...RESULTADO_DE_FATIGA[fatiga.resultado], true]
@@ -166,12 +175,14 @@ export function lineasDelResumen(d: DatosDelResumen): LineaDeResumen[] {
   }
 
   const checklists = d.jornada?.checklists ?? [];
+  const sinEnviar = d.porEnviar.checklist ? d.telefono?.checklists.at(-1) : undefined;
+  const noAptaSinEnviar = sinEnviar?.resultado === "no_apta" ? sinEnviar : undefined;
   if (d.con.checklists) {
-    const ultimo = checklists.at(-1);
+    const ultimo = noAptaSinEnviar ?? checklists.at(-1);
     linea(
       "checklist",
       "Checklist pre-uso",
-      d.porEnviar.checklist
+      d.porEnviar.checklist && !noAptaSinEnviar
         ? EN_EL_TELEFONO
         : ultimo
           ? ultimo.resultado === "no_apta"
@@ -202,11 +213,13 @@ export function lineasDelResumen(d: DatosDelResumen): LineaDeResumen[] {
 
   if (d.con.checklists) {
     // Los checklists que llegan ya son los de esa jornada.
-    const salida = estadoDelChecklist(checklists.at(-1));
+    const salida = estadoDelChecklist(noAptaSinEnviar ?? checklists.at(-1));
     linea(
       "salida",
       "Autorización de la salida",
-      d.porEnviar.checklist ? ["Se sabe al enviar", "m", true] : [salida.texto, salida.color, true]
+      d.porEnviar.checklist && !noAptaSinEnviar
+        ? ["Se sabe al enviar", "m", true]
+        : [salida.texto, salida.color, true]
     );
   }
   return lineas;

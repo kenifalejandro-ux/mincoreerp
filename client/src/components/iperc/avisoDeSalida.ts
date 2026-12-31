@@ -4,6 +4,7 @@
 // qué. Sin React, para probarlo. Solo habla del IPERC VIGENTE: el último que llenó de esa tarea en su turno; uno de ayer no
 // puede decirle hoy «Puedes empezar».
 import type { Salida } from "./salida";
+import type { Impedimento } from "../jornada/impedimento";
 
 export interface IpercConSalida {
   id: number;
@@ -48,8 +49,38 @@ export function idsVigentes(
   );
 }
 
-/** El aviso de un IPERC vigente. null = no corresponde (no es de un conductor de mina). */
+/** El aviso de un IPERC vigente. null = no corresponde (no es de un conductor de mina). `impedimento` es lo que no
+ *  depende del IPERC: su fatiga o su unidad no lo dejan salir. Con uno, nunca dice «Puedes empezar la tarea». */
 export function avisoDeSalida(
+  i: Omit<IpercConSalida, "id" | "creado_en" | "linea_base_id">,
+  puedeFirmar: boolean,
+  hora: (iso: string) => string,
+  impedimento: Impedimento | null = null
+): AvisoDeSalida | null {
+  const aviso = avisoDelIperc(i, puedeFirmar, hora);
+  if (!aviso || !impedimento || aviso.tono === "r") return aviso;
+  if (impedimento.tono === "r") {
+    return {
+      tono: "r",
+      titulo: "No empieces la tarea",
+      detalle: "Tu IPERC quedó registrado, pero algo te lo impide:",
+      motivos: impedimento.motivos,
+      corregir: false,
+    };
+  }
+  if (aviso.tono === "a") {
+    return { ...aviso, motivos: [...aviso.motivos, ...impedimento.motivos] };
+  }
+  return {
+    tono: "a",
+    titulo: "Todavía no empieces la tarea",
+    detalle: "Tu IPERC está listo.",
+    motivos: impedimento.motivos,
+    corregir: false,
+  };
+}
+
+function avisoDelIperc(
   i: Omit<IpercConSalida, "id" | "creado_en" | "linea_base_id">,
   puedeFirmar: boolean,
   hora: (iso: string) => string

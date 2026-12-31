@@ -317,10 +317,15 @@ describe("lo que se guarda en el teléfono al entrar con señal", () => {
     expect(sin).not.toContain(FORMATOS);
   });
 
+  it("el conductor de mina baja su checklist y las tareas del IPERC, según sus módulos", () => {
+    const de = (...modulosPermitidos: string[]) =>
+      catalogosDe({ rol: "conductor_mina", modulosPermitidos });
+    expect(de("checklists", "iperc")).toEqual([FORMATOS, UNIDADES, "/api/erp/iperc/para-llenar"]);
+    expect(de("checklists")).toEqual([FORMATOS, UNIDADES]);
+    expect(de("combustible")).not.toContain(FORMATOS);
+  });
+
   it("los demás perfiles bajan lo mismo que antes", () => {
-    expect(
-      catalogosDe({ rol: "conductor_mina", modulosPermitidos: ["checklists", "combustible"] })
-    ).not.toContain(FORMATOS);
     expect(catalogosDe({ rol: "grifero", modulosPermitidos: ["checklists"] })).toEqual([]);
     expect(catalogosDe({ rol: "admin", modulosPermitidos: ["combustible"] })).toEqual([]);
   });

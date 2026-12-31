@@ -32,6 +32,8 @@ export interface ChecklistDeLaJornada {
   creado_en: string;
   /** El que lo llenó es un líder de mina: su checklist lleva el visto bueno de SSOMA (#739). */
   de_lider?: boolean;
+  /** Se llenó sin señal y sigue en el teléfono (ver enElTelefono.ts). */
+  sin_enviar?: boolean;
   visto_bueno?: { firmado_en: string; por_nombre: string } | null;
 }
 
@@ -108,9 +110,14 @@ export function unidadDe(c: Pick<ChecklistDeLaJornada, "placa_codigo" | "activo_
  *  sin checklist de hoy, sin unidad asignada, o con la asignada ya revisada. Los demás casos se llegan por «Más
  *  opciones», colapsado, para que nadie llene checklists de más. */
 export function unidadCambiada(
-  hoy: Pick<ChecklistDeLaJornada, "equipo_id">[],
+  hoy: (Pick<ChecklistDeLaJornada, "equipo_id"> & { placa_codigo?: string | null })[],
   asignada: { equipo_id: number; placa_codigo: string } | null
 ): { equipo_id: number; placa_codigo: string } | null {
   if (hoy.length === 0 || !asignada) return null;
-  return hoy.some((c) => c.equipo_id === asignada.equipo_id) ? null : asignada;
+  // La copia del teléfono no trae el id del equipo, solo su placa.
+  return hoy.some(
+    (c) => c.equipo_id === asignada.equipo_id || c.placa_codigo === asignada.placa_codigo
+  )
+    ? null
+    : asignada;
 }
