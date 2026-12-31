@@ -79,7 +79,9 @@ describe("particiones_asegurar_futuras(): idempotente y crea margen nuevo", () =
   it("pedirle más margen crea la partición nueva, con su propio RLS", async () => {
     await asegurarParticionesFuturas(9);
     const dentroDe9Meses = new Date();
-    dentroDe9Meses.setMonth(dentroDe9Meses.getMonth() + 9);
+    // Desde el día 1: el 31 de diciembre + 9 meses «se pasa» a octubre, porque septiembre no tiene 31.
+    dentroDe9Meses.setUTCDate(1);
+    dentroDe9Meses.setUTCMonth(dentroDe9Meses.getUTCMonth() + 9);
     const nombreEsperado = `checklists_${dentroDe9Meses.toISOString().slice(0, 7).replace("-", "_")}`;
 
     const tabla = await pool.query(
