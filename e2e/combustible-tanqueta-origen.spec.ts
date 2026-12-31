@@ -10,6 +10,7 @@ import { test, expect } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
+import { abrirTanquetasDelErp } from "./fixtures/tanquetas";
 
 test("tanqueta: la tarjeta separa lo que salió del tanque de lo que vino de la cisterna", async ({
   page,
@@ -88,7 +89,7 @@ test("tanqueta: la tarjeta separa lo que salió del tanque de lo que vino de la 
 
   await page.reload();
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Tanquetas", exact: true }).click();
+  await abrirTanquetasDelErp(page);
 
   // La tarjeta de ESTA tanqueta: el elemento más interno que tiene su código y la línea "Entró".
   const tarjeta = page

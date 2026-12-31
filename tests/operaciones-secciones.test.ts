@@ -44,6 +44,16 @@ describe("puedeAbrirSeccion", () => {
     expect(puedeAbrirSeccion(oficina("grifero"), "tanques")).toBe(false);
   });
 
+  it("Tanquetas: la oficina con Combustible, salvo que a la persona se las hayan quitado", () => {
+    for (const rol of ["admin", "operador", "lectura"]) {
+      expect(puedeAbrirSeccion(oficina(rol), "tanquetas"), rol).toBe(true);
+      const sinTanquetas = oficina(rol, { "combustible:tanquetas": false });
+      expect(puedeAbrirSeccion(sinTanquetas, "tanquetas"), rol).toBe(false);
+    }
+    // El grifero las tiene en su menú de siempre, no en Operaciones.
+    expect(puedeAbrirSeccion(oficina("grifero"), "tanquetas")).toBe(false);
+  });
+
   it("Auditoría: solo el administrador, salvo que se la hayan quitado", () => {
     expect(puedeAbrirSeccion(oficina("admin"), "auditoria")).toBe(true);
     const sinAuditoria = oficina("admin", { "combustible:auditoria": false });
@@ -107,6 +117,7 @@ describe("direcciones", () => {
       "centro",
       "cisternas",
       "tanques",
+      "tanquetas",
       "historico",
       "auditoria",
       "bitacora",

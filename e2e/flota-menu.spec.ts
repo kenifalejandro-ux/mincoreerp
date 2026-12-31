@@ -51,15 +51,14 @@ test("Viajes ya no está en el submenú de Combustible (solo en Flota) y Combust
   await loginPorUI(page, admin.email, admin.password);
 
   await grupoCombustible(page).click();
-  await expect(page.getByRole("button", { name: "Tanquetas" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Urea" })).toBeVisible();
   // Para el administrador, Histórico ya vive en «Gestión de operaciones» (#842) y no se repite acá.
   await expect(page.getByRole("button", { name: "Histórico" })).toHaveCount(0);
   // Con los dos grupos abiertos, un solo botón "Viajes" en todo el menú: el del grupo de Flota.
   await grupoFlota(page).click();
   await expect(page.getByRole("button", { name: "Viajes", exact: true })).toHaveCount(1);
-  await page.getByRole("button", { name: "Tanquetas" }).click();
-  await expect(page.getByRole("heading", { name: "Control de Combustible" })).toBeVisible();
+  await page.getByRole("button", { name: "Urea" }).click();
+  await expect(page.getByRole("heading", { name: "Control de Urea" })).toBeVisible();
 });
 
 /** Un operador nuevo al que se le asignan solo los módulos pedidos (el resto se apaga). */

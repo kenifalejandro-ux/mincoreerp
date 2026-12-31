@@ -16,6 +16,7 @@ import { abrirCisternasDelErp } from "./fixtures/cisternas";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 import { abrirTanquesDelErp } from "./fixtures/tanques";
+import { abrirTanquetasDelErp } from "./fixtures/tanquetas";
 
 test("nuevo tanque: sin tolerancia, capacidad 10000 por defecto, y el excedente se reparte", async ({
   page,
@@ -172,7 +173,7 @@ test("nuevo tanque: sin tolerancia, capacidad 10000 por defecto, y el excedente 
   expect(Number(ficha.nivel_teorico)).toBe(2000);
 
   // ── El panel de Tanquetas: las dos llenas ──────────────────────────────
-  await page.getByRole("button", { name: "Tanquetas" }).click();
+  await abrirTanquetasDelErp(page);
   for (const codigo of codigos) {
     const tarjeta = page.locator("div", { has: page.getByText(codigo, { exact: true }) }).last();
     await expect(tarjeta.getByText(/100% · libre 0 gal/)).toBeVisible();

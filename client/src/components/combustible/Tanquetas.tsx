@@ -13,12 +13,14 @@ import AsignarTanqueta from "./AsignarTanqueta";
 import CuadreTanqueta from "./CuadreTanqueta";
 import DevolverAlTanque from "./DevolverAlTanque";
 import RecibirTanqueta from "./RecibirTanqueta";
+import TanquetasVistaOperaciones from "./TanquetasVistaOperaciones";
 import { useAuth } from "../../context/AuthContext";
 import { apiFetch } from "../../services/apiClient";
 import { useSedes } from "../comunes/useSedes";
 import VentanaFlotante from "../comunes/VentanaFlotante";
+import { CLASE_CABECERA } from "../operaciones/estilos";
 
-interface Tanqueta {
+export interface Tanqueta {
   id: string;
   grifo_interno_id: number;
   grifo_nombre: string;
@@ -167,7 +169,12 @@ const EVENTOS_DE_TANQUETAS = [
 
 const VACIO = { grifo_interno_id: "", codigo: "", capacidad: "280", motivo: "", activa: true };
 
-export default function TanquetasPanel() {
+export default function TanquetasPanel({
+  enOperaciones = false,
+}: {
+  /** Dentro de «Gestión de operaciones» la pantalla es la de la maqueta; las ventanas y los permisos son estos mismos. */
+  enOperaciones?: boolean;
+}) {
   const { usuario } = useAuth();
   const { grifosActivos, hayVarios, nombreDeGrifo } = useSedes();
   const [tanquetas, setTanquetas] = useState<Tanqueta[]>([]);
@@ -338,6 +345,10 @@ export default function TanquetasPanel() {
     await leerHistorial(t.id);
   };
 
+  // En Operaciones el historial dice la unidad y marca lo vacío, como en la maqueta.
+  const unidad = enOperaciones ? " gal" : "";
+  const sinDato = enOperaciones ? "—" : "";
+
   const visibles = tanquetas.filter(
     (t) => filtroGrifo === "" || String(t.grifo_interno_id) === filtroGrifo
   );
@@ -349,165 +360,193 @@ export default function TanquetasPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <h2 className="text-2xl font-bold text-white">Tanquetas</h2>
-          <p className="text-sm text-[#94a3b8]">
-            Depósitos de 280 gal: se llenan con el excedente de una recepción o como previsión desde
-            el tanque, y salen a ruta. El saldo es lo que entró menos lo que se cargó en ruta.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          {hayVarios && (
-            <select
-              aria-label="Filtrar por sede"
-              value={filtroGrifo}
-              onChange={(e) => setFiltroGrifo(e.target.value)}
-              className="bg-[#0D1719] border border-[#334155] rounded-lg px-3 py-2 text-sm text-white"
-            >
-              <option value="">Todas las sedes</option>
-              {grifosActivos.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {g.etiqueta}
-                </option>
-              ))}
-            </select>
-          )}
-          {permite("nueva") && (
-            <button
-              onClick={abrirNueva}
-              className="flex items-center gap-2 bg-[#BADC1E] text-[#0D1719] font-bold px-4 py-2 rounded-lg hover:brightness-110"
-            >
-              <Plus className="w-4 h-4" /> Nueva tanqueta
-            </button>
-          )}
-        </div>
-      </div>
-
-      {activas.length > 0 && (
-        <div className="bg-[#192526] border border-[#2a2e37] rounded-lg px-5 py-4 flex flex-wrap gap-6 text-sm">
-          <span className="text-[#94a3b8]">
-            Activas: <strong className="text-white">{activas.length}</strong>
-          </span>
-          <span className="text-[#94a3b8]">
-            Combustible en tanquetas:{" "}
-            <strong className="text-white font-mono">
-              {formatear(totalSaldo)} / {formatear(totalCapacidad)} gal
-            </strong>
-          </span>
-          <span className="text-[#94a3b8]">
-            Espacio libre:{" "}
-            <strong className="text-white font-mono">
-              {formatear(totalCapacidad - totalSaldo)} gal
-            </strong>
-          </span>
-        </div>
-      )}
-
-      {error && <p className="text-sm text-red-400">{error}</p>}
-      {cargando && tanquetas.length === 0 && <p className="text-sm text-[#94a3b8]">Cargando...</p>}
-      {!cargando && !error && visibles.length === 0 && (
-        <p className="text-sm text-[#94a3b8]">
-          Todavía no hay tanquetas registradas.
-          {permite("nueva") && " Dalas de alta con su código para poder llenarlas con excedentes."}
-        </p>
-      )}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-        {visibles.map((t) => {
-          const capacidad = Number(t.capacidad);
-          const saldo = Number(t.saldo);
-          const pct = capacidad > 0 ? (saldo / capacidad) * 100 : 0;
-          return (
-            <div
-              key={t.id}
-              className={`bg-[#192526] border border-[#2a2e37] rounded-lg p-4 flex gap-4 ${t.activa ? "" : "opacity-60"}`}
-            >
-              <CilindroTanqueta t={t} />
-              <div className="flex-1 min-w-0 flex flex-col">
-                <p className="font-mono font-bold text-white truncate">{t.codigo}</p>
-                <p className="text-[11px] text-[#64748b] truncate">
-                  {hayVarios ? nombreDeGrifo(t.grifo_interno_id) : t.grifo_nombre}
-                </p>
-                {!t.activa && (
-                  <p className="text-[11px] text-red-400 mt-1">De baja: {t.motivo_baja}</p>
-                )}
-                <div className="mt-3 font-mono text-white">
-                  <span className="text-2xl font-bold">{formatear(saldo)}</span>
-                  <span className="text-xs text-[#94a3b8]"> / {formatear(capacidad)} gal</span>
-                </div>
-                <p className="text-xs font-mono text-[#94a3b8]">
-                  {pct.toFixed(0)}% · libre {formatear(Number(t.libre))} gal
-                </p>
-                {(Number(t.entradas_cisterna) > 0 ||
-                  Number(t.entradas_prevision) > 0 ||
-                  Number(t.entradas_traslado) > 0) && (
-                  <p className="text-[11px] text-[#64748b] mt-1">
-                    Entró: {formatear(Number(t.entradas_prevision))} del tanque ·{" "}
-                    {formatear(Number(t.entradas_cisterna))} de la cisterna
-                    {Number(t.entradas_traslado) > 0 &&
-                      ` · ${formatear(Number(t.entradas_traslado))} de otra tanqueta`}{" "}
-                    · salió {formatear(Number(t.salidas))}
-                  </p>
-                )}
-                {t.asignada_vigente && (
-                  <p className="text-[11px] text-[#BADC1E] mt-1 break-words">
-                    Va con la unidad {t.equipo_asignado}
-                  </p>
-                )}
-                <div className="mt-auto pt-3 flex flex-wrap gap-2">
-                  <button
-                    onClick={() => verHistorial(t)}
-                    aria-label={`Historial de ${t.codigo}`}
-                    title="Historial"
-                    className="p-2 rounded border border-[#334155] text-[#94a3b8] hover:text-white"
-                  >
-                    <History className="w-4 h-4" />
-                  </button>
-                  {permite("asignar") && t.activa && (
-                    <button
-                      onClick={() => setAsignando(t)}
-                      aria-label={`Asignar ${t.codigo} a una unidad`}
-                      title="Asignar a una unidad"
-                      className="p-2 rounded border border-[#334155] text-[#94a3b8] hover:text-white"
-                    >
-                      <Truck className="w-4 h-4" />
-                    </button>
-                  )}
-                  {permite("retorno") && t.asignada_vigente && (
-                    <button
-                      onClick={() => setRecibiendo(t)}
-                      aria-label={`Recibir ${t.codigo} de vuelta`}
-                      className="px-2 py-1 rounded border border-[#BADC1E] text-[#BADC1E] text-xs font-bold hover:bg-[#BADC1E] hover:text-[#0D1719]"
-                    >
-                      Recibir de vuelta
-                    </button>
-                  )}
-                  {permite("retorno") && !t.asignada_vigente && Number(t.saldo) > 0.0005 && (
-                    <button
-                      onClick={() => setDevolviendo(t)}
-                      aria-label={`Retornar ${t.codigo} al tanque`}
-                      className="px-2 py-1 rounded border border-[#BADC1E] text-[#BADC1E] text-xs font-bold hover:bg-[#BADC1E] hover:text-[#0D1719]"
-                    >
-                      Retornar al tanque
-                    </button>
-                  )}
-                  {permite("editar") && (
-                    <button
-                      onClick={() => abrirEdicion(t)}
-                      aria-label={`Editar ${t.codigo}`}
-                      title="Editar"
-                      className="p-2 rounded border border-[#334155] text-[#94a3b8] hover:text-white"
-                    >
-                      <Pencil className="w-4 h-4" />
-                    </button>
-                  )}
-                </div>
-              </div>
+      {enOperaciones ? (
+        <TanquetasVistaOperaciones
+          tanquetas={visibles}
+          cargando={cargando}
+          error={error}
+          sedes={hayVarios ? grifosActivos : []}
+          filtro={filtroGrifo}
+          onFiltro={setFiltroGrifo}
+          nombreDeSede={(t) => (hayVarios ? nombreDeGrifo(t.grifo_interno_id) : t.grifo_nombre)}
+          puedeCrear={permite("nueva")}
+          puedeEditar={permite("editar")}
+          puedeAsignar={permite("asignar")}
+          puedeRetornar={permite("retorno")}
+          onNueva={abrirNueva}
+          onEditar={abrirEdicion}
+          onHistorial={verHistorial}
+          onAsignar={setAsignando}
+          onRecibir={setRecibiendo}
+          onRetornar={setDevolviendo}
+        />
+      ) : (
+        <>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 className="text-2xl font-bold text-white">Tanquetas</h2>
+              <p className="text-sm text-[#94a3b8]">
+                Depósitos de 280 gal: se llenan con el excedente de una recepción o como previsión
+                desde el tanque, y salen a ruta. El saldo es lo que entró menos lo que se cargó en
+                ruta.
+              </p>
             </div>
-          );
-        })}
-      </div>
+            <div className="flex flex-wrap items-center gap-3">
+              {hayVarios && (
+                <select
+                  aria-label="Filtrar por sede"
+                  value={filtroGrifo}
+                  onChange={(e) => setFiltroGrifo(e.target.value)}
+                  className="bg-[#0D1719] border border-[#334155] rounded-lg px-3 py-2 text-sm text-white"
+                >
+                  <option value="">Todas las sedes</option>
+                  {grifosActivos.map((g) => (
+                    <option key={g.id} value={g.id}>
+                      {g.etiqueta}
+                    </option>
+                  ))}
+                </select>
+              )}
+              {permite("nueva") && (
+                <button
+                  onClick={abrirNueva}
+                  className="flex items-center gap-2 bg-[#BADC1E] text-[#0D1719] font-bold px-4 py-2 rounded-lg hover:brightness-110"
+                >
+                  <Plus className="w-4 h-4" /> Nueva tanqueta
+                </button>
+              )}
+            </div>
+          </div>
+
+          {activas.length > 0 && (
+            <div className="bg-[#192526] border border-[#2a2e37] rounded-lg px-5 py-4 flex flex-wrap gap-6 text-sm">
+              <span className="text-[#94a3b8]">
+                Activas: <strong className="text-white">{activas.length}</strong>
+              </span>
+              <span className="text-[#94a3b8]">
+                Combustible en tanquetas:{" "}
+                <strong className="text-white font-mono">
+                  {formatear(totalSaldo)} / {formatear(totalCapacidad)} gal
+                </strong>
+              </span>
+              <span className="text-[#94a3b8]">
+                Espacio libre:{" "}
+                <strong className="text-white font-mono">
+                  {formatear(totalCapacidad - totalSaldo)} gal
+                </strong>
+              </span>
+            </div>
+          )}
+
+          {error && <p className="text-sm text-red-400">{error}</p>}
+          {cargando && tanquetas.length === 0 && (
+            <p className="text-sm text-[#94a3b8]">Cargando...</p>
+          )}
+          {!cargando && !error && visibles.length === 0 && (
+            <p className="text-sm text-[#94a3b8]">
+              Todavía no hay tanquetas registradas.
+              {permite("nueva") &&
+                " Dalas de alta con su código para poder llenarlas con excedentes."}
+            </p>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            {visibles.map((t) => {
+              const capacidad = Number(t.capacidad);
+              const saldo = Number(t.saldo);
+              const pct = capacidad > 0 ? (saldo / capacidad) * 100 : 0;
+              return (
+                <div
+                  key={t.id}
+                  className={`bg-[#192526] border border-[#2a2e37] rounded-lg p-4 flex gap-4 ${t.activa ? "" : "opacity-60"}`}
+                >
+                  <CilindroTanqueta t={t} />
+                  <div className="flex-1 min-w-0 flex flex-col">
+                    <p className="font-mono font-bold text-white truncate">{t.codigo}</p>
+                    <p className="text-[11px] text-[#64748b] truncate">
+                      {hayVarios ? nombreDeGrifo(t.grifo_interno_id) : t.grifo_nombre}
+                    </p>
+                    {!t.activa && (
+                      <p className="text-[11px] text-red-400 mt-1">De baja: {t.motivo_baja}</p>
+                    )}
+                    <div className="mt-3 font-mono text-white">
+                      <span className="text-2xl font-bold">{formatear(saldo)}</span>
+                      <span className="text-xs text-[#94a3b8]"> / {formatear(capacidad)} gal</span>
+                    </div>
+                    <p className="text-xs font-mono text-[#94a3b8]">
+                      {pct.toFixed(0)}% · libre {formatear(Number(t.libre))} gal
+                    </p>
+                    {(Number(t.entradas_cisterna) > 0 ||
+                      Number(t.entradas_prevision) > 0 ||
+                      Number(t.entradas_traslado) > 0) && (
+                      <p className="text-[11px] text-[#64748b] mt-1">
+                        Entró: {formatear(Number(t.entradas_prevision))} del tanque ·{" "}
+                        {formatear(Number(t.entradas_cisterna))} de la cisterna
+                        {Number(t.entradas_traslado) > 0 &&
+                          ` · ${formatear(Number(t.entradas_traslado))} de otra tanqueta`}{" "}
+                        · salió {formatear(Number(t.salidas))}
+                      </p>
+                    )}
+                    {t.asignada_vigente && (
+                      <p className="text-[11px] text-[#BADC1E] mt-1 break-words">
+                        Va con la unidad {t.equipo_asignado}
+                      </p>
+                    )}
+                    <div className="mt-auto pt-3 flex flex-wrap gap-2">
+                      <button
+                        onClick={() => verHistorial(t)}
+                        aria-label={`Historial de ${t.codigo}`}
+                        title="Historial"
+                        className="p-2 rounded border border-[#334155] text-[#94a3b8] hover:text-white"
+                      >
+                        <History className="w-4 h-4" />
+                      </button>
+                      {permite("asignar") && t.activa && (
+                        <button
+                          onClick={() => setAsignando(t)}
+                          aria-label={`Asignar ${t.codigo} a una unidad`}
+                          title="Asignar a una unidad"
+                          className="p-2 rounded border border-[#334155] text-[#94a3b8] hover:text-white"
+                        >
+                          <Truck className="w-4 h-4" />
+                        </button>
+                      )}
+                      {permite("retorno") && t.asignada_vigente && (
+                        <button
+                          onClick={() => setRecibiendo(t)}
+                          aria-label={`Recibir ${t.codigo} de vuelta`}
+                          className="px-2 py-1 rounded border border-[#BADC1E] text-[#BADC1E] text-xs font-bold hover:bg-[#BADC1E] hover:text-[#0D1719]"
+                        >
+                          Recibir de vuelta
+                        </button>
+                      )}
+                      {permite("retorno") && !t.asignada_vigente && Number(t.saldo) > 0.0005 && (
+                        <button
+                          onClick={() => setDevolviendo(t)}
+                          aria-label={`Retornar ${t.codigo} al tanque`}
+                          className="px-2 py-1 rounded border border-[#BADC1E] text-[#BADC1E] text-xs font-bold hover:bg-[#BADC1E] hover:text-[#0D1719]"
+                        >
+                          Retornar al tanque
+                        </button>
+                      )}
+                      {permite("editar") && (
+                        <button
+                          onClick={() => abrirEdicion(t)}
+                          aria-label={`Editar ${t.codigo}`}
+                          title="Editar"
+                          className="p-2 rounded border border-[#334155] text-[#94a3b8] hover:text-white"
+                        >
+                          <Pencil className="w-4 h-4" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
 
       {formAbierto !== null && (
         <div className="fixed inset-0 bg-[#0D1719]/90 backdrop-blur-sm flex justify-center items-center z-50 p-4">
@@ -622,7 +661,7 @@ export default function TanquetasPanel() {
               <button
                 type="submit"
                 disabled={guardando}
-                className="w-full bg-sky-600 text-white font-bold py-3 rounded-2xl hover:bg-sky-700 disabled:opacity-50"
+                className={`w-full font-bold py-3 rounded-2xl disabled:opacity-50 ${enOperaciones ? "bg-[#BADC1E] text-[#0D1719] hover:brightness-110" : "bg-sky-600 text-white hover:bg-sky-700"}`}
               >
                 {guardando ? "Guardando..." : "Guardar"}
               </button>
@@ -677,13 +716,25 @@ export default function TanquetasPanel() {
           anchoInicial={640}
           altoInicial={460}
         >
-          <CuadreTanqueta key={historialDe.id} tanquetaId={historialDe.id} version={version} />
+          <div
+            className={
+              enOperaciones ? "[&_h4]:text-slate-500 [&_section]:border-slate-200" : undefined
+            }
+          >
+            <CuadreTanqueta key={historialDe.id} tanquetaId={historialDe.id} version={version} />
+          </div>
           {historial.length === 0 ? (
             <p className="p-4 text-sm text-[#94a3b8]">Sin movimientos todavía.</p>
           ) : (
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-left text-[11px] uppercase text-[#94a3b8]">
+                <tr
+                  className={
+                    enOperaciones
+                      ? CLASE_CABECERA
+                      : "text-left text-[11px] uppercase text-[#94a3b8]"
+                  }
+                >
                   <th className="p-2">Fecha</th>
                   <th className="p-2">Movimiento</th>
                   <th className="p-2">Quién</th>
@@ -695,7 +746,7 @@ export default function TanquetasPanel() {
                 {historial.map((h) => (
                   <tr
                     key={`${h.tipo}-${h.id}`}
-                    className={`border-t border-[#2a2e37] ${h.anulada_en ? "line-through opacity-60" : ""}`}
+                    className={`border-t ${enOperaciones ? "border-slate-200" : "border-[#2a2e37]"} ${h.anulada_en ? "line-through opacity-60" : ""}`}
                   >
                     <td className="p-2 whitespace-nowrap">
                       {new Date(h.fecha).toLocaleString("es-PE")}
@@ -705,13 +756,15 @@ export default function TanquetasPanel() {
                       {h.anulada_en && " · anulado"}
                     </td>
                     <td className="p-2">{h.usuario ?? "—"}</td>
-                    <td className="p-2 text-right font-mono text-emerald-400">
+                    <td
+                      className={`whitespace-nowrap p-2 text-right font-mono ${enOperaciones ? "text-emerald-700" : "text-emerald-400"}`}
+                    >
                       {esSalida(h.tipo) || h.tipo === "asignacion"
-                        ? ""
-                        : formatear(Number(h.cantidad))}
+                        ? sinDato
+                        : `${formatear(Number(h.cantidad))}${unidad}`}
                     </td>
-                    <td className="p-2 text-right font-mono">
-                      {esSalida(h.tipo) ? formatear(Number(h.cantidad)) : ""}
+                    <td className="whitespace-nowrap p-2 text-right font-mono">
+                      {esSalida(h.tipo) ? `${formatear(Number(h.cantidad))}${unidad}` : sinDato}
                     </td>
                   </tr>
                 ))}

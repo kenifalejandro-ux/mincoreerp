@@ -11,6 +11,7 @@ import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 import { abrirTanquesDelErp } from "./fixtures/tanques";
+import { abrirTanquetasDelErp } from "./fixtures/tanquetas";
 
 test("tanqueta: se asigna a una unidad desde la pestaña y se recibe de vuelta", async ({
   page,
@@ -67,7 +68,7 @@ test("tanqueta: se asigna a una unidad desde la pestaña y se recibe de vuelta",
   expect(vale.status()).toBe(201);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Tanquetas" }).click();
+  await abrirTanquetasDelErp(page);
 
   await page.getByRole("button", { name: `Asignar ${codigo} a una unidad` }).click();
   await page.locator("#asignar-unidad").selectOption({ label: placa });
@@ -162,7 +163,7 @@ test("tanqueta: al recibirla de vuelta, el saldo pasa a otra unidad con su vale"
   expect(asignada.status()).toBe(200);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Tanquetas" }).click();
+  await abrirTanquetasDelErp(page);
   await expect(page.getByText(`Va con la unidad ${placaA}`)).toBeVisible();
 
   await page.getByRole("button", { name: `Recibir ${codigo} de vuelta` }).click();
@@ -400,7 +401,7 @@ test("tanqueta: el historial muestra el cuadre de cada salida (cerrada y abierta
   const vacia = await nuevaTanqueta("CV");
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Tanquetas" }).click();
+  await abrirTanquetasDelErp(page);
 
   await page.getByRole("button", { name: `Historial de ${cerrada.codigo}` }).click();
   await expect(page.getByText("Cuadre de cada salida")).toBeVisible();
@@ -538,7 +539,7 @@ test("tanqueta: el cuadre explica el remanente y dice 'se gastó todo' cuando no
   await cargar(gastada.id, u2.id, 40, 1810);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Tanquetas" }).click();
+  await abrirTanquetasDelErp(page);
 
   await page.getByRole("button", { name: `Historial de ${conRemanente.codigo}` }).click();
   await expect(
@@ -616,7 +617,7 @@ test("tanqueta: el saldo del panel baja solo cuando otra sesión carga de la tan
   expect(asignada.status(), await asignada.text()).toBe(200);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Tanquetas" }).click();
+  await abrirTanquetasDelErp(page);
   const tarjeta = page
     .locator("div.rounded-lg", { hasText: codigo })
     .filter({ hasText: "/ 280 gal" });

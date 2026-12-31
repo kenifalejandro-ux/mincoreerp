@@ -4313,7 +4313,7 @@ export default function CombustiblePanel({
             enOperaciones={sinEncabezado}
           />
         )}
-      {pestanaCombustible === "tanquetas" && <TanquetasPanel />}
+      {pestanaCombustible === "tanquetas" && <TanquetasPanel enOperaciones={sinEncabezado} />}
       {pestanaCombustible === "mi_viaje" && <MiViaje />}
       {pestanaCombustible === "compra_ruta" && <CompraEnRuta />}
       {/* Su tanqueta (cilindro) y, a la derecha, lo que él sacó de ella. */}

@@ -10,6 +10,7 @@ import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
 import { abrirTanquesDelErp } from "./fixtures/tanques";
+import { abrirTanquetasDelErp } from "./fixtures/tanquetas";
 
 test("tanqueta: previsión desde el tanque y carga en ruta", async ({ page }) => {
   // Cuatro formularios seguidos: los 30 s por defecto no alcanzan.
@@ -81,7 +82,7 @@ test("tanqueta: previsión desde el tanque y carga en ruta", async ({ page }) =>
   expect(Number(ficha.nivel_teorico)).toBe(7720);
 
   // ── El panel: la tanqueta con 180 de 280 ───────────────────────────────
-  await page.getByRole("button", { name: "Tanquetas" }).click();
+  await abrirTanquetasDelErp(page);
   const tarjeta = page
     .locator("div", { has: page.getByText(codigoTanqueta, { exact: true }) })
     .last();
