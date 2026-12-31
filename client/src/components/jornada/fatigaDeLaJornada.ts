@@ -131,15 +131,30 @@ export const TEXTO_DEL_RESULTADO: Record<
   },
   no_conduce: {
     titulo: "Hoy no conduces",
-    detalle: "Paraliza tu actividad del día. Se avisó a tu líder.",
+    detalle: "Paraliza tu actividad del día.",
     color: "r",
   },
   evaluacion_medica: {
     titulo: "Necesitas evaluación médica",
-    detalle: "Debes pasar por evaluación médica antes de conducir. Se avisó a tu líder.",
+    detalle: "Debes pasar por evaluación médica antes de conducir.",
     color: "a",
   },
 };
+
+/** El detalle con el aviso al líder dicho como es: sin señal, el aviso todavía no salió del teléfono. */
+export function detalleDelResultado(
+  r: ResultadoDeFatiga,
+  momento: "por_enviar" | "en_el_telefono" | "enviado"
+): string {
+  const { detalle } = TEXTO_DEL_RESULTADO[r];
+  if (r === "apto") return detalle;
+  const aviso = {
+    por_enviar: "Al enviarlo se avisa a tu líder.",
+    en_el_telefono: "Avísale tú a tu líder: por aquí le llega cuando vuelva la señal.",
+    enviado: "Se avisó a tu líder.",
+  }[momento];
+  return `${detalle} ${aviso}`;
+}
 
 export interface FatigaDeLaJornada {
   id?: number;
@@ -152,6 +167,10 @@ export interface FatigaDeLaJornada {
   /** Quién la revisa y si ya lo hizo (solo en lo que llega del servidor). */
   revisa?: "lider" | "ssoma";
   revision?: { firmado_en: string; por_nombre: string } | null;
+  /** Cuándo la firmó quien la llenó; null = falta su firma. */
+  firmada_en?: string | null;
+  /** Se llenó sin señal y sigue en el teléfono (ver enElTelefono.ts). */
+  sin_enviar?: boolean;
 }
 
 /** Las fatigas que el líder tiene por delante: las de su gente de hoy que no están aptas (la última de cada

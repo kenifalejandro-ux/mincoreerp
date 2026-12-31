@@ -10,6 +10,7 @@
 // reconoce por URL completa, con su query).
 
 import { estaOnline } from "./connectivity";
+import { bajarReglas } from "../components/iperc/copiaDeIperc";
 import { apiFetch } from "../services/apiClient";
 import type { UsuarioPayload } from "../services/authApi";
 
@@ -66,25 +67,30 @@ const POR_ROL: Partial<Record<Rol, string[]>> = {
   operador: [...new Set([...CONDUCTOR, ...GRIFERO, ...EQUIPOS])],
 };
 
-// «Mi jornada» del conductor de ruta (#811): los formatos y las unidades del checklist. Sale lejos y sin señal, así que
-// tienen que estar en el teléfono aunque nunca haya abierto uno.
+// «Mi jornada» de los conductores, de ruta (#811) y de mina: los formatos y las unidades del checklist. Trabajan sin
+// señal, así que tienen que estar en el teléfono aunque nunca hayan abierto uno.
 const FORMATOS = "/api/erp/checklists/plantillas";
 const LISTA_DE_FORMATOS = `${FORMATOS}?page=1&pageSize=50`;
 const JORNADA = [LISTA_DE_FORMATOS, "/api/erp/checklists/unidades"];
+// Las tareas del IPERC del conductor de mina, con sus peligros.
+const TAREAS_DE_IPERC = "/api/erp/iperc/para-llenar";
 
 /** Las lecturas que le tocan a esta persona, según su perfil y los módulos que tiene. */
 export function catalogosDe(usuario: Pick<UsuarioPayload, "rol" | "modulosPermitidos">): string[] {
   const modulos = usuario.modulosPermitidos;
   const conCombustible = !modulos || modulos.includes("combustible");
   const deCombustible = conCombustible ? (POR_ROL[usuario.rol] ?? []) : [];
-  const deJornada =
-    usuario.rol === "conductor_ruta" && modulos?.includes("checklists") ? JORNADA : [];
+  const esConductor = usuario.rol === "conductor_ruta" || usuario.rol === "conductor_mina";
+  const deJornada = esConductor && modulos?.includes("checklists") ? JORNADA : [];
+  const deIperc =
+    usuario.rol === "conductor_mina" && modulos?.includes("iperc") ? [TAREAS_DE_IPERC] : [];
   // Sin Flota la lista de Equipos no existe para esta persona (daría 403): no se precarga. La
   // lista de unidades de Combustible (`equipos-destino`) sí, que decide la empresa y sale vacía.
   const sinFlota = !!modulos && !modulos.includes("flota");
   return [
     ...(sinFlota ? deCombustible.filter((u) => !EQUIPOS.includes(u)) : deCombustible),
     ...deJornada,
+    ...deIperc,
   ];
 }
 
@@ -144,6 +150,8 @@ export async function precargarCatalogos(usuario: UsuarioPayload): Promise<void>
     for (const url of urls) {
       try {
         const res = await apiFetch(url);
+        // Con las reglas de la empresa se dice sin señal si puede empezar; sin ellas, saldrían las de fábrica.
+        if (url === TAREAS_DE_IPERC) await bajarReglas(usuario.id);
         // Los puntos precintados de cada tanque (la varilla los pide).
         if (url === C && res.ok) {
           const tanques = await res.json().catch(() => null);

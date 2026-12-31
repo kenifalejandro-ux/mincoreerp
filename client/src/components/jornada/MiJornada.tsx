@@ -12,7 +12,9 @@ import { useCallback, useEffect, useState } from "react";
 
 import AbrirChecklist from "./AbrirChecklist";
 import CierreDeJornada from "./CierreDeJornada";
+import { sinRepetir } from "./enElTelefono";
 import {
+  detalleDelResultado,
   estadoDeLaFatiga,
   fatigasDelEquipo,
   puedeEmpezarElChecklist,
@@ -20,21 +22,23 @@ import {
   type FatigaDeLaJornada,
 } from "./fatigaDeLaJornada";
 import FatigaDelEquipo from "./FatigaDelEquipo";
+import FatigaPorFirmar from "./FatigaPorFirmar";
 import FatigaPorPasos, { type FatigaEnviada } from "./FatigaPorPasos";
 import {
   deHoy,
+  deLaJornada,
   estadoDeLaJornada,
   unidadCambiada,
   unidadDe,
   type ChecklistDeLaJornada,
   type ColorDeEstado,
+  type EstadoDeLaJornada,
 } from "./jornadaAcceso";
 import { marcarResumenVisto } from "./novedadResumen";
 import { irAlIperc } from "./resumenDeJornada";
 import ResumenDeLaJornada from "./ResumenDeLaJornada";
 import { leerUnidadAsignada, unidadAsignadaGuardada, type UnidadAsignada } from "./unidadAsignada";
 import { useResumenDeJornada } from "./useResumenDeJornada";
-import { useTurnos } from "./useTurnos";
 import { useAuth } from "../../context/AuthContext";
 import { esLider as esRolDeLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
@@ -67,8 +71,8 @@ const hora = (iso: string) =>
     minute: "2-digit",
   });
 
-/** La lista de checklists del servidor (para estos perfiles ya viene acotada a lo suyo). null = no se pudo
- *  leer: sin señal no hay lista, pero el checklist se puede llenar igual y queda en la cola del teléfono. */
+/** La lista de checklists del servidor (para estos perfiles ya viene acotada a lo suyo). null = no se pudo leer: sin
+ *  señal vale lo que hay en el teléfono (la última copia y lo que falta enviar). */
 async function leerJornada(): Promise<ChecklistDeLaJornada[] | null> {
   try {
     const res = await apiFetch("/api/erp/checklists?pageSize=30");
@@ -97,8 +101,8 @@ export default function MiJornada() {
   const conFatiga = tieneModulo(usuario, "fatiga");
   const [lista, setLista] = useState<ChecklistDeLaJornada[] | null>(null);
   const [fatigas, setFatigas] = useState<FatigaDeLaJornada[] | null>(null);
-  // La que se llenó sin señal: todavía no está en el servidor, pero ya cuenta para seguir con el checklist.
-  const [fatigaEnCola, setFatigaEnCola] = useState<FatigaDeLaJornada | null>(null);
+  // Ya se intentó leerlas: si no se pudo, cuenta lo que se sepa en el teléfono.
+  const [fatigasIntentadas, setFatigasIntentadas] = useState(false);
   const [fatigaAbierta, setFatigaAbierta] = useState(false);
   // La unidad asignada (Equipos): se propone en la fatiga y el checklist. Sin señal vale la última que se supo.
   const [asignada, setAsignada] = useState<UnidadAsignada | null>(() =>
@@ -113,24 +117,21 @@ export default function MiJornada() {
   const puedeFirmar = tieneModulo(usuario, "firmas");
   const usuarioId = usuario?.id;
   const resumen = useResumenDeJornada();
-  const { recargar: recargarResumen } = resumen;
-  const turnos = useTurnos();
+  const { recargar: recargarResumen, registros, turnos } = resumen;
   const [resumenAbierto, setResumenAbierto] = useState(false);
 
   // Lee la lista y la aplica. Se usa desde eventos (reintentar, sincronizar, registrar): el efecto de
   // abajo hace su propia lectura al abrir, para no tocar el estado de forma síncrona dentro del efecto.
   const recargar = useCallback(async () => {
-    void recargarResumen();
-    const leida = await leerJornada();
+    const [leida, f] = await Promise.all([
+      leerJornada(),
+      conFatiga ? leerFatigas() : null,
+      recargarResumen(),
+    ]);
     if (leida) setLista(leida);
     setError(leida === null);
-    if (conFatiga) {
-      const f = await leerFatigas();
-      if (f) {
-        setFatigas(f);
-        setFatigaEnCola(null);
-      }
-    }
+    if (f) setFatigas(f);
+    setFatigasIntentadas(true);
   }, [conFatiga, recargarResumen]);
 
   useEffect(() => {
@@ -142,7 +143,9 @@ export default function MiJornada() {
     });
     if (conFatiga) {
       void leerFatigas().then((f) => {
-        if (vigente && f) setFatigas(f);
+        if (!vigente) return;
+        if (f) setFatigas(f);
+        setFatigasIntentadas(true);
       });
     }
     void leerUnidadAsignada(usuarioId).then((u) => {
@@ -168,21 +171,35 @@ export default function MiJornada() {
     fatigas && esRolDeLider(usuario?.rol)
       ? fatigasDelEquipo(fatigas, usuario?.id, new Date(), turnos)
       : null;
-  // Con la lista del servidor (o, sin ella, solo la que quedó en el teléfono) se sabe cómo está la fatiga.
-  const conocidas = propias ?? (fatigaEnCola ? [] : null);
-  const fatigasDeHoy = conocidas ? [...conocidas, ...(fatigaEnCola ? [fatigaEnCola] : [])] : null;
+  // Lo del servidor más lo que hay en el teléfono (la última copia y lo que falta enviar). null = todavía no se sabe.
+  const fatigasDeHoy =
+    propias || fatigasIntentadas || registros.fatigas.length > 0
+      ? sinRepetir(propias ?? [], registros.fatigas)
+      : null;
   // Los checklists también: al líder le llegan los de su equipo y no son su jornada.
-  const suyos = (lista ?? []).filter((c) => !c.usuario_id || c.usuario_id === usuario?.id);
+  const suyos = sinRepetir(
+    (lista ?? []).filter((c) => !c.usuario_id || c.usuario_id === usuario?.id),
+    registros.checklists
+  );
   // La jornada empieza con lo primero que se llenó, sea fatiga o checklist (#813).
   const momentos = [...suyos, ...(fatigasDeHoy ?? [])].map((x) => x.creado_en);
   const ahora = new Date();
   const hoy = deHoy(suyos, ahora, turnos, momentos);
-  const estado = estadoDeLaJornada(suyos, ahora, turnos, momentos);
+  // El último sigue en el teléfono: la salida se decide al enviarlo, salvo que la unidad ya no pueda salir.
+  const checklistPorEnviar = !!hoy[0]?.sin_enviar;
+  const calculado = estadoDeLaJornada(suyos, ahora, turnos, momentos);
+  const estado: EstadoDeLaJornada =
+    checklistPorEnviar && calculado.color !== "r"
+      ? { texto: "Falta enviar", color: "a" }
+      : calculado;
   const estadoFatiga = estadoDeLaFatiga(fatigasDeHoy ?? [], ahora, turnos, momentos);
   const puedeEmpezar = puedeEmpezarElChecklist(conFatiga, fatigasDeHoy, ahora, turnos, momentos);
   const fatigaPendiente = conFatiga && fatigasDeHoy !== null && estadoFatiga.resultado === null;
   const detenidoPorFatiga =
     conFatiga && estadoFatiga.resultado !== null && estadoFatiga.resultado !== "apto";
+  const ultimaFatiga = deLaJornada(fatigasDeHoy ?? [], ahora, turnos, momentos).sort(
+    (a, b) => new Date(b.creado_en).getTime() - new Date(a.creado_en).getTime()
+  )[0];
   const numeroDelChecklist = conFatiga ? 2 : 1;
   const hecho = hoy.length > 0;
   const cambio = unidadCambiada(hoy, asignada);
@@ -236,8 +253,8 @@ export default function MiJornada() {
           role="alert"
           className="rounded-xl border-l-4 border-amber-400 bg-amber-50 px-4 py-3 text-sm"
         >
-          No se pudo leer tu jornada (¿sin señal?). Puedes llenar el checklist igual: se envía solo
-          al volver la red.
+          No se pudo actualizar (¿sin señal?): ves lo último guardado en tu teléfono. Lo que llenes
+          se envía solo al volver la red.
           <button
             type="button"
             onClick={recargar}
@@ -281,6 +298,7 @@ export default function MiJornada() {
                   {estadoFatiga.resultado === null
                     ? "Test de 8 preguntas, antes de conducir"
                     : TEXTO_DEL_RESULTADO[estadoFatiga.resultado].titulo}
+                  {ultimaFatiga?.sin_enviar && " · falta enviar"}
                 </span>
               </span>
               <Chip texto={estadoFatiga.texto} color={estadoFatiga.color} />
@@ -309,10 +327,18 @@ export default function MiJornada() {
             <span className="min-w-0">
               <b className="block text-[15px] text-slate-900">Checklist pre-uso</b>
               <span className="block text-xs text-slate-500">
-                {hecho ? `Hecho hoy a las ${hora(hoy[0].creado_en)}` : "Pendiente de hoy"}
+                {!hecho
+                  ? "Pendiente de hoy"
+                  : checklistPorEnviar
+                    ? `Guardado en tu teléfono a las ${hora(hoy[0].creado_en)}`
+                    : `Hecho hoy a las ${hora(hoy[0].creado_en)}`}
               </span>
             </span>
-            <Chip texto={hecho ? "Hecho" : "Pendiente"} color={hecho ? "g" : "m"} />
+            {checklistPorEnviar ? (
+              <Chip texto="Falta enviar" color="a" />
+            ) : (
+              <Chip texto={hecho ? "Hecho" : "Pendiente"} color={hecho ? "g" : "m"} />
+            )}
             <ChevronRight size={18} className="text-slate-400" aria-hidden />
           </button>
 
@@ -323,7 +349,11 @@ export default function MiJornada() {
             <span className="min-w-0">
               <b className="block text-[15px] text-slate-900">Autorización de la salida</b>
               <span className="block text-xs text-slate-500">
-                {esLider ? "La da quien autoriza" : "La da tu líder"}
+                {checklistPorEnviar
+                  ? "Se pide al volver la señal"
+                  : esLider
+                    ? "La da quien autoriza"
+                    : "La da tu líder"}
               </span>
             </span>
             <Chip texto={hecho ? estado.texto : "Al terminar"} color={hecho ? estado.color : "m"} />
@@ -348,7 +378,12 @@ export default function MiJornada() {
           }`}
         >
           <b className="block">{TEXTO_DEL_RESULTADO[estadoFatiga.resultado].titulo}</b>
-          <span className="text-sm">{TEXTO_DEL_RESULTADO[estadoFatiga.resultado].detalle}</span>
+          <span className="text-sm">
+            {detalleDelResultado(
+              estadoFatiga.resultado,
+              ultimaFatiga?.sin_enviar ? "en_el_telefono" : "enviado"
+            )}
+          </span>
         </div>
       )}
       {conFatiga && esLider && delEquipo && (
@@ -418,6 +453,15 @@ export default function MiJornada() {
         ))
       )}
 
+      {puedeFirmar && ultimaFatiga?.id !== undefined && ultimaFatiga.firmada_en === null && (
+        <FatigaPorFirmar
+          key={ultimaFatiga.id}
+          id={ultimaFatiga.id}
+          hora={hora(ultimaFatiga.creado_en)}
+          onFirmada={() => void recargar()}
+        />
+      )}
+
       {hoy.length > 0 && (
         <section aria-labelledby="de-hoy">
           <h2
@@ -449,7 +493,13 @@ export default function MiJornada() {
                       : "Pendiente de SSOMA"}
                   </p>
                 )}
-                {puedeFirmar && (
+                {c.sin_enviar && (
+                  <p className="mt-1 text-xs font-semibold text-amber-700">
+                    Guardado en tu teléfono, falta enviar.
+                    {puedeFirmar && " Se firma cuando vuelva la señal."}
+                  </p>
+                )}
+                {puedeFirmar && !c.sin_enviar && (
                   <div className="mt-2">
                     <button
                       type="button"
@@ -490,11 +540,7 @@ export default function MiJornada() {
           onRegistrada={(f: FatigaEnviada) => {
             setFatigaAbierta(false);
             setElegidaEnFatiga(f.equipoId);
-            if (f.enCola) {
-              setFatigaEnCola({ resultado: f.resultado, creado_en: f.creadoEn });
-            } else {
-              void recargar();
-            }
+            void recargar();
           }}
         />
       )}

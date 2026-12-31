@@ -13,6 +13,7 @@ import { useEffect, useRef, useState } from "react";
 import AvisoDeUnidad from "./AvisoDeUnidad";
 import {
   avanzaSola,
+  detalleDelResultado,
   faltaEnLaPregunta,
   LICENCIAS,
   PREGUNTAS_DE_FATIGA,
@@ -96,25 +97,32 @@ export default function FatigaPorPasos({
   // Se fija al ABRIR, no al enviar: un doble toque manda el mismo código y el servidor no duplica.
   const [clienteUuid] = useState(() => crypto.randomUUID());
 
-  // Las unidades se leen si hay señal; sin ella se escribe el activo a mano y el test se llena igual.
+  // Las unidades se leen del servidor o de lo que guardó el teléfono; sin ninguna de las dos queda al menos la suya, y
+  // también se puede escribir el activo a mano.
+  const asignadaId = asignada?.equipo_id;
+  const asignadaPlaca = asignada?.placa_codigo;
   useEffect(() => {
     if (!conUnidades) return;
     let vigente = true;
     apiFetch("/api/erp/checklists/unidades")
       .then((res) => (res.ok ? res.json() : null))
+      .catch(() => null)
       .then((cuerpo) => {
-        if (!vigente || !cuerpo) return;
-        const lista: UnidadParaChecklist[] = Array.isArray(cuerpo.data) ? cuerpo.data : [];
+        if (!vigente) return;
+        const lista: UnidadParaChecklist[] = Array.isArray(cuerpo?.data)
+          ? cuerpo.data
+          : asignadaId !== undefined
+            ? [{ id: asignadaId, placa_codigo: asignadaPlaca ?? "" }]
+            : [];
         setEquipos(lista);
         if (equipoIdInicial !== null && lista.some((e) => e.id === equipoIdInicial)) {
           setEquipoId(String(equipoIdInicial));
         }
-      })
-      .catch(() => undefined);
+      });
     return () => {
       vigente = false;
     };
-  }, [conUnidades, equipoIdInicial]);
+  }, [conUnidades, equipoIdInicial, asignadaId, asignadaPlaca]);
 
   // Tocar Sí o No guarda la respuesta y pasa a la siguiente (salvo la última y las que piden un detalle): un toque por
   // pregunta. Pasa unos instantes después de marcarla, para que se vea que el toque quedó registrado; en ese lapso los
@@ -407,7 +415,7 @@ export default function FatigaPorPasos({
             <h2 className="text-xl font-bold">Revisa y envía</h2>
             <div className={`rounded-xl border-l-4 p-4 ${COLOR[textoAdelanto.color]}`}>
               <b className="block">{textoAdelanto.titulo}</b>
-              <span className="text-sm">{textoAdelanto.detalle}</span>
+              <span className="text-sm">{detalleDelResultado(adelanto, "por_enviar")}</span>
             </div>
             <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
               {PREGUNTAS_DE_FATIGA.map((p, i) => (
@@ -429,7 +437,12 @@ export default function FatigaPorPasos({
             </h2>
             <div className={`rounded-xl border-l-4 p-4 ${COLOR[textoFinal.color]}`}>
               <b className="block">{textoFinal.titulo}</b>
-              <span className="text-sm">{textoFinal.detalle}</span>
+              <span className="text-sm">
+                {detalleDelResultado(
+                  enviado.resultado,
+                  enviado.enCola ? "en_el_telefono" : "enviado"
+                )}
+              </span>
             </div>
             {enviado.enCola && (
               <p className="rounded-xl bg-slate-50 p-3 text-sm text-slate-700">

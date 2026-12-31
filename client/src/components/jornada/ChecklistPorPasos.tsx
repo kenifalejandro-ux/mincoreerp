@@ -11,6 +11,7 @@ import { ArrowLeft, Camera, X } from "lucide-react";
 import { useState } from "react";
 
 import AvisoDeUnidad from "./AvisoDeUnidad";
+import { anotarChecklist } from "./enElTelefono";
 import {
   consecuenciaDeEnviar,
   criticasSinFoto,
@@ -252,6 +253,12 @@ export default function ChecklistPorPasos({
       }
       // 202 = no había red y quedó en la cola del teléfono (ver apiFetch): sus fotos entran detrás.
       if (res.status === 202) {
+        // «Mi jornada» y el IPERC lo leen mientras siga por enviar (ver enElTelefono.ts).
+        anotarChecklist(usuario?.id ?? "", clienteUuid, {
+          resultado: resp.fallaCritica ? "no_apta" : resp.fallaMenor ? "observado" : "bien",
+          placa: equipos.find((e) => String(e.id) === equipoId)?.placa_codigo ?? null,
+          creadoEn: Date.now(),
+        });
         const perdidas = await enviarFotosDeFalla(clienteUuid, fotosAEnviar, true);
         setEnviado({
           id: null,

@@ -58,6 +58,8 @@ export interface IpercDeLaPersona {
   motivo_rechazo?: string | null;
   aprobado_por_nombre?: string | null;
   aprobado_en?: string | null;
+  /** Se llenó sin señal y sigue en el teléfono (ver copiaDeIperc.ts). */
+  sin_enviar?: boolean;
 }
 
 /** Lo que cambia la lista de IPERC o las tareas para llenar: la pantalla los escucha en vivo (ver useEnVivo). */
@@ -206,11 +208,12 @@ export function cuerpoDelIperc(
 
 /** Cómo se ve el estado de un IPERC para quien lo llenó. */
 export function estadoDelIperc(
-  i: Pick<IpercDeLaPersona, "estado" | "firmada_en"> & { salida?: Salida | null }
+  i: Pick<IpercDeLaPersona, "estado" | "firmada_en" | "sin_enviar"> & { salida?: Salida | null }
 ): {
   texto: string;
   color: "g" | "a" | "r";
 } {
+  if (i.sin_enviar) return { texto: "Falta enviar", color: "a" };
   if (i.estado === "aprobado") return { texto: "Aprobado", color: "g" };
   if (i.estado === "rechazado") return { texto: "Rechazado", color: "r" };
   if (i.salida === "no_sale") return { texto: "No sale", color: "r" };

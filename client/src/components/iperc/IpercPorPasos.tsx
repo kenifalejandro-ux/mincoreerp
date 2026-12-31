@@ -50,6 +50,7 @@ import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import FirmaDigital from "../firmas/FirmaDigital";
+import type { Impedimento } from "../jornada/impedimento";
 import { unidadAsignadaGuardada } from "../jornada/unidadAsignada";
 
 type Paso = "tarea" | "ultima" | "datos" | "peligros" | "verificacion" | "revisar" | "enviado";
@@ -77,6 +78,7 @@ export default function IpercPorPasos({
   reglas,
   correccion,
   ultimos,
+  impedimento = null,
   onRecordar,
   onCerrar,
   onTerminado,
@@ -88,6 +90,8 @@ export default function IpercPorPasos({
   correccion?: Correccion;
   /** Lo que registró la última vez en cada tarea (#836). */
   ultimos?: UltimoRegistro[];
+  /** Su fatiga o su unidad no lo dejan salir: se llena igual, pero no dice «Puedes empezar la tarea». */
+  impedimento?: Impedimento | null;
   onRecordar?: (u: UltimoRegistro) => void;
   onCerrar: () => void;
   /** Se envió (o quedó guardado sin señal): la lista de «Mis IPERC» se vuelve a leer. */
@@ -162,7 +166,8 @@ export default function IpercPorPasos({
           salida_motivos: resultado.motivos,
         },
         puedeFirmar,
-        String
+        String,
+        impedimento
       )
     : null;
   // Los grupos que se responden Sí o No uno por uno: los que no son de «tocar los que aplican».
