@@ -25,6 +25,7 @@ import FatigaDelEquipo from "./FatigaDelEquipo";
 import FatigaPorFirmar from "./FatigaPorFirmar";
 import FatigaPorPasos, { type FatigaEnviada } from "./FatigaPorPasos";
 import {
+  decisionDeSalida,
   deHoy,
   deLaJornada,
   estadoDeLaJornada,
@@ -35,7 +36,7 @@ import {
   type EstadoDeLaJornada,
 } from "./jornadaAcceso";
 import { marcarResumenVisto } from "./novedadResumen";
-import { irAlIperc } from "./resumenDeJornada";
+import { EVENTOS_DE_JORNADA, irAlIperc } from "./resumenDeJornada";
 import ResumenDeLaJornada from "./ResumenDeLaJornada";
 import { leerUnidadAsignada, unidadAsignadaGuardada, type UnidadAsignada } from "./unidadAsignada";
 import { useResumenDeJornada } from "./useResumenDeJornada";
@@ -45,6 +46,7 @@ import { tieneModulo } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
 import { resultadoDe } from "../checklists/registro";
+import { useEnVivo } from "../comunes/useEnVivo";
 import FirmaDigital from "../firmas/FirmaDigital";
 
 const CHIP: Record<ColorDeEstado, string> = {
@@ -120,19 +122,26 @@ export default function MiJornada() {
   const { recargar: recargarResumen, registros, turnos } = resumen;
   const [resumenAbierto, setResumenAbierto] = useState(false);
 
-  // Lee la lista y la aplica. Se usa desde eventos (reintentar, sincronizar, registrar): el efecto de
-  // abajo hace su propia lectura al abrir, para no tocar el estado de forma síncrona dentro del efecto.
-  const recargar = useCallback(async () => {
-    const [leida, f] = await Promise.all([
-      leerJornada(),
-      conFatiga ? leerFatigas() : null,
-      recargarResumen(),
-    ]);
-    if (leida) setLista(leida);
-    setError(leida === null);
-    if (f) setFatigas(f);
-    setFatigasIntentadas(true);
-  }, [conFatiga, recargarResumen]);
+  // Lee las listas y las aplica. `antes` es lo que hay que esperar para mostrarlas (el resumen, si también cambia).
+  const leerListas = useCallback(
+    async (antes?: Promise<unknown>) => {
+      const [leida, f] = await Promise.all([
+        leerJornada(),
+        conFatiga ? leerFatigas() : null,
+        antes,
+      ]);
+      if (leida) setLista(leida);
+      setError(leida === null);
+      if (f) setFatigas(f);
+      setFatigasIntentadas(true);
+    },
+    [conFatiga]
+  );
+  // Se usa desde eventos (reintentar, sincronizar, registrar): el efecto de abajo hace su propia lectura al abrir, para
+  // no tocar el estado de forma síncrona dentro del efecto.
+  const recargar = useCallback(() => leerListas(recargarResumen()), [leerListas, recargarResumen]);
+  // La decisión de la salida se ve apenas la toman. El resumen escucha por su cuenta (ver useResumenDeJornada).
+  useEnVivo(EVENTOS_DE_JORNADA, leerListas);
 
   useEffect(() => {
     let vigente = true;
@@ -203,6 +212,7 @@ export default function MiJornada() {
   const numeroDelChecklist = conFatiga ? 2 : 1;
   const hecho = hoy.length > 0;
   const cambio = unidadCambiada(hoy, asignada);
+  const decision = decisionDeSalida(hoy[0]);
   const fecha = new Date().toLocaleDateString("es-PE", {
     timeZone: "America/Lima",
     weekday: "long",
@@ -351,9 +361,11 @@ export default function MiJornada() {
               <span className="block text-xs text-slate-500">
                 {checklistPorEnviar
                   ? "Se pide al volver la señal"
-                  : esLider
-                    ? "La da quien autoriza"
-                    : "La da tu líder"}
+                  : decision?.en
+                    ? `Decidida a las ${hora(decision.en)}`
+                    : esLider
+                      ? "La da quien autoriza"
+                      : "La da tu líder"}
               </span>
             </span>
             <Chip texto={hecho ? estado.texto : "Al terminar"} color={hecho ? estado.color : "m"} />
@@ -384,6 +396,26 @@ export default function MiJornada() {
               ultimaFatiga?.sin_enviar ? "en_el_telefono" : "enviado"
             )}
           </span>
+        </div>
+      )}
+      {decision && (
+        <div
+          role={decision.autorizada ? "status" : "alert"}
+          className={`rounded-2xl border-l-4 p-4 ${
+            decision.autorizada
+              ? "border-emerald-500 bg-emerald-50 text-emerald-900"
+              : "border-red-500 bg-red-50 text-red-900"
+          }`}
+        >
+          <b className="block">{decision.titulo}</b>
+          {decision.motivo && (
+            <span className="block break-words text-sm">Motivo: {decision.motivo}</span>
+          )}
+          {(decision.por || decision.en) && (
+            <span className="mt-1 block text-xs">
+              {[decision.por, decision.en && hora(decision.en)].filter(Boolean).join(" · ")}
+            </span>
+          )}
         </div>
       )}
       {conFatiga && esLider && delEquipo && (
@@ -501,17 +533,28 @@ export default function MiJornada() {
                 )}
                 {puedeFirmar && !c.sin_enviar && (
                   <div className="mt-2">
-                    <button
-                      type="button"
-                      aria-expanded={firmando === c.id}
-                      onClick={() => setFirmando(firmando === c.id ? null : c.id)}
-                      className="min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-semibold"
-                    >
-                      {firmando === c.id ? "Ocultar la firma" : "Firmar"}
-                    </button>
+                    {c.firmada_en && firmando !== c.id ? (
+                      <p className="flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                        <Check size={14} aria-hidden />
+                        Lo firmaste a las {hora(c.firmada_en)}
+                      </p>
+                    ) : (
+                      <button
+                        type="button"
+                        aria-expanded={firmando === c.id}
+                        onClick={() => setFirmando(firmando === c.id ? null : c.id)}
+                        className="min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-semibold"
+                      >
+                        {firmando === c.id ? "Ocultar la firma" : "Firmar"}
+                      </button>
+                    )}
                     {firmando === c.id && (
                       <div className="mt-2">
-                        <FirmaDigital registroTipo="checklist" registroId={String(c.id)} />
+                        <FirmaDigital
+                          registroTipo="checklist"
+                          registroId={String(c.id)}
+                          onFirmado={() => void recargar()}
+                        />
                       </div>
                     )}
                   </div>

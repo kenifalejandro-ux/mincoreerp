@@ -126,6 +126,29 @@ describe("Visto bueno de SSOMA al checklist de los líderes", () => {
     await closeDatabase();
   }, 60_000);
 
+  it("la firma de quien lo llenó va en el registro; la de otra persona no cuenta como suya", async () => {
+    const id = await llenar(conductor);
+    const suFirma = async () => ({
+      lista: ((await fila(conductor, id)) as Fila & { firmada_en: string | null }).firmada_en,
+      detalle: (await conductor.get(`${CK}/${id}`)).body.firmada_en as string | null,
+    });
+    expect(await suFirma()).toEqual({ lista: null, detalle: null });
+    expect((await firmar(admin, id, "checklist")).status).toBe(201);
+    expect(await suFirma()).toEqual({ lista: null, detalle: null });
+    expect((await firmar(conductor, id, "checklist")).status).toBe(201);
+    const firmada = await suFirma();
+    expect(firmada.lista).toBeTruthy();
+    expect(firmada.detalle).toBe(firmada.lista);
+    const avisos = await withTenant(a.tenant.id, (c) =>
+      c.query(
+        `SELECT 1 FROM eventos_tiempo_real
+          WHERE tenant_id = $1 AND tipo = 'checklists.firmado' AND payload->>'checklistId' = $2`,
+        [a.tenant.id, String(id)]
+      )
+    );
+    expect(avisos.rows.length).toBe(2);
+  });
+
   it("solo los checklists de los líderes piden visto bueno, los de conductores no", async () => {
     const delLider1 = await llenar(lider1);
     const delLider2 = await llenar(lider2);

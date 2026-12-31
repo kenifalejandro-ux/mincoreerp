@@ -29,6 +29,12 @@ export interface ChecklistDeLaJornada {
   resultado: string;
   /** libre, no_sale, por_autorizar, autorizada o rechazada. */
   salida?: string | null;
+  /** Quién decidió la salida, cuándo y por qué. */
+  salida_por_nombre?: string | null;
+  salida_en?: string | null;
+  salida_motivo?: string | null;
+  /** Cuándo lo firmó quien lo llenó; null = falta su firma. */
+  firmada_en?: string | null;
   creado_en: string;
   /** El que lo llenó es un líder de mina: su checklist lleva el visto bueno de SSOMA (#739). */
   de_lider?: boolean;
@@ -103,6 +109,27 @@ export function estadoDeLaJornada(
 /** La unidad (o el activo) de un checklist, para mostrarla. */
 export function unidadDe(c: Pick<ChecklistDeLaJornada, "placa_codigo" | "activo_texto">): string {
   return c.placa_codigo ?? c.activo_texto ?? "—";
+}
+
+export interface DecisionDeSalida {
+  autorizada: boolean;
+  titulo: string;
+  por: string | null;
+  en: string | null;
+  motivo: string | null;
+}
+
+/** Lo que decidieron sobre la salida de la unidad de este checklist; null mientras no la decida nadie. */
+export function decisionDeSalida(c: ChecklistDeLaJornada | undefined): DecisionDeSalida | null {
+  if (c?.salida !== "autorizada" && c?.salida !== "rechazada") return null;
+  const autorizada = c.salida === "autorizada";
+  return {
+    autorizada,
+    titulo: `${autorizada ? "Autorizaron" : "No autorizaron"} la salida de ${unidadDe(c)}`,
+    por: c.salida_por_nombre ?? null,
+    en: c.salida_en ?? null,
+    motivo: c.salida_motivo?.trim() || null,
+  };
 }
 
 /** ¿Cambió la unidad? La unidad asignada hoy todavía no tiene checklist y ya se hizo otro: es el caso en que «Mi

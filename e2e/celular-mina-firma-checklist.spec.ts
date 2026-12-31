@@ -2,7 +2,7 @@
  *
  * La firma del checklist en el celular del conductor de mina (393 px), en una empresa con Checklists y Firmas:
  *  1. Con señal: al enviar, el mismo paso «enviado» deja firmar (firma dibujada); queda guardada y «Mi jornada»
- *     ya lo muestra firmado.
+ *     ya lo muestra firmado, sin volver a ofrecer «Firmar».
  *  2. Sin señal: no se ofrece firmar y avisa que se hace después; con señal, se firma desde «Mi jornada».
  * Sin el módulo Firmas no se ve nada de esto: lo comprueba celular-mina-checklist-por-pasos.spec.ts.
  */
@@ -51,7 +51,7 @@ test("con señal el conductor firma su checklist al enviarlo y «Mi jornada» lo
   page,
   request,
   browser,
-}) => {
+}, info) => {
   test.setTimeout(240_000);
   const { contexto, pagina } = await conductorConFirmas(page, request, browser);
   try {
@@ -74,8 +74,12 @@ test("con señal el conductor firma su checklist al enviarlo y «Mi jornada» lo
 
     await f.getByRole("button", { name: "Terminar" }).click();
     await expect(pagina.getByText("Apta: puede salir").first()).toBeVisible({ timeout: 20_000 });
-    await pagina.getByRole("button", { name: "Firmar", exact: true }).click();
-    await expect(pagina.getByText("Ya firmaste este registro.")).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByText(/^Lo firmaste a las/)).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByRole("button", { name: "Firmar", exact: true })).toHaveCount(0);
+    await info.attach("checklist-firmado", {
+      body: await pagina.screenshot(),
+      contentType: "image/png",
+    });
   } finally {
     await contexto.close();
   }
@@ -113,6 +117,9 @@ test("sin señal no se ofrece firmar y se firma después desde «Mi jornada»", 
     await dibujarFirma(pagina);
     await pagina.getByRole("button", { name: "Guardar firma dibujada" }).click();
     await expect(pagina.getByText("La firma quedó guardada.")).toBeVisible({ timeout: 20_000 });
+    await pagina.getByRole("button", { name: "Ocultar la firma" }).click();
+    await expect(pagina.getByText(/^Lo firmaste a las/)).toBeVisible({ timeout: 20_000 });
+    await expect(pagina.getByRole("button", { name: "Firmar", exact: true })).toHaveCount(0);
   } finally {
     await contexto.close();
   }

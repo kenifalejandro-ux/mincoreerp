@@ -6,6 +6,7 @@ import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pag
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { columnaVencido } from "../../server/services/retencionRegistros.service";
 import {
+  columnaDeFirmaPropia,
   columnasDeVistoBueno,
   condicionSinVistoBueno,
 } from "../../server/services/vistoBuenoSsoma.service";
@@ -207,7 +208,7 @@ export const ChecklistsRepository = {
       SELECT c.id, c.equipo_id, ${unidad.columna}, c.activo_texto, c.plantilla_id, c.plantilla_version, c.usuario_id,
         u.nombre AS usuario_nombre, c.fecha, c.turno, c.resultado,
         c.observaciones_generales, c.lectura_valor::float8 AS lectura_valor, c.aviso_registro,
-        c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnaVencido()},
+        c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnaDeFirmaPropia()}, ${columnaVencido()},
         (SELECT count(*)::int FROM checklist_fotos f
           WHERE f.tenant_id = c.tenant_id AND f.checklist_id = c.id) AS fotos
       FROM checklists c
@@ -311,7 +312,7 @@ export const ChecklistsRepository = {
     const unidad = unidadDelChecklist(conUnidades);
     const r = await client.query(
       `SELECT c.id, c.usuario_id, ${unidad.columna}, c.activo_texto, u.nombre AS usuario_nombre, c.fecha, c.turno,
-              c.resultado, c.creado_en, ${SALIDA}, ${FALLAS}, ${columnasDeVistoBueno()}
+              c.resultado, c.creado_en, ${SALIDA}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnaDeFirmaPropia()}
          FROM checklists c
          ${unidad.join}
          JOIN usuarios u ON u.id = c.usuario_id
@@ -337,7 +338,7 @@ export const ChecklistsRepository = {
       `SELECT c.id, c.equipo_id, ${unidad.columna}, c.activo_texto, c.plantilla_id, c.plantilla_version, c.usuario_id,
          u.nombre AS usuario_nombre, c.fecha, c.turno, c.resultado,
          c.observaciones_generales, c.lectura_valor::float8 AS lectura_valor, c.aviso_registro,
-         c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${columnasDeVistoBueno()}, ${columnaVencido()}
+         c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${columnasDeVistoBueno()}, ${columnaDeFirmaPropia()}, ${columnaVencido()}
        FROM checklists c
        ${unidad.join}
        JOIN usuarios u ON u.id = c.usuario_id
