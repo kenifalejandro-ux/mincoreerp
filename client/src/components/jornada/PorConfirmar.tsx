@@ -1,7 +1,8 @@
 // client/src/components/jornada/PorConfirmar.tsx
 //
 // «Por confirmar» del líder de mina en el celular (#778): en una sola pantalla, lo de su gente que espera su respuesta.
-// Salidas (autorizar o no, y firmar), fatiga (firmar la revisión), IPERC (aprobar y firmar, o rechazar) y checklists (firmar). Las ventanas con que se
+// Salidas (autorizar o no, y firmar), fatiga (firmar la revisión), IPERC (aprobar y firmar, o rechazar) checklists (firmar) y
+// órdenes de trabajo (firmar, pasar al jefe y liberar la unidad). Las ventanas con que se
 // decide son las mismas de la laptop. Confirmar necesita señal: sin ella los botones se apagan y la pantalla lo dice. El
 // historial y los filtros están en Gestión de mantenimiento.
 import {
@@ -15,12 +16,13 @@ import {
   Truck,
   WifiOff,
   X,
-  type LucideIcon,
 } from "lucide-react";
-import { Suspense, lazy, useState, type ReactNode } from "react";
+import { Suspense, lazy, useState } from "react";
 
+import { NEGAR, NEUTRO, PRINCIPAL } from "./botonesPorConfirmar";
 import type { FatigaDeLaJornada } from "./fatigaDeLaJornada";
 import { unidadDe } from "./jornadaAcceso";
+import OrdenesPorConfirmar from "./OrdenesPorConfirmar";
 import {
   contarPorConfirmar,
   DIAS_POR_CONFIRMAR,
@@ -28,6 +30,7 @@ import {
   type ChecklistPorFirmar,
   type SalidaPorConfirmar,
 } from "./porConfirmar";
+import { Seccion, Tarjeta } from "./TarjetaPorConfirmar";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import DecidirSalida from "../checklists/DecidirSalida";
@@ -45,91 +48,11 @@ import { rutaDelPdfDeIperc } from "../mantenimiento/mantenimientoApi";
 // pdf.js pesa: se baja solo al abrir una vista previa.
 const VistaPreviaPdf = lazy(() => import("../comunes/VistaPreviaPdf"));
 
-const BOTON =
-  "flex min-h-[44px] items-center justify-center gap-1.5 rounded-xl px-4 text-sm font-bold disabled:opacity-50";
-const PRINCIPAL = `${BOTON} bg-[#BADC1E] text-[#0A1014]`;
-const NEUTRO = `${BOTON} border border-slate-300 text-slate-700`;
-const NEGAR = `${BOTON} border border-red-300 text-red-700`;
-
 const SALIDA_DEL_IPERC = {
   espera: { texto: "Espera para empezar", clase: "bg-amber-100 text-amber-800" },
   no_sale: { texto: "No sale", clase: "bg-red-100 text-red-700" },
   sale: { texto: "Por aprobar", clase: "bg-slate-100 text-slate-700" },
 } as const;
-
-function Seccion({
-  titulo,
-  Icono,
-  color,
-  cuantos,
-  esNuevo = false,
-  children,
-}: {
-  titulo: string;
-  Icono: LucideIcon;
-  color: string;
-  cuantos: number;
-  esNuevo?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <section aria-label={titulo}>
-      <h2 className="mb-2 flex items-center gap-2 text-sm font-bold text-slate-900">
-        <span className={`grid h-8 w-8 place-items-center rounded-lg ${color}`}>
-          <Icono size={18} aria-hidden />
-        </span>
-        {titulo}
-        {cuantos > 0 && (
-          <span className="rounded-full bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
-            {cuantos}
-          </span>
-        )}
-        {esNuevo && (
-          <span className="rounded-full bg-sky-500 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
-            Nuevo
-          </span>
-        )}
-      </h2>
-      <ul className="space-y-2">{children}</ul>
-    </section>
-  );
-}
-
-/** Una tarjeta: quién, qué unidad o lugar, cuándo, cómo está y qué se puede hacer. */
-function Tarjeta({
-  nombre,
-  detalle,
-  chip,
-  alerta = false,
-  children,
-}: {
-  nombre: string;
-  detalle: string;
-  chip: { texto: string; clase: string };
-  alerta?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <li
-      className={`space-y-3 rounded-2xl border bg-white p-4 text-sm shadow-sm ${
-        alerta ? "border-red-300" : "border-slate-200"
-      }`}
-    >
-      <div className="flex items-start justify-between gap-3">
-        <span className="min-w-0">
-          <b className="block break-words text-[15px] text-slate-900">{nombre}</b>
-          <span className="block break-words text-xs text-slate-500">{detalle}</span>
-        </span>
-        <span
-          className={`shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap ${chip.clase}`}
-        >
-          {chip.texto}
-        </span>
-      </div>
-      {children}
-    </li>
-  );
-}
 
 export default function PorConfirmar({
   lista,
@@ -216,7 +139,7 @@ export default function PorConfirmar({
               </p>
             )}
             {!lista && !sinSenal && <p className="text-sm text-slate-500">Cargando…</p>}
-            {lista && total === 0 && (
+            {lista && total === 0 && lista.ordenes.length === 0 && (
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
                 <CheckCircle2 size={32} className="mx-auto text-emerald-600" aria-hidden />
                 <b className="mt-2 block">Nada por confirmar</b>
@@ -426,10 +349,21 @@ export default function PorConfirmar({
               </Seccion>
             )}
 
+            {lista && lista.ordenes.length > 0 && (
+              <OrdenesPorConfirmar
+                ordenes={lista.ordenes}
+                sinSenal={sinSenal}
+                onHecho={listo}
+                onCambio={onCambio}
+              />
+            )}
+
             {lista && (
               <p className="text-center text-xs text-slate-500">
                 Se muestra lo de los últimos {DIAS_POR_CONFIRMAR} días. Lo anterior está en Gestión
                 de mantenimiento.
+                {lista.ordenes.length > 0 &&
+                  " Las órdenes de trabajo siguen aquí hasta resolverse."}
               </p>
             )}
           </div>

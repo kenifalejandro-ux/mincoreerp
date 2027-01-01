@@ -36,6 +36,7 @@ import {
   type EstadoDeLaJornada,
 } from "./jornadaAcceso";
 import { marcarResumenVisto } from "./novedadResumen";
+import OrdenesPorFirmar from "./OrdenesPorFirmar";
 import { EVENTOS_DE_JORNADA, irAlIperc } from "./resumenDeJornada";
 import ResumenDeLaJornada from "./ResumenDeLaJornada";
 import { leerUnidadAsignada, unidadAsignadaGuardada, type UnidadAsignada } from "./unidadAsignada";
@@ -277,6 +278,8 @@ export default function MiJornada() {
       {esLider && (
         <AvisoPorConfirmar alertasDeHoy={alertasDelEquipo} onCambio={() => void recargar()} />
       )}
+
+      <OrdenesPorFirmar />
 
       <section aria-labelledby="tu-jornada">
         <h2

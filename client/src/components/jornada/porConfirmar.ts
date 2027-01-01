@@ -1,9 +1,10 @@
 // client/src/components/jornada/porConfirmar.ts
 //
-// «Por confirmar» del líder de mina (#778), sin React: qué le falta confirmar de su gente (salidas, fatiga, IPERC y checklists), cómo
+// «Por confirmar» del líder de mina (#778), sin React: qué le falta confirmar de su gente (salidas, fatiga, IPERC, checklists y órdenes de trabajo), cómo
 // se cuenta y en qué orden se muestra. Son las mismas listas de la laptop; aquí, las de la última semana.
 import type { FatigaDeLaJornada } from "./fatigaDeLaJornada";
 import { diaEnLima, type ChecklistDeLaJornada } from "./jornadaAcceso";
+import { EVENTOS_DE_ORDENES, leTocaAlLider, type OrdenPorConfirmar } from "./ordenesDeMina";
 import { apiFetch } from "../../services/apiClient";
 import type { IpercPorConfirmar } from "../iperc/ipercCelular";
 
@@ -31,12 +32,14 @@ export interface PorConfirmar {
   fatigas: FatigaPorConfirmar[];
   ipercs: IpercPorConfirmar[];
   checklists: ChecklistPorFirmar[];
+  ordenes: OrdenPorConfirmar[];
 }
 export const NADA_POR_CONFIRMAR: PorConfirmar = {
   salidas: [],
   fatigas: [],
   ipercs: [],
   checklists: [],
+  ordenes: [],
 };
 
 /** Qué puede confirmar esta persona: según sus permisos y los módulos de su empresa. */
@@ -54,6 +57,7 @@ export const EVENTOS_POR_CONFIRMAR = [
   "iperc.firmado",
   "iperc.estado_cambiado",
   "iperc.eliminado",
+  ...EVENTOS_DE_ORDENES,
 ] as const;
 
 const rutas = (ahora: Date, decideSalidas: boolean): Record<keyof PorConfirmar, string> => {
@@ -64,6 +68,7 @@ const rutas = (ahora: Date, decideSalidas: boolean): Record<keyof PorConfirmar, 
     ipercs: "/api/erp/iperc/por-responder?todos=1",
     // El que espera su decisión de salida se firma ahí mismo, al decidir: no se cuenta dos veces.
     checklists: `/api/erp/checklists?firma_lider=pendiente${decideSalidas ? "&salida=resuelta" : ""}&pageSize=${MAXIMO}`,
+    ordenes: "/api/erp/ordenes_trabajo/por-confirmar",
   };
 };
 
@@ -85,19 +90,21 @@ export async function leerPorConfirmar(
   ahora = new Date()
 ): Promise<PorConfirmar | null> {
   const r = rutas(ahora, que.salidas);
-  const [salidas, fatigas, ipercs, checklists] = await Promise.all([
+  const [salidas, fatigas, ipercs, checklists, ordenes] = await Promise.all([
     que.salidas ? leerLista<SalidaPorConfirmar>(r.salidas) : [],
     que.fatigas ? leerLista<FatigaPorConfirmar>(r.fatigas) : [],
     que.ipercs ? leerLista<IpercPorConfirmar>(r.ipercs) : [],
     que.checklists ? leerLista<ChecklistPorFirmar>(r.checklists) : [],
+    que.ordenes ? leerLista<OrdenPorConfirmar>(r.ordenes) : [],
   ]);
-  if (!salidas || !fatigas || !ipercs || !checklists) return null;
+  if (!salidas || !fatigas || !ipercs || !checklists || !ordenes) return null;
   return {
     // Su propio checklist lo decide otra persona.
     salidas: salidas.filter((c) => c.usuario_id !== miId).reverse(),
     fatigas: ordenarFatigas(fatigas),
     ipercs,
     checklists: ordenarChecklists(checklists),
+    ordenes,
   };
 }
 
@@ -125,9 +132,9 @@ export function ordenarChecklists<T extends Pick<ChecklistPorFirmar, "resultado"
   );
 }
 
-/** Cuántos faltan; si una lista vino llena puede haber más («50 o más»). */
+/** Cuántos faltan (la orden que solo espera a su conductor no es pendiente del líder); si una lista vino llena puede haber más («50 o más»). */
 export function contarPorConfirmar(p: PorConfirmar): { total: number; puedeHaberMas: boolean } {
-  const listas = [p.salidas, p.fatigas, p.ipercs, p.checklists];
+  const listas = [p.salidas, p.fatigas, p.ipercs, p.checklists, p.ordenes.filter(leTocaAlLider)];
   return {
     total: listas.reduce((n, l) => n + l.length, 0),
     puedeHaberMas: listas.some((l) => l.length >= MAXIMO),
@@ -144,13 +151,15 @@ export function tituloPorConfirmar(p: PorConfirmar): string {
   return plural(total, "registro por confirmar", "registros por confirmar");
 }
 
-/** «1 salida · 2 fatigas · 1 IPERC · 3 checklists»: solo lo que hay. */
+/** «1 salida · 2 fatigas · 1 IPERC · 3 checklists · 1 orden»: solo lo que hay. */
 export function detallePorConfirmar(p: PorConfirmar): string {
+  const ordenes = p.ordenes.filter(leTocaAlLider).length;
   return [
     p.salidas.length && plural(p.salidas.length, "salida", "salidas"),
     p.fatigas.length && plural(p.fatigas.length, "fatiga", "fatigas"),
     p.ipercs.length && `${p.ipercs.length} IPERC`,
     p.checklists.length && plural(p.checklists.length, "checklist", "checklists"),
+    ordenes && plural(ordenes, "orden", "órdenes"),
   ]
     .filter(Boolean)
     .join(" · ");

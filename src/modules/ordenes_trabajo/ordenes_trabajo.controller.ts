@@ -24,6 +24,7 @@ import { iniciarCronometro, pausarOrden, reanudarOrden } from "./ordenes_trabajo
 import { archivosDeLaOrden, borrarArchivos } from "./ordenes_trabajo.fotos";
 import { pasarAlJefe, pasosDeLaOrden } from "./ordenes_trabajo.falla";
 import { esMecanico, exigirAsignada } from "./ordenes_trabajo.mecanico";
+import { ordenesPorConfirmar, ordenesPorFirmar } from "./ordenes_trabajo.pendientes";
 import { OrdenesTrabajoService } from "./ordenes_trabajo.service";
 
 /** Para la auditoría: solo las horas y la marca de «no opera» que cambiaron, antes y después. */
@@ -243,6 +244,38 @@ export const OrdenesTrabajoController = {
     }
   },
 
+  /** Las órdenes de su equipo que esperan algo del líder («Por confirmar» del celular). */
+  async getPorConfirmar(req: Request, res: Response) {
+    try {
+      const tenantId = getTenantId(req);
+      const data = await withTenant(tenantId, async (client) =>
+        ordenesPorConfirmar(
+          client,
+          tenantId,
+          req.usuario!.id,
+          await visibilidadDeOrdenes(client, tenantId, req.usuario!),
+          tieneUnidades(req.usuario)
+        )
+      );
+      res.json({ data });
+    } catch {
+      res.status(500).json({ message: "Error al obtener las órdenes por confirmar" });
+    }
+  },
+
+  /** Las órdenes que esperan la firma de quien consulta, porque él llenó el checklist. */
+  async getPorFirmar(req: Request, res: Response) {
+    try {
+      const tenantId = getTenantId(req);
+      const data = await withTenant(tenantId, (client) =>
+        ordenesPorFirmar(client, tenantId, req.usuario!.id, tieneUnidades(req.usuario))
+      );
+      res.json({ data });
+    } catch {
+      res.status(500).json({ message: "Error al obtener las órdenes por firmar" });
+    }
+  },
+
   async getPasos(req: Request, res: Response) {
     try {
       const tenantId = getTenantId(req);
@@ -257,7 +290,9 @@ export const OrdenesTrabajoController = {
           tieneUnidades(req.usuario),
           await visibilidadDeOrdenes(client, tenantId, req.usuario!)
         );
-        return orden ? { pasos: await pasosDeLaOrden(client, tenantId, id) } : null;
+        return orden
+          ? { pasos: await pasosDeLaOrden(client, tenantId, id, req.usuario!.id) }
+          : null;
       });
       if (!resultado) {
         res.status(404).json({ message: "Orden de trabajo no encontrada" });
