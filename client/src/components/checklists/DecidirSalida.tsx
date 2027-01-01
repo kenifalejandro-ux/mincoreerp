@@ -1,17 +1,25 @@
 // client/src/components/checklists/DecidirSalida.tsx
 //
 // La ventana para decidir si sale una unidad con fallas menores: qué falló, la decisión con su motivo y, si
-// sale, si se deja una orden para después. Necesita señal.
+// sale, si se deja una orden para después. Si quien decide es el líder de un conductor de mina, al guardar la decisión
+// firma el checklist aquí mismo: cerrar sin firmar no pierde la decisión, el checklist queda por firmar. Necesita señal.
 import { X } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { ListaDeFotosDeFallas } from "./FotosDelChecklist";
+import { useAuth } from "../../context/AuthContext";
+import { esLider } from "../../modules/rolesDeLider";
+import { tieneModulo } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
+import FirmaDigital from "../firmas/FirmaDigital";
 
 const SIN_SENAL = "Sin conexión: autorizar o negar una salida necesita señal.";
 
 interface Detalle {
   usuario_nombre: string;
+  /** Ver firmaDelLider.service.ts: lo llenó un conductor de mina y le falta la firma de su líder. */
+  pide_firma_lider?: boolean;
+  firma_lider?: object | null;
   items: { id: number; descripcion: string; estado: string; observacion: string | null }[];
 }
 
@@ -42,7 +50,8 @@ export default function DecidirSalida({
   unidad: string;
   /** La persona tiene Órdenes de trabajo: se le puede ofrecer dejar una. */
   conOrdenes: boolean;
-  onDecidida: () => void;
+  /** Ya se guardó la decisión; `firmado` dice si además firmó el checklist. */
+  onDecidida: (firmado: boolean) => void;
   onCerrar: () => void;
 }) {
   const [detalle, setDetalle] = useState<Detalle | null>(null);
@@ -50,6 +59,14 @@ export default function DecidirSalida({
   const [crearOrden, setCrearOrden] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [guardando, setGuardando] = useState(false);
+  const { usuario } = useAuth();
+  const firmaAlDecidir =
+    !!detalle?.pide_firma_lider &&
+    !detalle.firma_lider &&
+    esLider(usuario?.rol) &&
+    tieneModulo(usuario, "firmas");
+  /** La decisión guardada, mientras falta la firma. */
+  const [decidida, setDecidida] = useState<"sale" | "no_sale" | null>(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -79,7 +96,8 @@ export default function DecidirSalida({
         motivo: motivo.trim(),
         crear_orden: autoriza && crearOrden,
       });
-      onDecidida();
+      if (firmaAlDecidir) setDecidida(autoriza ? "sale" : "no_sale");
+      else onDecidida(false);
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo guardar la decisión.");
       setGuardando(false);
@@ -96,7 +114,9 @@ export default function DecidirSalida({
       >
         <div className="p-6 border-b flex justify-between items-start gap-3">
           <div className="min-w-0">
-            <h3 className="text-xl font-bold">¿Sale la unidad?</h3>
+            <h3 className="text-xl font-bold">
+              {decidida ? "Ahora firma el checklist" : "¿Sale la unidad?"}
+            </h3>
             <p className="text-sm text-slate-500 break-words">
               {unidad}
               {detalle ? ` · lo llenó ${detalle.usuario_nombre}` : ""}
@@ -104,7 +124,7 @@ export default function DecidirSalida({
           </div>
           <button
             type="button"
-            onClick={onCerrar}
+            onClick={() => (decidida ? onDecidida(false) : onCerrar())}
             aria-label="Cerrar"
             className="flex items-center justify-center min-w-[44px] min-h-[44px] text-slate-400 hover:text-slate-900"
           >
@@ -118,7 +138,31 @@ export default function DecidirSalida({
             </p>
           )}
           {!detalle && !error && <p className="text-sm text-slate-500">Cargando...</p>}
-          {detalle && (
+          {decidida && (
+            <>
+              <p
+                role="status"
+                className={`rounded-xl p-3 text-sm font-semibold ${
+                  decidida === "sale" ? "bg-emerald-50 text-emerald-900" : "bg-red-50 text-red-800"
+                }`}
+              >
+                Tu decisión quedó guardada: la unidad {decidida === "sale" ? "sale" : "no sale"}.
+              </p>
+              <FirmaDigital
+                registroTipo="checklist_lider"
+                registroId={String(id)}
+                onFirmado={() => onDecidida(true)}
+              />
+              <button
+                type="button"
+                onClick={() => onDecidida(false)}
+                className="min-h-[44px] w-full rounded-xl border border-slate-300 text-sm font-semibold text-slate-700"
+              >
+                Firmar después
+              </button>
+            </>
+          )}
+          {detalle && !decidida && (
             <>
               <section aria-label="Lo que falló" className="space-y-2">
                 <span className="text-xs font-bold text-slate-500 uppercase">Lo que falló</span>

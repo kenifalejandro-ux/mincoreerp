@@ -5,6 +5,7 @@ import { withTenant } from "../../server/config/database";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { tieneUnidades } from "../../server/shared/utils/modulos";
 import { getTenantId } from "../../server/shared/utils/request";
+import { esLider } from "../../server/shared/utils/rolesDeLider";
 import {
   parsePaginacion,
   armarRespuestaPaginada,
@@ -27,6 +28,7 @@ import {
   aniosDeRetencion,
   estadoDeRetencion,
 } from "../../server/services/retencionRegistros.service";
+import { contarSinFirmaDelLider } from "../../server/services/firmaDelLider.service";
 import { contarSinVistoBueno, ROL_SSOMA } from "../../server/services/vistoBuenoSsoma.service";
 import { quitarFotosDelChecklist } from "./checklists.fotos";
 import { ChecklistsService } from "./checklists.service";
@@ -121,7 +123,7 @@ export const ChecklistsController = {
     try {
       const tenantId = getTenantId(req);
       const paginacion = parseCursorPaginacion(req.query);
-      const { q, resultado, visto_bueno, desde, hasta, usuario_id, equipo_id } =
+      const { q, resultado, visto_bueno, firma_lider, desde, hasta, usuario_id, equipo_id } =
         req.validatedQuery as FiltrosDeListaInput;
       const filas = await withTenant(tenantId, async (client) =>
         ChecklistsService.getAll(
@@ -131,9 +133,11 @@ export const ChecklistsController = {
           tieneUnidades(req.usuario),
           {
             soloPorAutorizar: req.query.salida === "por_autorizar",
+            sinPorAutorizar: req.query.salida === "resuelta",
             q: q || undefined,
             resultado,
             soloSinVistoBueno: visto_bueno === "pendiente",
+            soloSinFirmaDelLider: firma_lider === "pendiente",
             desde,
             hasta,
             usuarioId: usuario_id,
@@ -166,17 +170,20 @@ export const ChecklistsController = {
     try {
       const tenantId = getTenantId(req);
       res.json(
-        await withTenant(tenantId, async (client) => ({
-          ...(await ChecklistsService.deHoy(
-            client,
-            tenantId,
-            await visibilidadDe(client, tenantId, req.usuario!)
-          )),
-          // Para el supervisor SSOMA: cuántos checklists de líderes esperan su visto bueno (#739).
-          ...(req.usuario?.rol === ROL_SSOMA
-            ? { sin_visto_bueno: await contarSinVistoBueno(client, tenantId) }
-            : {}),
-        }))
+        await withTenant(tenantId, async (client) => {
+          const visibilidad = await visibilidadDe(client, tenantId, req.usuario!);
+          return {
+            ...(await ChecklistsService.deHoy(client, tenantId, visibilidad)),
+            // Para el supervisor SSOMA: cuántos checklists de líderes esperan su visto bueno (#739).
+            ...(req.usuario?.rol === ROL_SSOMA
+              ? { sin_visto_bueno: await contarSinVistoBueno(client, tenantId) }
+              : {}),
+            // Para el líder: cuántos checklists de su gente esperan su firma.
+            ...(esLider(req.usuario?.rol)
+              ? { sin_firma_lider: await contarSinFirmaDelLider(client, tenantId, visibilidad) }
+              : {}),
+          };
+        })
       );
     } catch {
       res.status(500).json({ message: "Error al obtener los checklists de hoy" });

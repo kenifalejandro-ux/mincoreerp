@@ -941,6 +941,7 @@ describe("Checklists: registros en el ecosistema", () => {
           resultado: "no_apta",
           porAutorizar: true,
           sinVistoBueno: false,
+          sinFirmaDelLider: false,
           desde: "",
           hasta: "",
           usuarioId: "",

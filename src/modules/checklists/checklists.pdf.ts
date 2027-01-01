@@ -1,10 +1,10 @@
 /** src/modules/checklists/checklists.pdf.ts
  *
  * Los PDF del checklist (#755): el resumen de UN checklist (quién, unidad, puntos con su estado, fallas, salida y
- * visto bueno de SSOMA) y el resumen de un rango de días (una línea por checklist). Solo dibuja: qué filas ve cada
+ * visto bueno de SSOMA o la firma del líder) y el resumen de un rango de días (una línea por checklist). Solo dibuja: qué filas ve cada
  * persona lo decide la ruta.
  */
-import { armarPdf, fechaHoraLima } from "../../server/services/pdfBase.service";
+import { armarPdf, fechaHoraLima, pngSeDibuja } from "../../server/services/pdfBase.service";
 
 type Resultado = "bien" | "observado" | "no_apta";
 
@@ -21,6 +21,9 @@ export const TEXTO_DE_SALIDA: Record<string, string> = {
   no_sale: "La unidad no sale",
   libre: "Salida libre",
 };
+
+/** Alto en puntos del trazo de la firma; el ancho guarda la proporción del lienzo (3 a 1). */
+const ALTO_DE_FIRMA = 50;
 
 const ESTADO: Record<string, string> = { bien: "Bien", malo: "Falla", na: "N/A" };
 
@@ -39,6 +42,8 @@ export interface ChecklistParaPdf {
   observaciones_generales?: string | null;
   de_lider?: boolean;
   visto_bueno?: { firmado_en: string; por_nombre: string } | null;
+  /** La firma del líder de mina en el checklist de su conductor; solo se imprime si ya la puso. */
+  firma_lider?: { firmado_en: string; por_nombre: string } | null;
   items?: { descripcion: string; estado: string; observacion?: string | null; critica?: boolean }[];
   fallas?: string | null;
 }
@@ -48,7 +53,11 @@ const salidaDe = (c: ChecklistParaPdf) =>
   c.salida ? (TEXTO_DE_SALIDA[c.salida] ?? c.salida) : "Sin decisión de salida";
 
 /** El resumen de un checklist, con todos sus puntos. */
-export function pdfDeChecklist(c: ChecklistParaPdf, empresa: string): Promise<Buffer> {
+export function pdfDeChecklist(
+  c: ChecklistParaPdf,
+  empresa: string,
+  trazoDelLider: string | null = null
+): Promise<Buffer> {
   return armarPdf((doc) => {
     doc.fontSize(16).text("Checklist pre-uso", { align: "center" });
     doc
@@ -88,6 +97,21 @@ export function pdfDeChecklist(c: ChecklistParaPdf, empresa: string): Promise<Bu
           ? `Visto bueno de ${c.visto_bueno.por_nombre}: ${fechaHoraLima(c.visto_bueno.firmado_en)}`
           : "Sin visto bueno de SSOMA"
       );
+    }
+    if (c.firma_lider) {
+      // El renglón y su trazo van juntos: no se parten entre dos hojas.
+      if (doc.y > doc.page.height - 50 - ALTO_DE_FIRMA - 30) doc.addPage();
+      doc.moveDown(0.5).fontSize(11);
+      doc.text(
+        `Firma del líder de mina: ${c.firma_lider.por_nombre} · ${fechaHoraLima(c.firma_lider.firmado_en)}`
+      );
+      if (trazoDelLider) {
+        const png = Buffer.from(trazoDelLider.replace(/^data:image\/png;base64,/, ""), "base64");
+        // Un trazo dañado no deja sin PDF: queda el nombre y la hora.
+        if (pngSeDibuja(png)) {
+          doc.image(png, doc.x, doc.y + 4, { fit: [ALTO_DE_FIRMA * 3, ALTO_DE_FIRMA] });
+        }
+      }
     }
   });
 }
@@ -133,6 +157,7 @@ export function pdfDeResumenDeChecklists(
           f.visto_bueno ? `Visto bueno: ${f.visto_bueno.por_nombre}` : "Sin visto bueno de SSOMA"
         );
       }
+      if (f.firma_lider) doc.text(`Firma del líder de mina: ${f.firma_lider.por_nombre}`);
       doc.moveDown(0.4);
     });
   });

@@ -11,6 +11,7 @@ import {
   rangoDeFechasSchema,
   type RangoDeFechasInput,
 } from "../../server/schemas/rangoDeFechas.schema";
+import { trazoDeFirmaDelLider } from "../../server/services/firmaDelLider.service";
 import { nombreDeEmpresa } from "../../server/services/pdfBase.service";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
@@ -60,7 +61,7 @@ router.get(
   "/:id(\\d{1,9})/pdf",
   asyncHandler(async (req: Request, res: Response) => {
     const tenantId = getTenantId(req);
-    const { fila, empresa } = await withTenant(tenantId, async (client) => ({
+    const { fila, empresa, trazo } = await withTenant(tenantId, async (client) => ({
       fila: await ChecklistsService.getById(
         client,
         tenantId,
@@ -69,11 +70,12 @@ router.get(
         await visibilidadDe(client, tenantId, req.usuario!)
       ),
       empresa: await nombreDeEmpresa(client, tenantId),
+      trazo: await trazoDeFirmaDelLider(client, tenantId, Number(req.params.id)),
     }));
     if (!fila) throw new AppError(404, "Checklist no encontrado");
     enviarPdf(
       res,
-      await pdfDeChecklist(fila as ChecklistParaPdf, empresa),
+      await pdfDeChecklist(fila as ChecklistParaPdf, empresa, trazo),
       `checklist-${req.params.id}.pdf`
     );
   })

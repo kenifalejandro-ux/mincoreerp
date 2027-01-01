@@ -6,6 +6,10 @@ import type { Paginacion, CursorPaginacion } from "../../server/shared/utils/pag
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { columnaVencido } from "../../server/services/retencionRegistros.service";
 import {
+  columnasDeFirmaDelLider,
+  condicionSinFirmaDelLider,
+} from "../../server/services/firmaDelLider.service";
+import {
   columnaDeFirmaPropia,
   columnasDeVistoBueno,
   condicionSinVistoBueno,
@@ -38,11 +42,15 @@ const FALLAS = `(SELECT string_agg(i.descripcion, ', ' ORDER BY i.id) FROM check
 
 export interface FiltrosDeChecklists {
   soloPorAutorizar?: boolean;
+  /** Fuera los que esperan que alguien decida su salida. */
+  sinPorAutorizar?: boolean;
   /** Busca en el número, la unidad o activo, quién lo llenó y los puntos que fallaron. */
   q?: string;
   resultado?: "bien" | "observado" | "no_apta";
   /** Solo los checklists de líderes que esperan el visto bueno de SSOMA (#739). */
   soloSinVistoBueno?: boolean;
+  /** Solo los de conductores de mina que esperan la firma del líder. */
+  soloSinFirmaDelLider?: boolean;
   desde?: string;
   hasta?: string;
   usuarioId?: string;
@@ -188,9 +196,11 @@ export const ChecklistsRepository = {
     conUnidades = true,
     {
       soloPorAutorizar = false,
+      sinPorAutorizar = false,
       q,
       resultado,
       soloSinVistoBueno = false,
+      soloSinFirmaDelLider = false,
       desde,
       hasta,
       usuarioId,
@@ -208,7 +218,7 @@ export const ChecklistsRepository = {
       SELECT c.id, c.equipo_id, ${unidad.columna}, c.activo_texto, c.plantilla_id, c.plantilla_version, c.usuario_id,
         u.nombre AS usuario_nombre, c.fecha, c.turno, c.resultado,
         c.observaciones_generales, c.lectura_valor::float8 AS lectura_valor, c.aviso_registro,
-        c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnaDeFirmaPropia()}, ${columnaVencido()},
+        c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnasDeFirmaDelLider()}, ${columnaDeFirmaPropia()}, ${columnaVencido()},
         (SELECT count(*)::int FROM checklist_fotos f
           WHERE f.tenant_id = c.tenant_id AND f.checklist_id = c.id) AS fotos
       FROM checklists c
@@ -228,6 +238,8 @@ export const ChecklistsRepository = {
         AND ($12::date IS NULL OR (c.creado_en AT TIME ZONE 'America/Lima')::date <= $12::date)
         AND ($13::uuid IS NULL OR c.usuario_id = $13::uuid)
         AND ($14::int IS NULL OR c.equipo_id = $14::int)
+        AND ($16::boolean IS FALSE OR c.salida IS DISTINCT FROM 'por_autorizar')
+        AND ($15::boolean IS FALSE OR (${condicionSinFirmaDelLider()}))
       ORDER BY c.id DESC
       LIMIT $3
     `,
@@ -246,6 +258,8 @@ export const ChecklistsRepository = {
         hasta ?? null,
         usuarioId ?? null,
         equipoId ?? null,
+        soloSinFirmaDelLider,
+        sinPorAutorizar,
       ]
     );
     return result.rows.map(conOrden);
@@ -312,7 +326,7 @@ export const ChecklistsRepository = {
     const unidad = unidadDelChecklist(conUnidades);
     const r = await client.query(
       `SELECT c.id, c.usuario_id, ${unidad.columna}, c.activo_texto, u.nombre AS usuario_nombre, c.fecha, c.turno,
-              c.resultado, c.creado_en, ${SALIDA}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnaDeFirmaPropia()}
+              c.resultado, c.creado_en, ${SALIDA}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnasDeFirmaDelLider()}, ${columnaDeFirmaPropia()}
          FROM checklists c
          ${unidad.join}
          JOIN usuarios u ON u.id = c.usuario_id
@@ -338,7 +352,7 @@ export const ChecklistsRepository = {
       `SELECT c.id, c.equipo_id, ${unidad.columna}, c.activo_texto, c.plantilla_id, c.plantilla_version, c.usuario_id,
          u.nombre AS usuario_nombre, c.fecha, c.turno, c.resultado,
          c.observaciones_generales, c.lectura_valor::float8 AS lectura_valor, c.aviso_registro,
-         c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${columnasDeVistoBueno()}, ${columnaDeFirmaPropia()}, ${columnaVencido()}
+         c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${columnasDeVistoBueno()}, ${columnasDeFirmaDelLider()}, ${columnaDeFirmaPropia()}, ${columnaVencido()}
        FROM checklists c
        ${unidad.join}
        JOIN usuarios u ON u.id = c.usuario_id

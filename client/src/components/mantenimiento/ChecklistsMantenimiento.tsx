@@ -12,6 +12,7 @@ import { cuandoFue } from "./actividadDelTurno";
 import BotonPdf from "./BotonPdf";
 import {
   consultaDeRegistros,
+  estadoDeFirmaDelLider,
   estadoDeVistoBueno,
   EVENTOS_DE_CHECKLISTS,
   rangoDelResumen,
@@ -37,6 +38,7 @@ import PanelDeChecklist from "./PanelDeChecklist";
 import { useAuth } from "../../context/AuthContext";
 import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
+import { firmaLiderEsNueva, marcarFirmaLiderVista } from "../checklists/novedadFirmaLider";
 import { SALIDAS } from "../checklists/registro";
 import { useEnVivo } from "../comunes/useEnVivo";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
@@ -175,6 +177,7 @@ export default function ChecklistsMantenimiento({
 
   const ck = resumen?.checklists ?? null;
   const columnas = conOrdenes ? 6 : 5;
+  const [firmaEsNueva] = useState(firmaLiderEsNueva);
 
   return (
     <div className="space-y-5">
@@ -322,6 +325,29 @@ export default function ChecklistsMantenimiento({
                 >
                   Pendientes de mi firma
                   {hoy?.sin_visto_bueno !== undefined && ` (${hoy.sin_visto_bueno})`}
+                </button>
+              )}
+              {lider && tieneModulo(usuario, "firmas") && (
+                <button
+                  type="button"
+                  aria-pressed={filtros.sinFirmaDelLider}
+                  onClick={() => {
+                    marcarFirmaLiderVista();
+                    filtrar({ sinFirmaDelLider: !filtros.sinFirmaDelLider });
+                  }}
+                  className={`flex min-h-[44px] sm:min-h-10 items-center gap-2 rounded-lg border px-4 text-sm font-semibold ${
+                    filtros.sinFirmaDelLider
+                      ? "bg-[#BADC1E] border-[#BADC1E] text-[#0A1014]"
+                      : "bg-white border-slate-300 text-slate-700 hover:bg-slate-50"
+                  }`}
+                >
+                  Pendientes de mi firma
+                  {hoy?.sin_firma_lider !== undefined && ` (${hoy.sin_firma_lider})`}
+                  {firmaEsNueva && (
+                    <span className="rounded-full bg-[#0A1014] px-2 py-0.5 text-[10px] font-extrabold text-[#BADC1E]">
+                      Nuevo
+                    </span>
+                  )}
                 </button>
               )}
               {lider && (
@@ -475,6 +501,19 @@ export default function ChecklistsMantenimiento({
                                   }`}
                                 >
                                   {vb.texto}
+                                </span>
+                              ) : null;
+                            })()}
+                            {(() => {
+                              // Lo de hace más de una semana ya no se reclama en la lista.
+                              const fl = estadoDeFirmaDelLider(c);
+                              return fl && (fl.dado || fl.reclama) ? (
+                                <span
+                                  className={`block mt-1 text-xs font-semibold ${
+                                    fl.dado ? "text-emerald-700" : "text-amber-700"
+                                  }`}
+                                >
+                                  {fl.texto}
                                 </span>
                               ) : null;
                             })()}
