@@ -11,6 +11,7 @@
 
 import { estaOnline } from "./connectivity";
 import { bajarReglas } from "../components/iperc/copiaDeIperc";
+import { esLider } from "../modules/rolesDeLider";
 import { apiFetch } from "../services/apiClient";
 import type { UsuarioPayload } from "../services/authApi";
 
@@ -67,12 +68,12 @@ const POR_ROL: Partial<Record<Rol, string[]>> = {
   operador: [...new Set([...CONDUCTOR, ...GRIFERO, ...EQUIPOS])],
 };
 
-// «Mi jornada» de los conductores, de ruta (#811) y de mina: los formatos y las unidades del checklist. Trabajan sin
-// señal, así que tienen que estar en el teléfono aunque nunca hayan abierto uno.
+// «Mi jornada» de los conductores, de ruta (#811) y de mina, y de los líderes de mina (#785): los formatos y las
+// unidades del checklist. Trabajan sin señal, así que tienen que estar en el teléfono aunque nunca hayan abierto uno.
 const FORMATOS = "/api/erp/checklists/plantillas";
 const LISTA_DE_FORMATOS = `${FORMATOS}?page=1&pageSize=50`;
 const JORNADA = [LISTA_DE_FORMATOS, "/api/erp/checklists/unidades"];
-// Las tareas del IPERC del conductor de mina, con sus peligros.
+// Las tareas del IPERC del conductor y del líder de mina, con sus peligros.
 const TAREAS_DE_IPERC = "/api/erp/iperc/para-llenar";
 
 /** Las lecturas que le tocan a esta persona, según su perfil y los módulos que tiene. */
@@ -80,10 +81,10 @@ export function catalogosDe(usuario: Pick<UsuarioPayload, "rol" | "modulosPermit
   const modulos = usuario.modulosPermitidos;
   const conCombustible = !modulos || modulos.includes("combustible");
   const deCombustible = conCombustible ? (POR_ROL[usuario.rol] ?? []) : [];
-  const esConductor = usuario.rol === "conductor_ruta" || usuario.rol === "conductor_mina";
-  const deJornada = esConductor && modulos?.includes("checklists") ? JORNADA : [];
-  const deIperc =
-    usuario.rol === "conductor_mina" && modulos?.includes("iperc") ? [TAREAS_DE_IPERC] : [];
+  const esDeMina = usuario.rol === "conductor_mina" || esLider(usuario.rol);
+  const llenaJornada = esDeMina || usuario.rol === "conductor_ruta";
+  const deJornada = llenaJornada && modulos?.includes("checklists") ? JORNADA : [];
+  const deIperc = esDeMina && modulos?.includes("iperc") ? [TAREAS_DE_IPERC] : [];
   // Sin Flota la lista de Equipos no existe para esta persona (daría 403): no se precarga. La
   // lista de unidades de Combustible (`equipos-destino`) sí, que decide la empresa y sale vacía.
   const sinFlota = !!modulos && !modulos.includes("flota");

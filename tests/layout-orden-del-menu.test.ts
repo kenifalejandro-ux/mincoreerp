@@ -85,16 +85,23 @@ describe("«Mi jornada» primero (#781)", () => {
     expect(conMiJornadaPrimero(sin, "conductor_mina")).toBe(sin);
   });
 
-  it("los demás perfiles conservan su orden (el líder va en #785)", () => {
+  it("los dos líderes de mina la ven antes que los ecosistemas y lo demás (#785)", () => {
+    const lista = m("mantenimiento", "checklists", "iperc", "ordenes_trabajo");
+    for (const rol of ["leader_mina", "leader_mina2"]) {
+      expect(ids(conMiJornadaPrimero(lista, rol)), rol).toEqual([
+        "checklists",
+        "mantenimiento",
+        "iperc",
+        "ordenes_trabajo",
+      ]);
+    }
+    const sin = m("mantenimiento", "iperc");
+    expect(conMiJornadaPrimero(sin, "leader_mina")).toBe(sin);
+  });
+
+  it("los demás perfiles conservan su orden", () => {
     const lista = m("combustible", "checklists");
-    for (const rol of [
-      "admin",
-      "operador",
-      "leader_mina",
-      "leader_mina2",
-      "supervisor_ssoma",
-      undefined,
-    ]) {
+    for (const rol of ["admin", "operador", "supervisor_ssoma", undefined]) {
       expect(conMiJornadaPrimero(lista, rol)).toBe(lista);
     }
   });
@@ -108,18 +115,11 @@ describe("«Mi jornada» primero (#781)", () => {
     expect(conMiJornadaPrimero(sin, "conductor_ruta")).toBe(sin);
   });
 
-  it("solo los conductores de mina y de ruta arrancan en «Mi jornada»", () => {
-    expect(arrancaEnMiJornada("conductor_mina")).toBe(true);
-    expect(arrancaEnMiJornada("conductor_ruta")).toBe(true);
-    for (const rol of [
-      "admin",
-      "leader_mina",
-      "grifero",
-      "operario",
-      "supervisor_ssoma",
-      null,
-      undefined,
-    ]) {
+  it("solo los conductores de mina y de ruta y los líderes de mina arrancan en «Mi jornada»", () => {
+    for (const rol of ["conductor_mina", "conductor_ruta", "leader_mina", "leader_mina2"]) {
+      expect(arrancaEnMiJornada(rol), rol).toBe(true);
+    }
+    for (const rol of ["admin", "grifero", "operario", "supervisor_ssoma", null, undefined]) {
       expect(arrancaEnMiJornada(rol)).toBe(false);
     }
   });
