@@ -475,29 +475,36 @@ export const IpercRepository = {
    * Los IPERC de conductores de mina que no pueden empezar sin una respuesta: los que esperan confirmación y los que no
    * dejan salir. Ya firmados por quien los llenó (sin su firma no se deciden) y nunca los de quien consulta. Solo los del
    * último día, y no los que el conductor ya corrigió llenando otro de la misma tarea: el resto sigue en la lista de siempre.
+   *
+   * Con `todos` (el celular del líder, #778): además, los demás ya firmados que siguen sin aprobar, de la última semana.
+   * Primero los que tienen a alguien esperando.
    */
   async porResponder(
     client: PoolClient,
     tenantId: string,
     yoId: string,
-    visibilidad: Visibilidad | null
+    visibilidad: Visibilidad | null,
+    todos = false
   ) {
     const params: (string | number | string[] | number[] | null)[] = [tenantId, yoId];
     const suyo = visibilidad ? ` AND ${condicionDeVisibilidad(params, visibilidad)}` : "";
+    const detenido = `COALESCE(i.salida IN ('espera', 'no_sale'), false)`;
     const r = await client.query(
       `SELECT i.id, i.area_frente, i.lugar, i.creado_en, u.nombre AS usuario_nombre, i.salida, i.salida_motivos
          FROM ipercs i JOIN usuarios u ON u.id = i.usuario_id
-        WHERE i.tenant_id = $1 AND i.estado = 'borrador' AND i.salida IN ('espera', 'no_sale')
-          AND i.creado_en > now() - interval '24 hours'
+        WHERE i.tenant_id = $1 AND i.estado = 'borrador'
+          AND ${todos ? "i.creado_en > now() - interval '7 days'" : `${detenido} AND i.creado_en > now() - interval '24 hours'`}
           AND i.usuario_id <> $2${suyo}
-          AND NOT EXISTS (SELECT 1 FROM ipercs n
-                           WHERE n.tenant_id = i.tenant_id AND n.usuario_id = i.usuario_id
-                             AND n.linea_base_id = i.linea_base_id AND n.id > i.id
-                             AND n.creado_en > now() - interval '24 hours')
-          AND EXISTS (SELECT 1 FROM firmas_registros f
-                       WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
-                         AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id)
-        ORDER BY i.creado_en
+          AND NOT (${detenido} AND EXISTS (
+                SELECT 1 FROM ipercs n
+                 WHERE n.tenant_id = i.tenant_id AND n.usuario_id = i.usuario_id
+                   AND n.linea_base_id = i.linea_base_id AND n.id > i.id
+                   AND n.creado_en < i.creado_en + interval '24 hours'))
+          AND (i.origen <> 'celular' OR EXISTS (
+                SELECT 1 FROM firmas_registros f
+                 WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
+                   AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id))
+        ORDER BY ${detenido} DESC, i.creado_en
         LIMIT 50`,
       params
     );

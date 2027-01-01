@@ -62,9 +62,10 @@ export const IpercService = {
     client: PoolClient,
     tenantId: string,
     yoId: string,
-    visibilidad: Visibilidad | null
+    visibilidad: Visibilidad | null,
+    todos = false
   ) {
-    return IpercRepository.porResponder(client, tenantId, yoId, visibilidad);
+    return IpercRepository.porResponder(client, tenantId, yoId, visibilidad, todos);
   },
 
   /**

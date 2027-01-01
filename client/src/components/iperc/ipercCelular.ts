@@ -375,6 +375,9 @@ export interface IpercQueEspera {
   salida_motivos: string[] | null;
 }
 
+/** Un IPERC firmado de la gente del líder que sigue sin aprobar, tenga o no a alguien esperando (#778). */
+export type IpercPorConfirmar = Omit<IpercQueEspera, "salida"> & { salida: Salida | null };
+
 /** Los que esperan la respuesta de quien consulta. null = no se pudo leer. */
 export async function leerPorResponder(): Promise<IpercQueEspera[] | null> {
   try {

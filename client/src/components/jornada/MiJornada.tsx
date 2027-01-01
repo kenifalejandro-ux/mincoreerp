@@ -11,6 +11,7 @@ import { ChevronRight, Check } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 
 import AbrirChecklist from "./AbrirChecklist";
+import AvisoPorConfirmar from "./AvisoPorConfirmar";
 import CierreDeJornada from "./CierreDeJornada";
 import { sinRepetir } from "./enElTelefono";
 import {
@@ -21,7 +22,6 @@ import {
   TEXTO_DEL_RESULTADO,
   type FatigaDeLaJornada,
 } from "./fatigaDeLaJornada";
-import FatigaDelEquipo from "./FatigaDelEquipo";
 import FatigaPorFirmar from "./FatigaPorFirmar";
 import FatigaPorPasos, { type FatigaEnviada } from "./FatigaPorPasos";
 import {
@@ -176,10 +176,9 @@ export default function MiJornada() {
 
   // Al líder le llega también la fatiga de su equipo: para su jornada cuenta solo la suya.
   const propias = fatigas?.filter((f) => !f.usuario_id || f.usuario_id === usuario?.id) ?? null;
-  const delEquipo =
-    fatigas && esRolDeLider(usuario?.rol)
-      ? fatigasDelEquipo(fatigas, usuario?.id, new Date(), turnos)
-      : null;
+  const alertasDelEquipo = fatigas
+    ? fatigasDelEquipo(fatigas, usuario?.id, new Date(), turnos).alertasDeHoy
+    : [];
   // Lo del servidor más lo que hay en el teléfono (la última copia y lo que falta enviar). null = todavía no se sabe.
   const fatigasDeHoy =
     propias || fatigasIntentadas || registros.fatigas.length > 0
@@ -273,6 +272,10 @@ export default function MiJornada() {
             Reintentar
           </button>
         </div>
+      )}
+
+      {esLider && (
+        <AvisoPorConfirmar alertasDeHoy={alertasDelEquipo} onCambio={() => void recargar()} />
       )}
 
       <section aria-labelledby="tu-jornada">
@@ -417,14 +420,6 @@ export default function MiJornada() {
             </span>
           )}
         </div>
-      )}
-      {conFatiga && esLider && delEquipo && (
-        <FatigaDelEquipo
-          alertasDeHoy={delEquipo.alertasDeHoy}
-          porFirmar={delEquipo.porFirmar}
-          puedeFirmar={puedeFirmar}
-          onFirmada={() => void recargar()}
-        />
       )}
       {!fatigaPendiente && !cambio && siguiente && (
         <button

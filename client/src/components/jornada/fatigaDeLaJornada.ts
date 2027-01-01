@@ -173,14 +173,14 @@ export interface FatigaDeLaJornada {
   sin_enviar?: boolean;
 }
 
-/** Las fatigas que el líder tiene por delante: las de su gente de hoy que no están aptas (la última de cada
- *  persona) y las de la última semana que esperan su firma. Lo suyo no cuenta: su fatiga la revisa SSOMA. */
+/** Las fatigas de la gente del líder que hoy no están aptas (la última de cada persona). Lo suyo no cuenta: su fatiga la
+ *  revisa SSOMA. Las que esperan su firma las entrega el servidor (ver porConfirmar.ts). */
 export function fatigasDelEquipo(
   lista: readonly FatigaDeLaJornada[],
   miId: string | undefined,
   ahora: Date = new Date(),
   turnos: readonly Turno[] = []
-): { alertasDeHoy: FatigaDeLaJornada[]; porFirmar: FatigaDeLaJornada[] } {
+): { alertasDeHoy: FatigaDeLaJornada[] } {
   const ajenas = lista.filter((f) => f.usuario_id && f.usuario_id !== miId);
   // «De hoy», sin cortar a las 00:00 una noche que sigue abierta (#813).
   const desde = vigenteDesde(ahora, turnos);
@@ -192,7 +192,6 @@ export function fatigasDelEquipo(
   }
   return {
     alertasDeHoy: [...ultimaDeCadaUno.values()].filter((f) => f.resultado !== "apto"),
-    porFirmar: ajenas.filter((f) => f.revisa === "lider" && !f.revision),
   };
 }
 
