@@ -25,7 +25,6 @@ async function crear(page: Page, ruta: string, data: object) {
 
 async function irACisternas(page: Page) {
   await page.reload();
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirCisternasDelErp(page);
 }
 
@@ -137,7 +136,6 @@ test("Los botones de recepción viven en Cisternas y salieron de Tanques", async
   test.setTimeout(60_000);
   const admin = adminA();
   await loginPorUI(page, admin.email, admin.password);
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquesDelErp(page);
   await expect(page.getByRole("button", { name: "Registrar despacho" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Registrar recepción" })).toHaveCount(0);

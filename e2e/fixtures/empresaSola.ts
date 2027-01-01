@@ -82,3 +82,24 @@ export async function entrarPorPrimeraVez(
   }
   await expect(listo).toBeVisible({ timeout: 40_000 });
 }
+
+/** El menú de «Gestión de operaciones». */
+export const menuDeOperaciones = (page: Page) =>
+  page.getByRole("complementary", { name: "Menú de Gestión de operaciones" });
+
+/** Sin Dashboard ni otra portada, la oficina de una empresa con Combustible entra directo a «Gestión de
+ *  operaciones»: desde ahí se vuelve al menú del ERP. Para quien ve la Bandeja (administrador y operador). */
+export async function volverAlErp(page: Page): Promise<void> {
+  await menuDeOperaciones(page)
+    .getByRole("button", { name: /Volver al ERP/ })
+    .click();
+  await expect(page.getByRole("button", { name: /Gestión de operaciones/ })).toBeVisible({
+    timeout: 20_000,
+  });
+}
+
+/** Igual que `entrarPorPrimeraVez`, para esas empresas: deja a la persona en el menú del ERP. */
+export async function entrarAlErpPorPrimeraVez(page: Page, empresa: EmpresaSola): Promise<void> {
+  await entrarPorPrimeraVez(page, empresa, menuDeOperaciones(page));
+  await volverAlErp(page);
+}

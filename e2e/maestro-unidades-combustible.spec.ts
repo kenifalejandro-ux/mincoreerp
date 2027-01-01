@@ -13,7 +13,7 @@ import { randomBytes } from "node:crypto";
 
 import { test, expect } from "@playwright/test";
 
-import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import { crearEmpresaSola, entrarPorPrimeraVez, menuDeOperaciones } from "./fixtures/empresaSola";
 
 test("sin Flota, Combustible ofrece las unidades de Mantenimiento y deja de ofrecer la que se quita", async ({
   page,
@@ -23,8 +23,7 @@ test("sin Flota, Combustible ofrece las unidades de Mantenimiento y deja de ofre
   const marca = randomBytes(2).toString("hex").toUpperCase();
   const placa = `MNC-${marca}`;
   const empresa = await crearEmpresaSola(request, ["combustible", "mantenimiento"], "maestrocomb");
-  const menuCombustible = page.getByRole("button", { name: /^Combustible Abrir submenú$/ });
-  await entrarPorPrimeraVez(page, empresa, menuCombustible);
+  await entrarPorPrimeraVez(page, empresa, menuDeOperaciones(page));
 
   // De verdad no tiene Flota: su lista de equipos no existe para esta persona.
   expect((await page.request.get("/api/erp/equipos")).status()).toBe(403);
@@ -43,8 +42,9 @@ test("sin Flota, Combustible ofrece las unidades de Mantenimiento y deja de ofre
   expect(unidad.status(), await unidad.text()).toBe(201);
   const unidadId = (await unidad.json()).id as number;
 
-  await menuCombustible.click();
-  await page.getByRole("button", { name: "Compra en ruta" }).click();
+  await menuDeOperaciones(page)
+    .getByRole("button", { name: /^Compra en ruta/ })
+    .click();
   await expect(page.getByRole("heading", { name: "Compra en ruta", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Registrar compra", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Registrar compra en ruta" })).toBeVisible();

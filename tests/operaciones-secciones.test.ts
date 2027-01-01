@@ -64,6 +64,20 @@ describe("puedeAbrirSeccion", () => {
     expect(puedeAbrirSeccion(oficina("encargado_urea"), "urea")).toBe(false);
   });
 
+  it("Compra en ruta: administrador y operador; Lectura no compra", () => {
+    expect(puedeAbrirSeccion(oficina("admin"), "compra_ruta")).toBe(true);
+    expect(puedeAbrirSeccion(oficina("operador"), "compra_ruta")).toBe(true);
+    expect(puedeAbrirSeccion(oficina("lectura"), "compra_ruta")).toBe(false);
+    // Sin permiso para registrar ni combustible ni urea no hay pantalla.
+    const sinPermisos = oficina("operador", {
+      "combustible:tanques:registrar_despacho": false,
+      "combustible:urea:registrar_compra": false,
+    });
+    expect(puedeAbrirSeccion(sinPermisos, "compra_ruta")).toBe(false);
+    // El conductor de ruta la usa en su menú de siempre, no en Operaciones.
+    expect(puedeAbrirSeccion(oficina("conductor_ruta"), "compra_ruta")).toBe(false);
+  });
+
   it("Auditoría: solo el administrador, salvo que se la hayan quitado", () => {
     expect(puedeAbrirSeccion(oficina("admin"), "auditoria")).toBe(true);
     const sinAuditoria = oficina("admin", { "combustible:auditoria": false });
@@ -109,6 +123,7 @@ describe("puedeAbrirSeccion", () => {
     expect(puedeAbrirSeccion(soloFlota, "cisternas")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "tanques")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "urea")).toBe(false);
+    expect(puedeAbrirSeccion(soloFlota, "compra_ruta")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "auditoria")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "bitacora")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "precios")).toBe(false);
@@ -130,6 +145,7 @@ describe("direcciones", () => {
       "tanques",
       "tanquetas",
       "urea",
+      "compra_ruta",
       "historico",
       "auditoria",
       "bitacora",

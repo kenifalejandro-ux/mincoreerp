@@ -10,13 +10,15 @@
 //
 // Cada sección pide SU permiso (compraEnRutaAcceso.ts); un conductor que solo
 // registra una de las dos no ve la otra.
-import { ClipboardCheck, X } from "lucide-react";
+import { ClipboardCheck, Plus, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { useAuth } from "../../context/AuthContext";
 import { apiFetch } from "../../services/apiClient";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 import { SelectorBuscable } from "../comunes/SelectorBuscable";
+import Encabezado from "../operaciones/Encabezado";
+import { CLASE_ACCION_PRINCIPAL } from "../operaciones/Ficha";
 import {
   ahoraParaInputLocal,
   estadoRenglones,
@@ -1403,7 +1405,12 @@ function FormularioCompra({
 /** La pantalla "Compra en ruta": el historial de las boletas en primer plano y un
  *  botón para registrar una nueva, que abre el formulario en una ventana. Es lo
  *  mismo que ve el conductor en Tanques, con el botón de registrar. */
-export default function CompraEnRuta() {
+export default function CompraEnRuta({
+  enOperaciones = false,
+}: {
+  /** Dentro de «Gestión de operaciones» se dibuja como en la maqueta. El formulario es el mismo. */
+  enOperaciones?: boolean;
+}) {
   const { usuario } = useAuth();
   const secciones = useMemo(() => seccionesCompraEnRuta(usuario), [usuario]);
   const [abierto, setAbierto] = useState(false);
@@ -1426,30 +1433,47 @@ export default function CompraEnRuta() {
     );
   }
 
+  const abrir = () => {
+    setAviso(null);
+    setAbierto(true);
+  };
+
   return (
     <div>
-      <div className="mb-6 flex flex-col gap-4 lg:mb-10 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
-        <div className="shrink-0">
-          <h1 className="text-lg font-extrabold tracking-tight text-white sm:text-xl lg:text-2xl">
-            Compra en ruta
-          </h1>
-          <p className="text-xs text-[#94a3b8] sm:text-sm">
-            {secciones.combustible && secciones.urea
-              ? "Una sola boleta o factura, aunque hayas comprado combustible y urea juntos."
-              : "Tus boletas o facturas de lo que compraste en el viaje."}
-          </p>
+      {enOperaciones ? (
+        <div className="mb-4">
+          <Encabezado
+            ruta="Operaciones / Combustible"
+            titulo="Compra en ruta"
+            detalle="Compras de combustible y urea que las unidades hacen a un proveedor durante el viaje."
+            accion={
+              <button type="button" onClick={abrir} className={CLASE_ACCION_PRINCIPAL}>
+                <Plus size={16} /> Registrar compra
+              </button>
+            }
+          />
         </div>
-        <button
-          type="button"
-          onClick={() => {
-            setAviso(null);
-            setAbierto(true);
-          }}
-          className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-[#a3e635] bg-[#192526] px-3 py-2 text-sm font-semibold text-white transition-all hover:bg-[#0D1719] active:scale-95"
-        >
-          <ClipboardCheck className="h-4 w-4 shrink-0" /> Registrar compra
-        </button>
-      </div>
+      ) : (
+        <div className="mb-6 flex flex-col gap-4 lg:mb-10 lg:flex-row lg:items-center lg:justify-between lg:gap-6">
+          <div className="shrink-0">
+            <h1 className="text-lg font-extrabold tracking-tight text-white sm:text-xl lg:text-2xl">
+              Compra en ruta
+            </h1>
+            <p className="text-xs text-[#94a3b8] sm:text-sm">
+              {secciones.combustible && secciones.urea
+                ? "Una sola boleta o factura, aunque hayas comprado combustible y urea juntos."
+                : "Tus boletas o facturas de lo que compraste en el viaje."}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={abrir}
+            className="flex items-center gap-2 whitespace-nowrap rounded-lg border border-[#a3e635] bg-[#192526] px-3 py-2 text-sm font-semibold text-white transition-all hover:bg-[#0D1719] active:scale-95"
+          >
+            <ClipboardCheck className="h-4 w-4 shrink-0" /> Registrar compra
+          </button>
+        </div>
+      )}
 
       {aviso && (
         <div
@@ -1460,7 +1484,7 @@ export default function CompraEnRuta() {
         </div>
       )}
 
-      <HistorialComprasRuta />
+      <HistorialComprasRuta enOperaciones={enOperaciones} />
 
       {abierto && (
         // Cerrar NO borra lo escrito: el borrador se guarda al desmontar. Por eso

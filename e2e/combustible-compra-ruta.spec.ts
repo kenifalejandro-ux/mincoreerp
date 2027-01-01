@@ -20,6 +20,7 @@ import {
   type ViajeDeConductor,
 } from "./fixtures/conductorConViaje";
 import { adminA } from "./fixtures/entorno";
+import { abrirCompraRutaDelErp } from "./fixtures/compraRuta";
 
 // JPEG de 1x1 píxel: válido para el navegador y para el filtro de tipos.
 const JPEG_1X1 = Buffer.from(
@@ -59,15 +60,9 @@ async function sembrar(page: Page, marca: string) {
   return { grifoNombre: `PRIMAX ${marca}` };
 }
 
-/** En pantalla chica el menú lateral está plegado detrás de un botón. */
+/** El administrador llega por el aviso: en su menú ya no está (la tiene en «Gestión de operaciones»). */
 async function abrirCompraEnRuta(page: Page) {
-  const mostrar = page.getByRole("button", { name: "Mostrar menú" });
-  if (await mostrar.isVisible()) await mostrar.click();
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  // En celular, entrar a Combustible cierra el menú: se reabre para ver sus
-  // submenús.
-  if (await mostrar.isVisible()) await mostrar.click();
-  await page.getByRole("button", { name: "Compra en ruta" }).click();
+  await abrirCompraRutaDelErp(page);
   await abrirFormulario(page);
 }
 
@@ -947,16 +942,12 @@ test("conductor: sin pestaña Urea en el menú y su historial se filtra por prod
   }
 });
 
-test("admin: Compra en ruta sigue en el menú y el historial trae las pestañas por producto", async ({
+test("admin: en el ERP el historial de compras trae las pestañas por producto", async ({
   page,
 }) => {
   const admin = adminA();
   await loginPorUI(page, admin.email, admin.password);
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  // La «Urea» y los «Tanques» del admin ya están en «Gestión de operaciones».
-  await expect(page.getByRole("button", { name: "Urea", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Tanques", exact: true })).toHaveCount(0);
-  await page.getByRole("button", { name: "Compra en ruta" }).click();
+  await abrirCompraRutaDelErp(page);
   await expect(page.getByRole("tablist", { name: "Compras por producto" })).toBeVisible();
   await expect(page.getByRole("tab", { name: "Todas" })).toHaveAttribute("aria-selected", "true");
 });

@@ -16,6 +16,7 @@ import { test, expect, type Page } from "@playwright/test";
 
 import { loginPorUI, pulsarIngresar } from "./fixtures/auth";
 import { adminA, leerEnv } from "./fixtures/entorno";
+import { menuDeOperaciones, volverAlErp } from "./fixtures/empresaSola";
 
 async function abrirProveedoresDeCombustible(page: Page) {
   const submenu = page.locator('div[aria-hidden="false"] button');
@@ -38,11 +39,10 @@ test("con ambos módulos «Proveedores» sale del menú de Combustible y el alta
   const alta = await page.request.post("/api/erp/combustible/grifos", { data: { nombre } });
   expect(alta.ok(), await alta.text()).toBeTruthy();
 
-  // El submenú de Combustible ya no trae «Proveedores» («Precios», con la venta interna, está en Operaciones).
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  const submenu = page.locator('div[aria-hidden="false"] button');
-  await expect(submenu.filter({ hasText: /^Compra en ruta$/ })).toBeVisible();
-  await expect(submenu.filter({ hasText: /^Proveedores$/ })).toHaveCount(0);
+  // En el menú del ERP ya no queda ni el grupo «Combustible»: «Proveedores» está en su ecosistema y lo demás,
+  // en «Gestión de operaciones».
+  await expect(page.getByRole("button", { name: /Gestión de proveedores/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Combustible/ })).toHaveCount(0);
 
   // El proveedor existe y se maneja en el ecosistema, con su dirección.
   await page.goto("/proveedores/directorio");
@@ -94,15 +94,16 @@ test("una empresa solo con Combustible sigue registrando proveedores desde su pe
   await page.getByLabel("Contraseña").fill(password);
   await pulsarIngresar(page);
   const cambio = page.locator("#passwordActual");
-  const combustible = page.getByRole("button", { name: /^Combustible Abrir submenú$/ });
-  await cambio.or(combustible).first().waitFor({ timeout: 20_000 });
+  const operaciones = menuDeOperaciones(page);
+  await cambio.or(operaciones).first().waitFor({ timeout: 20_000 });
   if (await cambio.isVisible()) {
     await cambio.fill(password);
     await page.locator("#passwordNueva").fill(`${password}Nueva`);
     await page.locator("#confirmacion").fill(`${password}Nueva`);
     await page.getByRole("button", { name: "Guardar y continuar" }).click();
   }
-  await expect(combustible).toBeVisible({ timeout: 20_000 });
+  await expect(operaciones).toBeVisible({ timeout: 20_000 });
+  await volverAlErp(page);
   // Sin el módulo Proveedores no hay ecosistema en el menú.
   await expect(page.getByRole("button", { name: /Gestión de proveedores/ })).toHaveCount(0);
 

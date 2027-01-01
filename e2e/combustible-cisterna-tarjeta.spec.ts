@@ -81,7 +81,6 @@ test("Tarjeta: el desglose de la recepción, el kardex con saldo y la escala del
   });
 
   await page.reload();
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirCisternasDelErp(page);
   const tarjeta = page.locator("article").filter({ hasText: `Recepción #${rec.id} ` });
   await expect(tarjeta).toBeVisible();

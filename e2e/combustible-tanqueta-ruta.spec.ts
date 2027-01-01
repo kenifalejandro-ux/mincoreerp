@@ -54,7 +54,6 @@ test("tanqueta: previsión desde el tanque y carga en ruta", async ({ page }) =>
   });
   expect(equipo.status()).toBe(201);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquesDelErp(page);
 
   // ── 3c: previsión desde el tanque a la tanqueta ────────────────────────
@@ -75,7 +74,7 @@ test("tanqueta: previsión desde el tanque y carga en ruta", async ({ page }) =>
   await expect(page.getByText(/Despacho registrado/)).toBeVisible();
 
   await page.reload();
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
+  await expect(page.getByRole("button", { name: "Dashboard" })).toBeVisible({ timeout: 20_000 });
 
   // El tanque bajó solo por la previsión (8000 - 280).
   const ficha = await (await page.request.get(`/api/erp/combustible/${tanqueId}`)).json();

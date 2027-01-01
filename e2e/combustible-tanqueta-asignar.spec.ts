@@ -67,7 +67,6 @@ test("tanqueta: se asigna a una unidad desde la pestaña y se recibe de vuelta",
   });
   expect(vale.status()).toBe(201);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquetasDelErp(page);
 
   await page.getByRole("button", { name: `Asignar ${codigo} a una unidad` }).click();
@@ -162,7 +161,6 @@ test("tanqueta: al recibirla de vuelta, el saldo pasa a otra unidad con su vale"
   });
   expect(asignada.status()).toBe(200);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquetasDelErp(page);
   await expect(page.getByText(`Va con la unidad ${placaA}`)).toBeVisible();
 
@@ -226,7 +224,6 @@ test("tanqueta: llenarla sin unidad no pide vale (con unidad sí) y funciona sin
   });
   expect(equipo.status()).toBe(201);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquesDelErp(page);
 
   const abrirYLlenar = async (codigoTanqueta: string) => {
@@ -400,7 +397,6 @@ test("tanqueta: el historial muestra el cuadre de cada salida (cerrada y abierta
   // Y una sin salidas.
   const vacia = await nuevaTanqueta("CV");
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquetasDelErp(page);
 
   await page.getByRole("button", { name: `Historial de ${cerrada.codigo}` }).click();
@@ -538,7 +534,6 @@ test("tanqueta: el cuadre explica el remanente y dice 'se gastó todo' cuando no
   await cargar(gastada.id, u2.id, 60, 1800);
   await cargar(gastada.id, u2.id, 40, 1810);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquetasDelErp(page);
 
   await page.getByRole("button", { name: `Historial de ${conRemanente.codigo}` }).click();
@@ -616,7 +611,6 @@ test("tanqueta: el saldo del panel baja solo cuando otra sesión carga de la tan
   });
   expect(asignada.status(), await asignada.text()).toBe(200);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquetasDelErp(page);
   const tarjeta = page
     .locator("div.rounded-lg", { hasText: codigo })

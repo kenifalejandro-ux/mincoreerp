@@ -14,7 +14,7 @@ import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
-import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import { crearEmpresaSola, entrarAlErpPorPrimeraVez } from "./fixtures/empresaSola";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
 const unico = () => randomBytes(3).toString("hex").toUpperCase();
@@ -73,11 +73,7 @@ test.describe("Precios unificados", () => {
     test.setTimeout(150_000);
     const marca = `E2E${unico()}`;
     const empresa = await crearEmpresaSola(request, "combustible", "precios");
-    await entrarPorPrimeraVez(
-      page,
-      empresa,
-      page.getByRole("button", { name: /^Combustible Abrir submenú$/ })
-    );
+    await entrarAlErpPorPrimeraVez(page, empresa);
     const { tanqueNombre, proveedores } = await sembrar(page, marca);
     await abrirPrecios(page);
 

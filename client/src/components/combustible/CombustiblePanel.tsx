@@ -4319,7 +4319,7 @@ export default function CombustiblePanel({
         )}
       {pestanaCombustible === "tanquetas" && <TanquetasPanel enOperaciones={sinEncabezado} />}
       {pestanaCombustible === "mi_viaje" && <MiViaje />}
-      {pestanaCombustible === "compra_ruta" && <CompraEnRuta />}
+      {pestanaCombustible === "compra_ruta" && <CompraEnRuta enOperaciones={sinEncabezado} />}
       {/* Su tanqueta (cilindro) y, a la derecha, lo que él sacó de ella. */}
       {esTanquetero && pestanaCombustible === "tanques" && <MiTanqueta />}
       {/* Despacho grifo: el conductor carga en el grifo de la empresa (no en ruta). */}

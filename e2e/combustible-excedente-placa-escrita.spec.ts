@@ -83,7 +83,6 @@ test("excedente con placa escrita: el reparto de la recepción y la salida de la
     while ((await quitar.count()) > 0) await quitar.last().click();
   };
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirCisternasDelErp(page);
 
   // ── 1. El reparto de la recepción: «Directo a unidades» pide la placa ────

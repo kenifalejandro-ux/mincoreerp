@@ -10,7 +10,7 @@
 import { randomBytes } from "node:crypto";
 import { test, expect, type Browser, type Page } from "@playwright/test";
 import { abrirChecklist, checklist, responder, revisarYEnviar } from "./fixtures/checklistPorPasos";
-import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import { crearEmpresaSola, entrarAlErpPorPrimeraVez } from "./fixtures/empresaSola";
 import { crearPersonaDeMina, entrarEnVentanaAparte } from "./fixtures/personasMina";
 
 const VIEWPORT = { width: 393, height: 852 };
@@ -26,7 +26,8 @@ async function conductorDeRuta(
     ["flota", "viajes", "combustible", "checklists", "fatiga", "iperc", "firmas"],
     "ruta"
   );
-  await entrarPorPrimeraVez(page, empresa, page.getByRole("button", { name: "Bandeja" }).first());
+  // Sin Dashboard, el administrador entra directo a «Gestión de operaciones».
+  await entrarAlErpPorPrimeraVez(page, empresa);
   // Dos formatos: el suyo y el de otro perfil, que no le debe aparecer.
   for (const [nombre, perfil] of [
     ["Pre-uso tracto", "conductor_ruta"],

@@ -44,22 +44,16 @@ test("el administrador ve el grupo de Flota con Registro de unidades y Viajes, y
   await expect(page.getByRole("heading", { name: "Registro de unidades" })).toBeVisible();
 });
 
-test("Viajes ya no está en el submenú de Combustible (solo en Flota) y Combustible sigue completo", async ({
+test("Viajes está solo en Flota, y «Combustible» ya no se dibuja para el administrador", async ({
   page,
 }) => {
   const admin = adminA();
   await loginPorUI(page, admin.email, admin.password);
 
-  await grupoCombustible(page).click();
-  await expect(page.getByRole("button", { name: "Compra en ruta" })).toBeVisible();
-  // Para el administrador, Histórico y Urea ya viven en «Gestión de operaciones» y no se repiten acá.
-  await expect(page.getByRole("button", { name: "Urea", exact: true })).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Histórico" })).toHaveCount(0);
-  // Con los dos grupos abiertos, un solo botón "Viajes" en todo el menú: el del grupo de Flota.
   await grupoFlota(page).click();
   await expect(page.getByRole("button", { name: "Viajes", exact: true })).toHaveCount(1);
-  await page.getByRole("button", { name: "Compra en ruta" }).click();
-  await expect(page.getByRole("heading", { name: "Compra en ruta", level: 1 })).toBeVisible();
+  // Todo lo de Combustible del administrador vive en «Gestión de operaciones».
+  await expect(grupoCombustible(page)).toHaveCount(0);
 });
 
 /** Un operador nuevo al que se le asignan solo los módulos pedidos (el resto se apaga). */

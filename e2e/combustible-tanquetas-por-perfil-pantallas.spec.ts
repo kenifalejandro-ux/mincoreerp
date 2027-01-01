@@ -8,7 +8,11 @@
  */
 import { randomBytes } from "node:crypto";
 import { test, expect, type Browser, type Page } from "@playwright/test";
-import { crearEmpresaSola, entrarPorPrimeraVez, type EmpresaSola } from "./fixtures/empresaSola";
+import {
+  crearEmpresaSola,
+  entrarAlErpPorPrimeraVez,
+  type EmpresaSola,
+} from "./fixtures/empresaSola";
 import { abrirTanquesDelErp } from "./fixtures/tanques";
 
 const C = "/api/erp/combustible";
@@ -90,7 +94,7 @@ async function crearEmpresaConTanquetas(
   etiqueta: string
 ): Promise<EmpresaSola> {
   const empresa = await crearEmpresaSola(request, "combustible", etiqueta);
-  await entrarPorPrimeraVez(page, empresa, menuCombustible(page));
+  await entrarAlErpPorPrimeraVez(page, empresa);
   return empresa;
 }
 
