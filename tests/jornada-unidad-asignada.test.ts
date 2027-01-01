@@ -6,6 +6,19 @@ import { avisoDeLaUnidad, motivoParaEnviar } from "../client/src/components/jorn
 const asignada = { equipo_id: 7, placa_codigo: "AKM-739" };
 
 describe("avisoDeLaUnidad", () => {
+  it("al líder no le dice que se avisa a su líder", () => {
+    for (const [equipo, texto] of [
+      ["9", ""],
+      ["", "Volquete 5"],
+    ]) {
+      const a = avisoDeLaUnidad(asignada, equipo, texto, true)?.texto;
+      expect(a).toContain("SSOMA");
+      expect(a).toContain("oficina");
+      expect(a).not.toContain("líder");
+      expect(avisoDeLaUnidad(asignada, equipo, texto)?.texto).toContain("a tu líder");
+    }
+  });
+
   it("la unidad asignada: la confirma, sin aviso", () => {
     expect(avisoDeLaUnidad(asignada, "7", "")?.tipo).toBe("propia");
   });

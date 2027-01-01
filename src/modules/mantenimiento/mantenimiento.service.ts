@@ -608,7 +608,7 @@ export class MantenimientoService {
          FROM equipos e
          LEFT JOIN mantenimiento_equipo_datos d ON d.tenant_id = e.tenant_id AND d.equipo_id = e.id
         WHERE e.tenant_id = $1 AND e.activo ${filtroAlcance}`,
-      alcance ? [tenantId, alcance.equipoIds] : [tenantId]
+      alcance ? [tenantId, alcance.unidadIds] : [tenantId]
     );
     const areas = alcance
       ? (
@@ -620,7 +620,7 @@ export class MantenimientoService {
               WHERE e.tenant_id = $1 AND e.activo AND e.id = ANY($2::int[])
               GROUP BY a.id
               ORDER BY lower(a.nombre)`,
-            [tenantId, alcance.equipoIds]
+            [tenantId, alcance.unidadIds]
           )
         ).rows
       : await this.listarAreas(client, tenantId);

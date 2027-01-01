@@ -13,6 +13,7 @@ import type { PoolClient } from "pg";
 import { withTenant } from "../../server/config/database";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { esViolacionUnicidad } from "../../server/shared/utils/pgError";
+import { exigirQueSeaDeSuEquipo } from "../../server/services/alcanceDeFirma.service";
 import type { UsuarioPayload } from "../../server/services/auth.service";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import type { ContextoAuditoria } from "../../server/services/platformAudit.service";
@@ -434,6 +435,7 @@ async function guardarFirma(
     contexto: ContextoAuditoria;
   }
 ) {
+  await exigirQueSeaDeSuEquipo(client, input.tenantId, input.usuario, input.referencia);
   await client.query(
     `INSERT INTO firmas_registros
        (tenant_id, registro_tipo, registro_id, usuario_id, usuario_nombre,

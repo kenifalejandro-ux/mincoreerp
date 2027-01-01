@@ -10,3 +10,8 @@ export const ROLES_DE_LIDER: readonly string[] = ["leader_mina", "leader_mina2"]
 export function esLider(rol: string | undefined | null): boolean {
   return rol != null && ROLES_DE_LIDER.includes(rol);
 }
+
+/** A quién se le avisa lo que esta persona llena: lo del líder lo ve SSOMA; lo de los demás, su líder. */
+export function quienLoRevisa(rol: string | undefined | null): "SSOMA" | "tu líder" {
+  return esLider(rol) ? "SSOMA" : "tu líder";
+}

@@ -3,6 +3,8 @@
 // Debajo del selector de unidad de la fatiga y del checklist (#764): confirma que es la unidad asignada o avisa que se
 // reportará, con el motivo opcional.
 import { avisoDeLaUnidad, type UnidadAsignada } from "./unidadAsignada";
+import { useAuth } from "../../context/AuthContext";
+import { esLider } from "../../modules/rolesDeLider";
 
 export default function AvisoDeUnidad({
   asignada,
@@ -17,7 +19,8 @@ export default function AvisoDeUnidad({
   motivo: string;
   onMotivo: (texto: string) => void;
 }) {
-  const aviso = avisoDeLaUnidad(asignada, equipoId, activoTexto);
+  const { usuario } = useAuth();
+  const aviso = avisoDeLaUnidad(asignada, equipoId, activoTexto, esLider(usuario?.rol));
   if (!aviso) return null;
   if (aviso.tipo === "propia") {
     return (

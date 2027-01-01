@@ -57,6 +57,7 @@ export const EVENTOS_POR_CONFIRMAR = [
   "iperc.firmado",
   "iperc.estado_cambiado",
   "iperc.eliminado",
+  "jornada.equipo_cambiado",
   ...EVENTOS_DE_ORDENES,
 ] as const;
 
@@ -82,6 +83,24 @@ async function leerLista<T>(ruta: string): Promise<T[] | null> {
     return null;
   }
 }
+
+/** ¿El administrador ya le asignó a quién liderar? null = no se pudo saber: la pantalla queda como estaba. */
+export async function leerSiTieneEquipo(): Promise<boolean | null> {
+  try {
+    const res = await apiFetch("/api/erp/jornada/mi-equipo");
+    if (!res.ok) return null;
+    const { con_equipo } = await res.json();
+    return typeof con_equipo === "boolean" ? con_equipo : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Sin equipo no le llega nada de nadie: decirle «Tu equipo está al día» sería mentira. */
+export const SIN_EQUIPO = {
+  titulo: "Todavía no tienes equipo asignado",
+  detalle: "Pide al administrador que te asigne tus conductores o unidades.",
+} as const;
 
 /** Las listas a la vez. null = alguna no se pudo leer: no se muestra una cuenta a medias. */
 export async function leerPorConfirmar(

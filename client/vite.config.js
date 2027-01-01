@@ -42,7 +42,13 @@ export default defineConfig({
       // inyectado automáticamente por el plugin.
       injectRegister: null,
       registerType: "autoUpdate",
-      includeAssets: ["favicon.ico", "favicon.svg", "apple-touch-icon-180x180.png"],
+      // El logo de la barra va aquí para que no salga roto al abrir la app sin señal.
+      includeAssets: [
+        "favicon.ico",
+        "favicon.svg",
+        "apple-touch-icon-180x180.png",
+        "logos/mincore-logo-512-sin-fondo.png",
+      ],
       manifest: {
         name: "MinCore ERP",
         short_name: "MinCore",

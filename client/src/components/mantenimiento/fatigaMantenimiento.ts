@@ -48,6 +48,13 @@ export const SIN_FILTROS_DE_FATIGA: FiltrosDeFatiga = {
 /** Lo que cambia la lista y se escucha en vivo (ver useEnVivo). */
 export const EVENTOS_DE_FATIGA = ["fatiga.registrada", "fatiga.firmada"] as const;
 
+/** La alerta de otra persona («Nombre: hoy no conduce»). A quien llenó el test, el celular le habla de tú. */
+export const ALERTA_DE_FATIGA: Record<ResultadoDeFatiga, string> = {
+  apto: "apto para conducir",
+  no_conduce: "hoy no conduce",
+  evaluacion_medica: "necesita evaluación médica",
+};
+
 /** ¿A esta persona le toca firmar la revisión de esta fatiga? Falta que la empresa tenga Firmas. */
 export function puedeRevisar(
   f: Pick<RegistroDeFatiga, "revisa" | "revision" | "usuario_id">,

@@ -286,6 +286,20 @@ export default function CentroDeMantenimiento({
         </section>
       )}
 
+      {vistaLider && !resumenLider && resumen && puedeVerResumenUnidades && resumen.total === 0 && (
+        <section
+          aria-label="Sin unidades en tu equipo"
+          className="rounded-xl border border-slate-200 bg-white p-8 text-center"
+        >
+          <Tractor size={32} className="mx-auto text-slate-400" aria-hidden />
+          <b className="mt-2 block text-slate-900">Tu equipo todavía no tiene unidades</b>
+          <p className="mt-1 text-sm text-slate-500">
+            Aquí ves las unidades que te asignaron y las que tus conductores tienen a su nombre. Si
+            falta alguna, pide al administrador que la asigne.
+          </p>
+        </section>
+      )}
+
       {!resumenLider && !vistaSsoma && resumen && puedeVerResumenUnidades && resumen.total! > 0 && (
         <>
           <section

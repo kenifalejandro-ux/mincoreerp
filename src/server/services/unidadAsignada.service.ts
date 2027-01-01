@@ -40,6 +40,24 @@ export async function unidadAsignadaDelUsuario(
   return r.rows[0] ?? null;
 }
 
+/** Las unidades vigentes de estas personas (misma regla). Una persona con dos unidades a su nombre suma las dos. */
+export async function unidadesAsignadasA(
+  client: PoolClient,
+  tenantId: string,
+  usuarioIds: readonly string[]
+): Promise<number[]> {
+  if (usuarioIds.length === 0) return [];
+  const r = await client.query<{ id: number }>(
+    `SELECT DISTINCT e.id::int AS id
+       FROM usuarios u
+       JOIN equipos e ON e.tenant_id = u.tenant_id AND e.activo
+                     AND btrim(e.conductor_dni) = btrim(u.dni)
+      WHERE u.tenant_id = $1 AND u.id = ANY($2::uuid[]) AND btrim(COALESCE(u.dni, '')) <> ''`,
+    [tenantId, usuarioIds]
+  );
+  return r.rows.map((f) => f.id);
+}
+
 /** Quienes llenan desde «Mi jornada»: a ellos se les pide una unidad y se avisa si no existe. */
 const ROLES_DE_MI_JORNADA: readonly string[] = [
   "conductor_mina",

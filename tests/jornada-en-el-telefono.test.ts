@@ -24,6 +24,7 @@ import {
   type ChecklistDeLaJornada,
 } from "../client/src/components/jornada/jornadaAcceso";
 import { lineasDelResumen } from "../client/src/components/jornada/resumenDeJornada";
+import { quienLoRevisa } from "../client/src/modules/rolesDeLider";
 
 const AHORA = new Date("2026-12-31T15:00:00-05:00");
 const HOY = "2026-12-31T08:00:00-05:00";
@@ -258,6 +259,13 @@ describe("textos y unidad", () => {
       expect(detalleDelResultado("no_conduce", momento)).not.toContain("Se avisó");
     }
     expect(detalleDelResultado("apto", "enviado")).toBe("Sigue con el checklist.");
+    // Lo del líder lo ve SSOMA, no «su líder».
+    for (const momento of ["por_enviar", "en_el_telefono", "enviado"] as const) {
+      const delLider = detalleDelResultado("no_conduce", momento, quienLoRevisa("leader_mina2"));
+      expect(delLider).toContain("SSOMA");
+      expect(delLider).not.toContain("tu líder");
+    }
+    expect(quienLoRevisa("conductor_mina")).toBe("tu líder");
   });
 
   it("la copia del teléfono, que solo trae la placa, no parece un cambio de unidad", () => {

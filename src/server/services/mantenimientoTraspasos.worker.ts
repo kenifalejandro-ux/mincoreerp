@@ -19,6 +19,7 @@ import { capturarError } from "../config/sentry";
 import { runSiPrimero, LOCK_IDS } from "../shared/utils/advisoryLock";
 import { devolverUnidadesVencidas } from "../../modules/mantenimiento/mantenimiento.traspasos";
 import { empresasConMantenimiento } from "./mantenimientoHistorial.worker";
+import { publicarEventoTenant } from "./realtimeEvents.service";
 
 /** Devuelve las unidades vencidas de las empresas con Mantenimiento. `soloEmpresas` deja a cada archivo de test en
  *  sus propias empresas. Devuelve cuántas unidades volvieron, se cancelaron o no se pudieron devolver. */
@@ -45,6 +46,8 @@ export async function correrRegresoDeUnidades(
       total.noDevueltas += r.noDevueltas;
       if (r.devueltas || r.canceladas || r.noDevueltas) {
         logger.info({ tenantId, ...r }, "Regreso programado de unidades a su líder");
+        // Los dos líderes con el celular abierto ven el cambio sin recargar.
+        if (r.devueltas) await publicarEventoTenant(tenantId, "jornada.equipo_cambiado", {});
       }
     } catch (err) {
       logger.error({ err, tenantId }, "El regreso programado de unidades falló para una empresa");

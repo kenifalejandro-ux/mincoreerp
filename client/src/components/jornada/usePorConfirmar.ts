@@ -7,6 +7,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   EVENTOS_POR_CONFIRMAR,
   leerPorConfirmar,
+  leerSiTieneEquipo,
   NADA_POR_CONFIRMAR,
   type PorConfirmar,
   type QueConfirma,
@@ -33,6 +34,7 @@ export function usePorConfirmar() {
 
   const [lista, setLista] = useState<PorConfirmar | null>(null);
   const [sinSenal, setSinSenal] = useState(false);
+  const [sinEquipo, setSinEquipo] = useState(false);
   // Solo vale la última lectura pedida: una respuesta lenta de antes no devuelve algo ya confirmado.
   const ultima = useRef(0);
 
@@ -40,10 +42,14 @@ export function usePorConfirmar() {
     if (!activo) return;
     const esta = ++ultima.current;
     const que: QueConfirma = { salidas, fatigas, ipercs, checklists, ordenes };
-    const leida = await leerPorConfirmar(que, miId);
+    const [leida, conEquipo] = await Promise.all([
+      leerPorConfirmar(que, miId),
+      leerSiTieneEquipo(),
+    ]);
     if (esta !== ultima.current) return;
     setSinSenal(leida === null);
     if (leida) setLista(leida);
+    if (conEquipo !== null) setSinEquipo(!conEquipo);
   }, [activo, salidas, fatigas, ipercs, checklists, ordenes, miId]);
 
   useEffect(() => {
@@ -60,5 +66,5 @@ export function usePorConfirmar() {
   useEnVivo(EVENTOS_POR_CONFIRMAR, recargar);
 
   // Sin nada que pueda confirmar (por ejemplo, una empresa sin firmas), la pantalla solo muestra quién no conduce hoy.
-  return { activo, lista: activo ? lista : NADA_POR_CONFIRMAR, sinSenal, recargar };
+  return { activo, lista: activo ? lista : NADA_POR_CONFIRMAR, sinSenal, sinEquipo, recargar };
 }

@@ -12,6 +12,7 @@ import {
   avisoDeAlertas,
   contarPorConfirmar,
   detallePorConfirmar,
+  SIN_EQUIPO,
   tituloPorConfirmar,
 } from "./porConfirmar";
 import { usePorConfirmar } from "./usePorConfirmar";
@@ -24,13 +25,14 @@ export default function AvisoPorConfirmar({
   /** Se confirmó algo: «Mi jornada» vuelve a leer lo suyo. */
   onCambio: () => void;
 }) {
-  const { activo, lista, sinSenal, recargar } = usePorConfirmar();
+  const { activo, lista, sinSenal, sinEquipo, recargar } = usePorConfirmar();
   const [abierto, setAbierto] = useState(false);
   const [esNuevo, setEsNuevo] = useState(porConfirmarEsNuevo);
   const alerta = avisoDeAlertas(alertasDeHoy);
   if (!activo && !alerta) return null;
 
   const hay = !!lista && contarPorConfirmar(lista).total > 0;
+  const avisaSinEquipo = sinEquipo && !!lista && !hay;
   // Un solo bloque: suelta, la ventana recibe el margen que «Mi jornada» pone entre sus hijos y no tapa el pie.
   return (
     <div>
@@ -56,7 +58,11 @@ export default function AvisoPorConfirmar({
         </span>
         <span id="por-confirmar-detalle" className="min-w-0 flex-1">
           <b className="block text-[15px] text-slate-900">
-            {lista ? tituloPorConfirmar(lista) : "Por confirmar de tu equipo"}
+            {avisaSinEquipo
+              ? SIN_EQUIPO.titulo
+              : lista
+                ? tituloPorConfirmar(lista)
+                : "Por confirmar de tu equipo"}
             {esNuevo && (
               <span className="ml-1.5 rounded-full bg-sky-500 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
                 Nuevo
@@ -68,7 +74,9 @@ export default function AvisoPorConfirmar({
               ? "Necesitas señal para confirmar"
               : !lista
                 ? "Cargando…"
-                : detallePorConfirmar(lista) || "Tu equipo está al día"}
+                : avisaSinEquipo
+                  ? SIN_EQUIPO.detalle
+                  : detallePorConfirmar(lista) || "Tu equipo está al día"}
           </span>
           {alerta && (
             <span className="mt-1 block break-words text-xs font-bold text-red-700">{alerta}</span>
@@ -81,6 +89,7 @@ export default function AvisoPorConfirmar({
           lista={lista}
           alertasDeHoy={alertasDeHoy}
           sinSenal={sinSenal}
+          sinEquipo={sinEquipo}
           onCambio={() => {
             void recargar();
             onCambio();

@@ -84,6 +84,21 @@ export function createJornadaRouter() {
     })
   );
 
+  // ¿El líder ya tiene a quién liderar? Sin equipo, «al día» sería mentira: no le llega nada de nadie.
+  router.get(
+    "/mi-equipo",
+    requireRole(...ROLES_DE_LIDER),
+    asyncHandler(async (req: Request, res: Response) => {
+      const tenantId = getTenantId(req);
+      const suyo = await withTenant(tenantId, (client) =>
+        visibilidadDe(client, tenantId, req.usuario!)
+      );
+      res.json({
+        con_equipo: !!suyo && (suyo.usuarioIds.length > 1 || suyo.equipoIds.length > 0),
+      });
+    })
+  );
+
   router.get(
     "/turnos",
     asyncHandler(async (req: Request, res: Response) => {

@@ -222,6 +222,22 @@ export function estadoDelIperc(
   return { texto: "Esperando aprobación", color: "a" };
 }
 
+/** Lo mismo para la lista de la laptop, donde lo lee otra persona. undefined = el estado tal cual. Solo al llenado en el
+ *  celular se le pide la firma de quien lo llenó; el de oficina se aprueba sin ella. */
+export function textoDelBorrador(
+  i: Pick<IpercDeLaPersona, "estado"> & {
+    firmada_en?: string | null;
+    origen?: string | null;
+    salida?: Salida | null;
+  },
+  conFirmas: boolean
+): string | undefined {
+  if (i.estado !== "borrador") return undefined;
+  if (i.salida === "no_sale") return "Por corregir";
+  if (conFirmas && i.origen === "celular" && !i.firmada_en) return "Falta su firma";
+  return "Por aprobar";
+}
+
 /** La cabecera de un IPERC guardado, como la usa el formulario. */
 function datosDelIperc(i: {
   lugar?: string | null;

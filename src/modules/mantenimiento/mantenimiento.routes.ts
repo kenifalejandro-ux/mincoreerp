@@ -46,7 +46,9 @@ import { tieneModulo } from "../../server/shared/utils/modulos";
 import { getTenantId } from "../../server/shared/utils/request";
 import { esLider, ROLES_DE_LIDER } from "../../server/shared/utils/rolesDeLider";
 import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
+import { unidadesAsignadasA } from "../../server/services/unidadAsignada.service";
 import { actividadReciente } from "./mantenimiento.actividad";
+import type { AlcanceDelCentro } from "./mantenimiento.centro";
 import { areasDePerfil, cifraVisible, type CifraCentro } from "./mantenimiento.cifras";
 import { indicadoresDeMantenimiento } from "./mantenimiento.indicadores";
 import { recursosDeAlmacen, recursosDeIperc, resumenDeIperc } from "./mantenimiento.recursos";
@@ -504,6 +506,21 @@ router.patch(
   })
 );
 
+/** Lo que el líder cuenta en el Centro y en Indicadores; null = la empresa entera. A un líder le pueden asignar solo
+ *  personas: las unidades que ellas tienen a su nombre también son de su equipo. */
+async function alcanceDelCentro(
+  client: PoolClient,
+  tenantId: string,
+  usuario: { id: string; rol: string }
+): Promise<AlcanceDelCentro | null> {
+  if (!esLider(usuario.rol)) return null;
+  const visibilidad = await visibilidadDe(client, tenantId, usuario);
+  if (!visibilidad) return null;
+  const suGente = visibilidad.usuarioIds.filter((id) => id !== usuario.id);
+  const deSuGente = await unidadesAsignadasA(client, tenantId, suGente);
+  return { ...visibilidad, unidadIds: [...new Set([...visibilidad.equipoIds, ...deSuGente])] };
+}
+
 router.get(
   "/resumen",
   asyncHandler(async (req: Request, res: Response) => {
@@ -520,7 +537,7 @@ router.get(
           areas ?? null,
           config.centro_areas_por_cifra
         )) ?? fuentesDe(req);
-      const alcance = esLider(rol) ? await visibilidadDe(client, tenantId, req.usuario!) : null;
+      const alcance = await alcanceDelCentro(client, tenantId, req.usuario!);
       const resumen = await service.resumen(client, tenantId, fuentes, alcance);
       const vistaLiderResumida = esLider(rol) && config.lider_centro_resumido;
       return {
@@ -559,13 +576,13 @@ router.get(
           areas ?? null,
           config.centro_areas_por_cifra
         )) ?? fuentesDe(req);
-      const visibilidad = esLider(rol) ? await visibilidadDe(client, tenantId, req.usuario!) : null;
+      const alcance = await alcanceDelCentro(client, tenantId, req.usuario!);
       const indicadores = await indicadoresDeMantenimiento(
         client,
         tenantId,
         filtros as Parameters<typeof indicadoresDeMantenimiento>[2],
         fuentes,
-        visibilidad?.equipoIds
+        alcance?.unidadIds
       );
       return filtrarIndicadores(
         indicadores,

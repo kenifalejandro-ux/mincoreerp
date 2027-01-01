@@ -61,14 +61,16 @@ export type AvisoDeUnidad =
 export function avisoDeLaUnidad(
   asignada: UnidadAsignada | null,
   equipoId: string,
-  activoTexto: string
+  activoTexto: string,
+  deUnLider = false
 ): AvisoDeUnidad | null {
+  // Lo del líder no lo ve otro líder: va a SSOMA y a oficina.
+  const alLider = deUnLider ? "" : "a tu líder y ";
   if (!equipoId) {
     return activoTexto.trim()
       ? {
           tipo: "sin_registrar",
-          texto:
-            "Esa unidad no está registrada. Se avisa a oficina para que la cree, y se avisa también a tu líder y a SSOMA.",
+          texto: `Esa unidad no está registrada. Se avisa a oficina para que la cree, y se avisa también ${alLider}a SSOMA.`,
         }
       : null;
   }
@@ -78,7 +80,7 @@ export function avisoDeLaUnidad(
   }
   return {
     tipo: "distinta",
-    texto: `No es tu unidad asignada (${asignada.placa_codigo}). Se avisa a tu líder, a SSOMA y a oficina.`,
+    texto: `No es tu unidad asignada (${asignada.placa_codigo}). Se avisa ${deUnLider ? "" : "a tu líder, "}a SSOMA y a oficina.`,
   };
 }
 

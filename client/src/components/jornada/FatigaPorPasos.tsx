@@ -24,6 +24,7 @@ import {
 } from "./fatigaDeLaJornada";
 import { motivoParaEnviar, type UnidadAsignada } from "./unidadAsignada";
 import { useAuth } from "../../context/AuthContext";
+import { quienLoRevisa } from "../../modules/rolesDeLider";
 import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import type { UnidadParaChecklist } from "../checklists/NuevoChecklist";
@@ -74,6 +75,7 @@ export default function FatigaPorPasos({
   const { usuario } = useAuth();
   const conUnidades = tieneUnidades(usuario);
   const puedeFirmar = tieneModulo(usuario, "firmas");
+  const aQuien = quienLoRevisa(usuario?.rol);
 
   const [paso, setPaso] = useState<Paso>("datos");
   const [indice, setIndice] = useState(0);
@@ -415,7 +417,7 @@ export default function FatigaPorPasos({
             <h2 className="text-xl font-bold">Revisa y envía</h2>
             <div className={`rounded-xl border-l-4 p-4 ${COLOR[textoAdelanto.color]}`}>
               <b className="block">{textoAdelanto.titulo}</b>
-              <span className="text-sm">{detalleDelResultado(adelanto, "por_enviar")}</span>
+              <span className="text-sm">{detalleDelResultado(adelanto, "por_enviar", aQuien)}</span>
             </div>
             <ul className="divide-y divide-slate-200 rounded-xl border border-slate-200">
               {PREGUNTAS_DE_FATIGA.map((p, i) => (
@@ -440,7 +442,8 @@ export default function FatigaPorPasos({
               <span className="text-sm">
                 {detalleDelResultado(
                   enviado.resultado,
-                  enviado.enCola ? "en_el_telefono" : "enviado"
+                  enviado.enCola ? "en_el_telefono" : "enviado",
+                  aQuien
                 )}
               </span>
             </div>

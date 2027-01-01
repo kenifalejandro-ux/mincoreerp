@@ -141,17 +141,19 @@ export const TEXTO_DEL_RESULTADO: Record<
   },
 };
 
-/** El detalle con el aviso al líder dicho como es: sin señal, el aviso todavía no salió del teléfono. */
+/** El detalle con el aviso a quien la revisa (`aQuien`, ver quienLoRevisa) dicho como es: sin señal, el aviso todavía no
+ *  salió del teléfono. */
 export function detalleDelResultado(
   r: ResultadoDeFatiga,
-  momento: "por_enviar" | "en_el_telefono" | "enviado"
+  momento: "por_enviar" | "en_el_telefono" | "enviado",
+  aQuien: string = "tu líder"
 ): string {
   const { detalle } = TEXTO_DEL_RESULTADO[r];
   if (r === "apto") return detalle;
   const aviso = {
-    por_enviar: "Al enviarlo se avisa a tu líder.",
-    en_el_telefono: "Avísale tú a tu líder: por aquí le llega cuando vuelva la señal.",
-    enviado: "Se avisó a tu líder.",
+    por_enviar: `Al enviarlo se avisa a ${aQuien}.`,
+    en_el_telefono: `Avísale tú a ${aQuien}: por aquí le llega cuando vuelva la señal.`,
+    enviado: `Se avisó a ${aQuien}.`,
   }[momento];
   return `${detalle} ${aviso}`;
 }
