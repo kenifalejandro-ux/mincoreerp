@@ -25,7 +25,7 @@ const unidadDe = (conUnidades: boolean) =>
 
 const COLUMNAS = (conUnidades: boolean) => `
   r.id, r.usuario_id, u.nombre AS usuario_nombre, r.equipo_id, ${unidadDe(conUnidades).columna},
-  r.activo_texto, r.formato, r.licencia, r.respuestas, r.resultado, r.creado_en, r.aviso_registro,
+  r.activo_texto, r.formato, r.licencia, r.respuestas, r.resultado, r.creado_en, r.recibido_en, r.aviso_registro,
   ${columnasDeFirmas("r", "u")}`;
 
 export interface FiltrosDeFatiga {
@@ -45,7 +45,9 @@ export const FatigaService = {
     tenantId: string,
     usuarioId: string,
     data: CrearFatigaInput,
-    conUnidades = true
+    conUnidades = true,
+    /** Cuándo se llenó, si estuvo en la cola sin señal (ver llenadoSinSenal.ts). */
+    llenadoEn: Date | null = null
   ) {
     return idempotentInsert({
       client,
@@ -67,8 +69,10 @@ export const FatigaService = {
           : null;
         const r = await client.query<{ id: number }>(
           `INSERT INTO fatiga_registros
-             (tenant_id, usuario_id, equipo_id, activo_texto, licencia, respuestas, resultado, aviso_registro)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+             (tenant_id, usuario_id, equipo_id, activo_texto, licencia, respuestas, resultado, aviso_registro,
+              creado_en, recibido_en)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
+             COALESCE($9::timestamptz, now()), CASE WHEN $9::timestamptz IS NOT NULL THEN now() END)
            RETURNING id`,
           [
             tenantId,
@@ -79,6 +83,7 @@ export const FatigaService = {
             JSON.stringify(respuestas),
             resultadoDeFatiga(respuestas),
             aviso,
+            llenadoEn,
           ]
         );
         const fila = await FatigaService.porId(client, tenantId, r.rows[0].id, conUnidades);

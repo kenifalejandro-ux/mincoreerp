@@ -386,6 +386,8 @@ export interface IpercQueEspera {
   area_frente: string;
   lugar: string | null;
   creado_en: string;
+  /** Cuándo llegó, si se llenó sin señal. */
+  recibido_en?: string | null;
   usuario_nombre: string;
   salida: "espera" | "no_sale";
   salida_motivos: string[] | null;

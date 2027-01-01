@@ -4,7 +4,7 @@
  * peligros con sus medidas de control) y el resumen de un rango de días (una línea por IPERC). Solo dibuja: qué filas
  * ve cada persona lo decide la ruta.
  */
-import { armarPdf, fechaHoraLima } from "../../server/services/pdfBase.service";
+import { armarPdf, fechaHoraLima, llegadaSinSenal } from "../../server/services/pdfBase.service";
 import {
   NOMBRE_DE_CLASIFICACION,
   gruposAResponder,
@@ -53,6 +53,8 @@ export interface IpercParaPdf {
   aprobado_por_nombre?: string | null;
   aprobado_en?: Date | string | null;
   creado_en: Date | string;
+  /** Cuándo llegó, si se llenó sin señal. */
+  recibido_en?: Date | string | null;
   peligros?: number;
   items?: {
     etapa_actividad?: string | null;
@@ -122,6 +124,8 @@ export function pdfDeIperc(i: IpercParaPdf, empresa: string): Promise<Buffer> {
     if (i.materiales_usados) doc.text(`Materiales/productos químicos: ${i.materiales_usados}`);
     doc.text(`Lo hizo: ${i.usuario_nombre}`);
     doc.text(`Fecha y hora: ${fechaHoraLima(i.creado_en)}${i.turno ? ` · turno ${i.turno}` : ""}`);
+    const llegada = llegadaSinSenal(i.recibido_en);
+    if (llegada) doc.text(llegada);
     doc.moveDown(0.5);
     doc
       .font("Helvetica-Bold")

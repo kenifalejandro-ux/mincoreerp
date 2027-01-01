@@ -36,6 +36,10 @@ export function armarPdf(
 export const fechaHoraLima = (v: Date | string) =>
   new Date(v).toLocaleString("es-PE", { timeZone: "America/Lima", hour12: false });
 
+/** La línea que va bajo la fecha de lo que se llenó sin señal; null si se envió en el momento. */
+export const llegadaSinSenal = (recibidoEn?: Date | string | null) =>
+  recibidoEn ? `Llenado sin señal: llegó al sistema el ${fechaHoraLima(recibidoEn)}` : null;
+
 export async function nombreDeEmpresa(client: PoolClient, tenantId: string): Promise<string> {
   const r = await client.query<{ nombre: string }>(`SELECT nombre FROM tenants WHERE id = $1`, [
     tenantId,

@@ -162,6 +162,8 @@ export interface FatigaDeLaJornada {
   id?: number;
   resultado: ResultadoDeFatiga;
   creado_en: string;
+  /** Cuándo llegó, si se llenó sin señal. */
+  recibido_en?: string | null;
   /** Quién la llenó. Las del propio test vienen sin esto (solo se leen las suyas); al líder le llegan también las de
    *  su equipo. */
   usuario_id?: string;

@@ -125,7 +125,9 @@ export const IpercService = {
     client: PoolClient,
     tenantId: string,
     usuario: { id: string; rol: string },
-    data: CrearIpercInput
+    data: CrearIpercInput,
+    /** Cuándo se llenó, si estuvo en la cola sin señal (ver llenadoSinSenal.ts). */
+    llenadoEn: Date | null = null
   ) {
     return idempotentInsert({
       client,
@@ -155,7 +157,7 @@ export const IpercService = {
             );
           }
         }
-        const fila = await IpercRepository.crear(client, tenantId, usuario.id, data);
+        const fila = await IpercRepository.crear(client, tenantId, usuario.id, data, llenadoEn);
         // Solo el del conductor de mina dice si puede empezar (#803): el líder y la oficina siguen como hoy.
         if (usuario.rol !== "conductor_mina") return { id: fila.id as number, fila };
         const { salida, motivos } = calcularSalida(

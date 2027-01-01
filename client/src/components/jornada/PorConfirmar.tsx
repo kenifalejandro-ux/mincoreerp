@@ -43,7 +43,7 @@ import FirmaDigital from "../firmas/FirmaDigital";
 import AprobarIperc from "../iperc/AprobarIperc";
 import type { IpercPorConfirmar } from "../iperc/ipercCelular";
 import RechazarIperc from "../iperc/RechazarIperc";
-import { cuandoFue } from "../mantenimiento/actividadDelTurno";
+import { cuandoSeLleno } from "../mantenimiento/actividadDelTurno";
 import { RESULTADO_DE_FATIGA, unidadDeFatiga } from "../mantenimiento/fatigaMantenimiento";
 import { rutaDelPdfDeIperc } from "../mantenimiento/mantenimientoApi";
 
@@ -169,7 +169,7 @@ export default function PorConfirmar({
                   <Tarjeta
                     key={c.id}
                     nombre={unidadDe(c)}
-                    detalle={`${c.usuario_nombre} · ${cuandoFue(c.creado_en)}`}
+                    detalle={`${c.usuario_nombre} · ${cuandoSeLleno(c)}`}
                     chip={{ texto: "Espera para salir", clase: "bg-amber-100 text-amber-800" }}
                   >
                     {c.fallas && (
@@ -202,7 +202,7 @@ export default function PorConfirmar({
                   <Tarjeta
                     key={f.id}
                     nombre={f.usuario_nombre}
-                    detalle={`${unidadDeFatiga(f)} · ${cuandoFue(f.creado_en)}`}
+                    detalle={`${unidadDeFatiga(f)} · ${cuandoSeLleno(f)}`}
                     chip={RESULTADO_DE_FATIGA[f.resultado]}
                     alerta={f.resultado !== "apto"}
                   >
@@ -239,7 +239,7 @@ export default function PorConfirmar({
                   <Tarjeta
                     key={`alerta-${f.id}`}
                     nombre={f.usuario_nombre ?? "—"}
-                    detalle={`${cuandoFue(f.creado_en)}${f.revision ? " · ya firmada" : ""}`}
+                    detalle={`${cuandoSeLleno(f)}${f.revision ? " · ya firmada" : ""}`}
                     chip={RESULTADO_DE_FATIGA[f.resultado]}
                     alerta
                   />
@@ -258,7 +258,7 @@ export default function PorConfirmar({
                   <Tarjeta
                     key={i.id}
                     nombre={i.usuario_nombre}
-                    detalle={`${i.lugar || i.area_frente} · ${cuandoFue(i.creado_en)}`}
+                    detalle={`${i.lugar || i.area_frente} · ${cuandoSeLleno(i)}`}
                     chip={SALIDA_DEL_IPERC[i.salida ?? "sale"]}
                     alerta={i.salida === "no_sale"}
                   >
@@ -326,7 +326,7 @@ export default function PorConfirmar({
                   <Tarjeta
                     key={c.id}
                     nombre={unidadDe(c)}
-                    detalle={`${c.usuario_nombre} · ${cuandoFue(c.creado_en)}`}
+                    detalle={`${c.usuario_nombre} · ${cuandoSeLleno(c)}`}
                     chip={resultadoDe(c.resultado)}
                     alerta={c.resultado === "no_apta"}
                   >

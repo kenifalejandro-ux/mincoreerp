@@ -61,8 +61,23 @@ export const EVENTOS_POR_CONFIRMAR = [
   ...EVENTOS_DE_ORDENES,
 ] as const;
 
+const haceDias = (ahora: Date, dias: number) =>
+  diaEnLima(new Date(ahora.getTime() - dias * 86_400_000));
+
+/** Lo llenado sin señal puede llegar hasta una semana después (DIAS_SIN_SENAL del servidor). */
+const DIAS_SIN_SENAL = 7;
+
+/** Las salidas de la última semana, contada desde que LLEGARON: la que llegó tarde tiene el mismo plazo que las demás. */
+export const salidasVigentes = <T extends Pick<SalidaPorConfirmar, "creado_en" | "recibido_en">>(
+  lista: readonly T[],
+  ahora: Date
+): T[] => {
+  const desde = haceDias(ahora, DIAS_POR_CONFIRMAR);
+  return lista.filter((c) => diaEnLima(new Date(c.recibido_en ?? c.creado_en)) >= desde);
+};
+
 const rutas = (ahora: Date, decideSalidas: boolean): Record<keyof PorConfirmar, string> => {
-  const desde = diaEnLima(new Date(ahora.getTime() - DIAS_POR_CONFIRMAR * 86_400_000));
+  const desde = haceDias(ahora, DIAS_POR_CONFIRMAR + DIAS_SIN_SENAL);
   return {
     salidas: `/api/erp/checklists?salida=por_autorizar&desde=${desde}&pageSize=${MAXIMO}`,
     fatigas: `/api/erp/fatiga?revision=mia&pageSize=${MAXIMO}`,
@@ -119,7 +134,9 @@ export async function leerPorConfirmar(
   if (!salidas || !fatigas || !ipercs || !checklists || !ordenes) return null;
   return {
     // Su propio checklist lo decide otra persona.
-    salidas: salidas.filter((c) => c.usuario_id !== miId).reverse(),
+    salidas: salidasVigentes(salidas, ahora)
+      .filter((c) => c.usuario_id !== miId)
+      .reverse(),
     fatigas: ordenarFatigas(fatigas),
     ipercs,
     checklists: ordenarChecklists(checklists),

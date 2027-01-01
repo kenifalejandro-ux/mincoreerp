@@ -9,6 +9,7 @@ import {
   parseCursorPaginacion,
   armarRespuestaCursor,
 } from "../../server/shared/utils/pagination";
+import { llenadoSinSenal } from "../../server/shared/utils/llenadoSinSenal";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
@@ -282,7 +283,7 @@ export const IpercController = {
         return;
       }
       const { fila: iperc, creado } = await withTenant(tenantId, (client) =>
-        IpercService.crear(client, tenantId, req.usuario!, data)
+        IpercService.crear(client, tenantId, req.usuario!, data, llenadoSinSenal(req))
       );
 
       // Reintento de un envío que ya se había guardado (la respuesta

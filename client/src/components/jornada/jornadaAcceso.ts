@@ -36,6 +36,8 @@ export interface ChecklistDeLaJornada {
   /** Cuándo lo firmó quien lo llenó; null = falta su firma. */
   firmada_en?: string | null;
   creado_en: string;
+  /** Cuándo llegó, si se llenó sin señal. */
+  recibido_en?: string | null;
   /** El que lo llenó es un líder de mina: su checklist lleva el visto bueno de SSOMA (#739). */
   de_lider?: boolean;
   /** Se llenó sin señal y sigue en el teléfono (ver enElTelefono.ts). */
