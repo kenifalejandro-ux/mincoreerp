@@ -4,7 +4,8 @@
  *  1. El conductor entra por «IPERC» (su llenado corto: solo lo que le corresponde, con lugar y unidad puestos), elige la
  *     tarea de una línea base aprobada, responde cada peligro, envía y firma. No se envía con algo sin responder.
  *  2. Sin señal: el IPERC queda en el teléfono, se envía al volver la red y la firma queda pendiente en «Mis IPERC».
- *  3. El líder tiene su llenado («Mi IPERC», el completo) y «Por aprobar» con la pantalla de siempre.
+ *  3. El líder tiene su llenado (el completo). «Por aprobar» sale solo si la empresa no tiene Gestión de mantenimiento:
+ *     con ella, lo de su gente está en «Por confirmar» y no se repite aquí.
  */
 import { test, expect, type Page } from "@playwright/test";
 import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
@@ -476,6 +477,31 @@ test("el líder tiene su llenado y «Por aprobar» @celular", async ({ page, req
       "true"
     );
     await expect(pagina.getByRole("button", { name: "Llenar IPERC" })).toHaveCount(0);
+  } finally {
+    await contexto.close();
+  }
+});
+
+test("con Gestión de mantenimiento, el IPERC del líder abre solo lo suyo @celular", async ({
+  page,
+  request,
+  browser,
+}, info) => {
+  test.setTimeout(240_000);
+  const empresa = await empresaConTarea(page, request, "iperclm", ["mantenimiento"]);
+  const persona = await crearPersonaDeMina(page, "leader_mina2", "88");
+  const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, persona, {
+    viewport: VIEWPORT,
+  });
+  try {
+    // Lo de su gente se responde desde «Mi jornada».
+    await expect(pagina.getByRole("button", { name: "Por confirmar de tu equipo" })).toBeVisible({
+      timeout: 30_000,
+    });
+    await irAIperc(pagina);
+    await expect(pagina.getByRole("button", { name: "Llenar IPERC" })).toBeVisible();
+    await expect(pagina.getByRole("tab")).toHaveCount(0);
+    await info.attach("lider-iperc", { body: await pagina.screenshot(), contentType: "image/png" });
   } finally {
     await contexto.close();
   }
