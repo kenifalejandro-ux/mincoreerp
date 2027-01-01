@@ -5,6 +5,8 @@
 // los ecosistemas son los primeros módulos después de ese lugar. El resto conserva el orden del registro. Sin
 // React.
 
+import { ROLES_DE_LIDER } from "../../modules/rolesDeLider";
+
 /** Mueve los módulos de ecosistema (`idsDeEcosistemas`) al lugar justo después del Dashboard (o al primero si no
  *  hay Dashboard), en el orden en que venían. Sin ninguno en la lista, la devuelve igual. No modifica la lista
  *  que recibe. */
@@ -19,9 +21,13 @@ export function conEcosistemasBajoBandeja<T extends { id: string }>(
   return [...resto.slice(0, dashboard + 1), ...deEcosistemas, ...resto.slice(dashboard + 1)];
 }
 
-/** Perfiles que entran por «Mi jornada»: es lo primero que ven, antes de Tanquetas y de lo demás (#781). Hoy el
- *  conductor de mina y el de ruta (#811); el líder de mina tiene su propio issue (#785). */
-const PERFILES_CON_MI_JORNADA_PRIMERO: readonly string[] = ["conductor_mina", "conductor_ruta"];
+/** Perfiles que entran por «Mi jornada»: es lo primero que ven, antes de Tanquetas y de lo demás. El conductor de mina
+ *  (#781), el de ruta (#811) y los dos líderes de mina (#785). */
+const PERFILES_CON_MI_JORNADA_PRIMERO: readonly string[] = [
+  "conductor_mina",
+  "conductor_ruta",
+  ...ROLES_DE_LIDER,
+];
 
 /** Pone «Mi jornada» (el módulo `checklists`) de primero para los perfiles que entran por ella. Para el resto, o si
  *  la persona no tiene Checklists, devuelve la lista igual. No modifica la lista que recibe. */
