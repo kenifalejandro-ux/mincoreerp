@@ -9,6 +9,7 @@ import { useAuth } from "../../context/AuthContext";
 import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
+import { useEnVivo } from "../comunes/useEnVivo";
 import { usePuedeEscribir } from "../comunes/usePuedeEscribir";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 import FirmaDigital from "../firmas/FirmaDigital";
@@ -18,10 +19,14 @@ interface Pasos {
   conductor: { id: string; nombre: string };
   conductor_firmo_en: string | null;
   lider_firmo_en: string | null;
+  /** Quien mira ya firmó la recepción. */
+  firme_recepcion: boolean;
   pasada_al_jefe_en: string | null;
 }
 
 const NOVEDAD = "ot-falla-pasos-2026-12";
+/** Las firmas y el pase al jefe de otra persona se ven sin cerrar la ventana. */
+const EVENTOS = ["ordenes_trabajo.firmada", "ordenes_trabajo.actualizada"] as const;
 const cuando = (iso: string) => new Date(iso).toLocaleString("es-PE");
 const boton =
   "min-h-[44px] rounded-lg bg-[#BADC1E] px-4 text-sm font-bold text-[#0A1014] hover:brightness-95 disabled:opacity-50";
@@ -68,6 +73,8 @@ export default function PasosDeFalla({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void cargar();
   }, [cargar, version]);
+
+  useEnVivo(EVENTOS, cargar);
 
   const hayPasos = pasos !== null;
   useEffect(() => {
@@ -165,12 +172,12 @@ export default function PasosDeFalla({
               Firmar mi confirmación
             </button>
           )}
-          {pasoDeLider && (
+          {pasoDeLider && !pasos.firme_recepcion && (
             <button type="button" className={boton} onClick={() => setFirmando("lider")}>
               Firmar recepción
             </button>
           )}
-          {pasoDeLider && pasos.lider_firmo_en && (
+          {pasoDeLider && pasos.firme_recepcion && (
             <button type="button" className={boton} disabled={pasando} onClick={pasar}>
               Pasar al jefe
             </button>

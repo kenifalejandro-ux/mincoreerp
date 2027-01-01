@@ -56,6 +56,13 @@ router.get(
   requireRole("admin"),
   asyncHandler(OrdenesTrabajoController.getQuienesConforman)
 );
+// Lo que una orden espera de la gente de mina («Mi jornada» del celular).
+router.get(
+  "/por-confirmar",
+  requireRole(...ROLES_DE_LIDER),
+  asyncHandler(OrdenesTrabajoController.getPorConfirmar)
+);
+router.get("/por-firmar", asyncHandler(OrdenesTrabajoController.getPorFirmar));
 // Los repuestos (E5-11) y las horas y servicios (M14) de una orden: antes de «/:id».
 router.use(repuestosRouter);
 router.use(costosRouter);

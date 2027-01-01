@@ -4,6 +4,7 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { pasoDeRecepcion } from "../client/src/components/jornada/ordenesDeMina";
 import {
   avisoDeAlertas,
   detallePorConfirmar,
@@ -27,13 +28,21 @@ const responder = (porRuta: (ruta: string) => object[] | number) =>
   });
 afterEach(() => pedir.mockReset());
 
-const TODO = { salidas: true, fatigas: true, ipercs: true, checklists: true };
+const TODO = { salidas: true, fatigas: true, ipercs: true, checklists: true, ordenes: true };
+const orden = (cambios: object = {}) => ({
+  por_recibir: true,
+  firme: false,
+  conductor_firmo: false,
+  por_liberar: false,
+  ...cambios,
+});
 const con = (salidas: number, fatigas: number, ipercs: number, checklists = 0) =>
   ({
     salidas: Array(salidas).fill({}),
     fatigas: Array(fatigas).fill({}),
     ipercs: Array(ipercs).fill({}),
     checklists: Array(checklists).fill({}),
+    ordenes: [],
   }) as PorConfirmar;
 
 describe("leer lo que falta confirmar", () => {
@@ -42,11 +51,12 @@ describe("leer lo que falta confirmar", () => {
     // En UTC ya es 2 de enero; en Lima sigue siendo 1.
     await leerPorConfirmar(TODO, "yo", new Date("2027-01-02T03:00:00Z"));
     const rutas = pedir.mock.calls.map(([r]) => String(r));
-    expect(rutas).toHaveLength(4);
+    expect(rutas).toHaveLength(5);
     expect(rutas[0]).toContain("salida=por_autorizar&desde=2026-12-25");
     expect(rutas[1]).toContain("revision=mia");
     expect(rutas[2]).toContain("todos=1");
     expect(rutas[3]).toContain("firma_lider=pendiente&salida=resuelta");
+    expect(rutas[4]).toBe("/api/erp/ordenes_trabajo/por-confirmar");
   });
 
   it("si no decide salidas, el que espera una decisión igual le llega para firmar", async () => {
@@ -74,7 +84,10 @@ describe("leer lo que falta confirmar", () => {
 
   it("lo que no puede confirmar no se pide", async () => {
     responder(() => []);
-    await leerPorConfirmar({ ...TODO, salidas: false, fatigas: false, checklists: false }, "yo");
+    await leerPorConfirmar(
+      { ...TODO, salidas: false, fatigas: false, checklists: false, ordenes: false },
+      "yo"
+    );
     expect(pedir).toHaveBeenCalledTimes(1);
   });
 
@@ -97,6 +110,28 @@ describe("cómo se dice", () => {
     expect(detallePorConfirmar(con(0, 0, 1, 1))).toBe("1 IPERC · 1 checklist");
     expect(tituloPorConfirmar(con(1, 0, 0, 50))).toBe("51 o más registros por confirmar");
     expect(tituloPorConfirmar(con(50, 0, 0))).toBe("50 o más registros por confirmar");
+  });
+
+  it("la orden que solo espera a su conductor se ve, pero no se cuenta", () => {
+    const p = (...ordenes: object[]) => ({ ...NADA_POR_CONFIRMAR, ordenes }) as PorConfirmar;
+    const espera = orden({ firme: true });
+    expect(tituloPorConfirmar(p(espera))).toBe("Nada por confirmar");
+    expect(detallePorConfirmar(p(espera))).toBe("");
+    expect(tituloPorConfirmar(p(espera, orden()))).toBe("1 registro por confirmar");
+    expect(detallePorConfirmar(p(espera, orden()))).toBe("1 orden");
+    expect(detallePorConfirmar(p(orden(), orden({ firme: true, conductor_firmo: true })))).toBe(
+      "2 órdenes"
+    );
+    // Si además hay una unidad por liberar, sí le toca.
+    expect(detallePorConfirmar(p(orden({ firme: true, por_liberar: true })))).toBe("1 orden");
+  });
+
+  it("qué le toca al líder en la recepción", () => {
+    expect(pasoDeRecepcion(orden())).toBe("firmar");
+    expect(pasoDeRecepcion(orden({ conductor_firmo: true }))).toBe("firmar");
+    expect(pasoDeRecepcion(orden({ firme: true }))).toBe("espera");
+    expect(pasoDeRecepcion(orden({ firme: true, conductor_firmo: true }))).toBe("pasar");
+    expect(pasoDeRecepcion(orden({ por_recibir: false, por_liberar: true }))).toBeNull();
   });
 
   it("las fatigas: primero quien no conduce, luego evaluación médica, al final los aptos", () => {

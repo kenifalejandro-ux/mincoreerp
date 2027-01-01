@@ -40,6 +40,8 @@ export interface PasosDeLaOrden {
   conductor: { id: string; nombre: string };
   conductor_firmo_en: Date | null;
   lider_firmo_en: Date | null;
+  /** Quien consulta ya firmó la recepción: no se le ofrece firmar otra vez. */
+  firme_recepcion: boolean;
   pasada_al_jefe_en: Date | null;
   /** Ya está la firma que hace falta para completarla. */
   puede_completarse: boolean;
@@ -49,7 +51,8 @@ export interface PasosDeLaOrden {
 export async function pasosDeLaOrden(
   client: PoolClient,
   tenantId: string,
-  ordenId: number
+  ordenId: number,
+  quienConsulta: string | null = null
 ): Promise<PasosDeLaOrden | null> {
   const r = await client.query<{
     recepcion_falla: "lider" | "jefe";
@@ -69,21 +72,35 @@ export async function pasosDeLaOrden(
   const orden = r.rows[0];
   if (!orden || !(await recepcionDeFallas(client, tenantId))) return null;
 
-  const firmas = await client.query<{ conductor_en: Date | null; lider_en: Date | null }>(
+  const firmas = await client.query<{
+    conductor_en: Date | null;
+    lider_en: Date | null;
+    firme: boolean;
+  }>(
     `SELECT min(f.firmado_en) FILTER (WHERE f.registro_tipo = $3 AND f.usuario_id = $5) AS conductor_en,
-            min(f.firmado_en) FILTER (WHERE f.registro_tipo = $4 AND u.rol IN (${ROLES_DE_LIDER_SQL})) AS lider_en
+            min(f.firmado_en) FILTER (WHERE f.registro_tipo = $4 AND u.rol IN (${ROLES_DE_LIDER_SQL})) AS lider_en,
+            count(*) FILTER (WHERE f.registro_tipo = $4 AND f.usuario_id = $7::uuid) > 0 AS firme
        FROM firmas_registros f
        JOIN usuarios u ON u.tenant_id = f.tenant_id AND u.id = f.usuario_id
       WHERE f.tenant_id = $1 AND f.registro_id = $2::text AND f.registro_tipo IN ($3, $4)
         AND f.firmado_en >= $6`,
-    [tenantId, ordenId, FIRMA_CONDUCTOR, FIRMA_LIDER, orden.conductor_id, orden.creado_en]
+    [
+      tenantId,
+      ordenId,
+      FIRMA_CONDUCTOR,
+      FIRMA_LIDER,
+      orden.conductor_id,
+      orden.creado_en,
+      quienConsulta,
+    ]
   );
-  const { conductor_en, lider_en } = firmas.rows[0];
+  const { conductor_en, lider_en, firme } = firmas.rows[0];
   return {
     recepcion: orden.recepcion_falla,
     conductor: { id: orden.conductor_id, nombre: orden.conductor_nombre },
     conductor_firmo_en: conductor_en,
     lider_firmo_en: lider_en,
+    firme_recepcion: firme,
     pasada_al_jefe_en: orden.pasada_al_jefe_en,
     puede_completarse: conductor_en !== null,
   };

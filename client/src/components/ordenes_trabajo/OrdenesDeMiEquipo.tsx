@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "../../context/AuthContext";
 import { apiFetch } from "../../services/apiClient";
+import { useEnVivo } from "../comunes/useEnVivo";
+import { EVENTOS_DE_ORDENES } from "../jornada/ordenesDeMina";
 import AvisoDeFirma from "./AvisoDeFirma";
 import DetalleDeOrden from "./DetalleDeOrden";
 import FotosDeOrden from "./FotosDeOrden";
@@ -18,32 +20,37 @@ export default function OrdenesDeMiEquipo() {
   const { usuario } = useAuth();
   const [ordenes, setOrdenes] = useState<OrdenDeMiEquipo[]>([]);
   const [detalle, setDetalle] = useState<number | null>(null);
-  /** Sube al cerrar el detalle: los avisos de firma se vuelven a leer. */
-  const [cierres, setCierres] = useState(0);
+  /** Sube con cada lectura: los avisos de firma se vuelven a leer. */
+  const [lecturas, setLecturas] = useState(0);
   const [error, setError] = useState("");
   const [cargando, setCargando] = useState(true);
   const [esNuevo] = useState(() => ordenesDeMiEquipoSonNuevas());
 
-  const cargar = useCallback(async () => {
-    setCargando(true);
+  const leer = useCallback(async () => {
+    const res = await apiFetch("/api/erp/ordenes_trabajo?page=1&pageSize=50");
+    const datos = await res.json();
+    if (!res.ok) throw new Error(datos.message || "No se pudieron cargar las órdenes.");
+    setOrdenes(Array.isArray(datos.data) ? datos.data : []);
     setError("");
+    setLecturas((n) => n + 1);
+  }, []);
+  const cargar = useCallback(async () => {
     try {
-      const res = await apiFetch("/api/erp/ordenes_trabajo?page=1&pageSize=50");
-      const datos = await res.json();
-      if (!res.ok) throw new Error(datos.message || "No se pudieron cargar las órdenes.");
-      setOrdenes(Array.isArray(datos.data) ? datos.data : []);
+      await leer();
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudieron cargar las órdenes.");
     } finally {
       setCargando(false);
     }
-  }, []);
+  }, [leer]);
 
   useEffect(() => {
     // Patrón estándar de carga al montar: evita lectura fuera del efecto.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     void cargar();
   }, [cargar]);
+  // Si una de estas lecturas falla queda lo último que se leyó.
+  useEnVivo(EVENTOS_DE_ORDENES, leer);
   useEffect(() => {
     marcarOrdenesDeMiEquipoVistas();
   }, []);
@@ -114,7 +121,7 @@ export default function OrdenesDeMiEquipo() {
               <p className="mt-2 text-xs font-bold text-red-700">Generada por checklist</p>
             )}
             {orden.origen === "checklist" && orden.estado !== "cancelada" && (
-              <AvisoDeFirma ordenId={orden.id} version={cierres} />
+              <AvisoDeFirma ordenId={orden.id} version={lecturas} />
             )}
             <div className="mt-3 empty:hidden">
               <LiberarUnidad ordenId={orden.id} orden={orden} onCambio={cargar} />
@@ -140,7 +147,7 @@ export default function OrdenesDeMiEquipo() {
           onCambio={cargar}
           onCerrar={() => {
             setDetalle(null);
-            setCierres((n) => n + 1);
+            void cargar();
           }}
         />
       )}
