@@ -35,3 +35,15 @@ export interface FirmaGuardada {
   metodo: "webauthn" | "dibujada";
   evidencia: { firmaPng?: string };
 }
+
+/** Fecha y hora de la firma, día primero y en la hora de Lima, sin depender del idioma del teléfono. */
+export function fechaDeFirma(iso: string): string {
+  return new Date(iso).toLocaleString("es-PE", {
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "America/Lima",
+  });
+}

@@ -107,7 +107,7 @@ export default function EstadoOffline() {
           />
           {sinConexion ? (
             <span>
-              Sin conexión. Podés seguir trabajando: lo que registres se guarda en este equipo
+              Sin conexión. Puedes seguir trabajando: lo que registres se guarda en este equipo
               {pendientes > 0 && ` (${pendientes} sin enviar)`}.
             </span>
           ) : (

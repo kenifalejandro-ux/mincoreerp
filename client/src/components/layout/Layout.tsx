@@ -42,7 +42,11 @@ export default function Layout({ activeTab, setActiveTab, children }: LayoutProp
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-[#0D1719] text-[#e2e8f0] font-sans">
-      <Header onIrACombustible={() => setActiveTab("bandeja")} />
+      <Header
+        onIrACombustible={() => setActiveTab("bandeja")}
+        menuAbierto={sidebarAbierto}
+        onAbrirMenu={() => setSidebarAbierto(true)}
+      />
       <EstadoOffline />
 
       <div className="flex flex-1 min-h-0 relative">
@@ -63,13 +67,15 @@ export default function Layout({ activeTab, setActiveTab, children }: LayoutProp
         />
 
         {/* Pestaña para reabrir cuando el sidebar está oculto -- vive acá y
-            no en Sidebar porque cuando está cerrado el aside no se ve. */}
+            no en Sidebar porque cuando está cerrado el aside no se ve. Solo
+            en escritorio: en el celular tapaba el contenido y el menú se abre
+            desde el encabezado. */}
         {!sidebarAbierto && (
           <button
             onClick={() => setSidebarAbierto(true)}
             aria-label="Mostrar menú"
             title="Mostrar menú"
-            className="fixed top-1/2 left-0 -translate-y-1/2 z-30 bg-[#192526] border border-[#BADC1E] border-l-0 rounded-r-md p-2 text-[#BADC1E] hover:bg-[#1f2e30] transition-colors"
+            className="hidden lg:block fixed top-1/2 left-0 -translate-y-1/2 z-30 bg-[#192526] border border-[#BADC1E] border-l-0 rounded-r-md p-2 text-[#BADC1E] hover:bg-[#1f2e30] transition-colors"
           >
             <ChevronsRight size={18} />
           </button>

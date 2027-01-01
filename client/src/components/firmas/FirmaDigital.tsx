@@ -1,7 +1,12 @@
 import { Eraser, Fingerprint, PenLine } from "lucide-react";
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 
-import { llamarFirmas, type CredencialPersonal, type FirmaGuardada } from "./firmasApi";
+import {
+  fechaDeFirma,
+  llamarFirmas,
+  type CredencialPersonal,
+  type FirmaGuardada,
+} from "./firmasApi";
 import {
   crearGuardiaDeAccion,
   metodosDeFirma,
@@ -29,6 +34,9 @@ interface RespuestaDesafio {
   desafioId: string;
   options: OpcionesAutenticacionWebAuthn;
 }
+
+// La firma es tinta oscura: va siempre sobre papel blanco. En hex a propósito, que el tema oscuro no lo cambia.
+const PAPEL = "bg-[#fff]";
 
 export default function FirmaDigital({ registroTipo, registroId, onFirmado }: FirmaDigitalProps) {
   const { usuario } = useAuth();
@@ -219,14 +227,14 @@ export default function FirmaDigital({ registroTipo, registroId, onFirmado }: Fi
                     <p className="font-medium text-slate-900">{firma.usuario_nombre}</p>
                     <p className="text-xs text-slate-600">
                       {firma.metodo === "webauthn" ? "Dispositivo verificado" : "Firma dibujada"} ·{" "}
-                      {new Date(firma.firmado_en).toLocaleString()}
+                      {fechaDeFirma(firma.firmado_en)}
                     </p>
                   </div>
                   {firma.evidencia.firmaPng && (
                     <img
                       src={firma.evidencia.firmaPng}
                       alt={`Firma de ${firma.usuario_nombre}`}
-                      className="h-14 max-w-48 object-contain"
+                      className={`h-14 max-w-48 self-start rounded-md object-contain p-1 sm:self-auto ${PAPEL}`}
                     />
                   )}
                 </li>
@@ -294,7 +302,7 @@ export default function FirmaDigital({ registroTipo, registroId, onFirmado }: Fi
                   width={720}
                   height={240}
                   aria-label="Área para dibujar la firma"
-                  className="block w-full touch-none rounded-lg border border-slate-300 bg-white"
+                  className={`block w-full touch-none rounded-lg border border-slate-300 ${PAPEL}`}
                   onPointerDown={empezarTrazo}
                   onPointerMove={continuarTrazo}
                   onPointerUp={terminarTrazo}
