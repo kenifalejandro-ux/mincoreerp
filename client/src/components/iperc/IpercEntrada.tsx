@@ -2,7 +2,7 @@
 //
 // Lo que abre «IPERC» en el menú, según el perfil (#771). El conductor de mina y el líder de mina entran a SU llenado en
 // el celular; el líder además tiene «Por aprobar» con la pantalla de siempre, que ya está también en Gestión de
-// mantenimiento (#777): aquí se queda hasta que el líder la tenga en su celular (#778). El resto de los perfiles sigue con la pantalla de IPERC de escritorio.
+// mantenimiento (#777). Lo que espera su respuesta lo ve además en «Mi jornada» → «Por confirmar» (#778). El resto de los perfiles sigue con la pantalla de IPERC de escritorio.
 import { useEffect, useState } from "react";
 
 import { EVENTOS_DE_IPERC, leerPorResponder } from "./ipercCelular";

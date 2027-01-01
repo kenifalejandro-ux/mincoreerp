@@ -123,7 +123,8 @@ router.put(
   asyncHandler(IpercController.guardarReglasDeSalida)
 );
 
-// Los que un conductor de mina llenó y no puede empezar sin una respuesta (#803). ANTES de "/:id".
+// Los que un conductor de mina llenó y no puede empezar sin una respuesta (#803); con `?todos=1`, también los demás
+// firmados que siguen sin aprobar (el celular del líder, #778). ANTES de "/:id".
 router.get(
   "/por-responder",
   requireRole("admin", "supervisor_ssoma", ...ROLES_DE_LIDER),

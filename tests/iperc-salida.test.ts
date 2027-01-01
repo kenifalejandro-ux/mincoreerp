@@ -117,6 +117,12 @@ describe("¿El conductor puede empezar la tarea?", () => {
     expect(r.status, JSON.stringify(r.body)).toBe(200);
     return (r.body.data as { id: number }[]).map((x) => x.id);
   };
+  /** Lo que ve el líder en «Por confirmar» del celular (#778): también los que no tienen a nadie detenido. */
+  const porConfirmar = async (quien: Persona) => {
+    const r = await quien.ag.get(`${I}/por-responder?todos=1`);
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    return (r.body.data as { id: number }[]).map((x) => x.id);
+  };
 
   beforeAll(async () => {
     const e = await crearTenantDePrueba(PASSWORD);
@@ -200,6 +206,47 @@ describe("¿El conductor puede empezar la tarea?", () => {
     const corregido = await llenar(conductor, otraTarea);
     await firmar(conductor, corregido.id);
     expect(await porResponder(lider)).toEqual([]);
+  });
+
+  it("«Por confirmar» del celular: también los que ya salieron; primero los detenidos y solo los de su gente", async () => {
+    const sale = await llenar(conductor, normal);
+    // Sin la firma de quien lo llenó no se puede aprobar: todavía no se ofrece.
+    expect(await porConfirmar(lider)).not.toContain(sale.id);
+    await firmar(conductor, sale.id);
+    const espera = await llenar(conductor, otraTarea, ALTURA);
+    await firmar(conductor, espera.id);
+    const ajeno = await llenar(otroConductor, normal);
+    await firmar(otroConductor, ajeno.id);
+    const suyo = await llenar(lider, normal);
+    await firmar(lider, suyo.id);
+
+    const ids = await porConfirmar(lider);
+    expect(ids[0]).toBe(espera.id);
+    expect(ids).toContain(sale.id);
+    expect(ids).not.toContain(ajeno.id);
+    expect(ids).not.toContain(suyo.id);
+    // La de siempre no cambia: solo los detenidos.
+    expect(await porResponder(lider)).toEqual([espera.id]);
+    expect((await conductor.ag.get(`${I}/por-responder?todos=1`)).status).toBe(403);
+
+    // Al aprobarlo deja de estar por confirmar, y uno de hace más de una semana queda para la laptop.
+    await firmar(lider, sale.id);
+    expect((await decidir(lider, sale.id, { estado: "aprobado" })).status).toBe(200);
+    expect(await porConfirmar(lider)).not.toContain(sale.id);
+    const deHaceDias = (dias: number) =>
+      withTenant(tenantId, async (c) => {
+        const r = await c.query<{ id: number }>(
+          `INSERT INTO ipercs (tenant_id, tipo, area_frente, usuario_id, creado_en)
+           VALUES ($1, 'continuo', 'Cantera', $2, now() - make_interval(days => $3)) RETURNING id`,
+          [tenantId, conductor.id, dias]
+        );
+        return r.rows[0].id;
+      });
+    const reciente = await deHaceDias(6);
+    const viejo = await deHaceDias(8);
+    const despues = await porConfirmar(lider);
+    expect(despues).toContain(reciente);
+    expect(despues).not.toContain(viejo);
   });
 
   it("el líder confirma lo delicado; lo que no deja salir no lo aprueba nadie", async () => {

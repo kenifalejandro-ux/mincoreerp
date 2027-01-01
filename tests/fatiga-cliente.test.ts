@@ -141,16 +141,6 @@ describe("lo que ve el líder de su equipo", () => {
     const { alertasDeHoy } = fatigasDelEquipo(lista, "yo", ahora);
     expect(alertasDeHoy.map((a) => a.usuario_nombre)).toEqual(["Beto"]);
   });
-
-  it("por firmar: lo de su gente que revisa un líder y todavía no tiene revisión", () => {
-    const lista = [
-      f({ id: 1 }),
-      f({ id: 2, revision: { firmado_en: hoy, por_nombre: "Otro líder" } }),
-      f({ id: 3, usuario_id: "yo", usuario_nombre: "Yo", revisa: "ssoma" }),
-      f({ id: 4, usuario_id: "u9", revisa: "ssoma" }),
-    ];
-    expect(fatigasDelEquipo(lista, "yo", ahora).porFirmar.map((x) => x.id)).toEqual([1]);
-  });
 });
 
 describe("Fatiga en el escritorio", () => {

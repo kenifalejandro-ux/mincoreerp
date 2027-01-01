@@ -2,7 +2,7 @@
  *
  * La fatiga del conductor la revisa su líder y la del líder la revisa SSOMA (#749), en una empresa con Mantenimiento,
  * Checklists, Fatiga y Firmas:
- *  1. El líder, en «Mi jornada» (393 px), ve que su conductor no conduce hoy y firma la revisión de su fatiga.
+ *  1. El líder, en «Mi jornada» → «Por confirmar» (393 px), ve que su conductor no conduce hoy y firma la revisión de su fatiga.
  *  2. SSOMA ve el aviso en el Centro, abre «Fatiga», filtra lo pendiente de su revisión y firma la del líder.
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -81,17 +81,18 @@ test("el líder revisa la fatiga de su conductor y SSOMA la del líder", async (
     // ── 1. El líder ve la alerta de su conductor y firma su revisión ──
     const p = deLider.pagina;
     await p.goto("/");
-    const equipo = p.getByRole("region", { name: "Fatiga de mi equipo" });
-    await expect(equipo.getByRole("alert")).toContainText(conductor.nombre, { timeout: 30_000 });
-    await expect(equipo.getByRole("alert")).toContainText("hoy no conduces");
+    const aviso = p.getByRole("button", { name: "Por confirmar de tu equipo" });
+    await expect(aviso).toContainText(`${conductor.nombre} no conduce hoy`, { timeout: 30_000 });
     // Lo suyo no aparece como pendiente de su firma: lo revisa SSOMA.
-    await expect(equipo.getByRole("button", { name: /^Firmar la fatiga de/ })).toHaveCount(1);
-    await equipo.getByRole("button", { name: `Firmar la fatiga de ${conductor.nombre}` }).click();
+    await expect(aviso).toContainText("1 registro por confirmar");
+    await aviso.click();
+    const equipo = p.getByRole("dialog", { name: "Por confirmar", exact: true });
+    const firmarla = equipo.getByRole("button", { name: /^Firmar la fatiga de/ });
+    await expect(firmarla).toHaveCount(1);
+    await firmarla.click();
     await dibujarFirma(p);
     await equipo.getByRole("button", { name: "Guardar firma dibujada" }).click();
-    await expect(equipo.getByRole("button", { name: /^Firmar la fatiga de/ })).toHaveCount(0, {
-      timeout: 20_000,
-    });
+    await expect(firmarla).toHaveCount(0, { timeout: 20_000 });
     expect(await p.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(393);
   } finally {
     await deLider.contexto.close();

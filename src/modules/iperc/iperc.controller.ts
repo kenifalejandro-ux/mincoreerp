@@ -243,7 +243,8 @@ export const IpercController = {
         client,
         tenantId,
         req.usuario!.id,
-        await visibilidadDe(client, tenantId, req.usuario!)
+        await visibilidadDe(client, tenantId, req.usuario!),
+        req.query.todos === "1"
       )
     );
     res.json({ data });
