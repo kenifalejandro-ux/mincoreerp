@@ -16,6 +16,7 @@ import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
+import { abrirUreaDelErp } from "./fixtures/urea";
 
 async function entrarConClaveTemporal(page: Page, email: string, temporal: string) {
   await page.goto("/");
@@ -98,8 +99,7 @@ test("el encargado con el check corrige los litros de un envase viendo el impact
   const encargado = await contexto.newPage();
   try {
     await entrarConClaveTemporal(encargado, email, temporal);
-    await encargado.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await encargado.getByRole("button", { name: /^Urea$/ }).click();
+    await abrirUreaDelErp(encargado);
 
     const almacen = encargado.getByRole("region", { name: "Almacén de urea" });
     await almacen.getByRole("button", { name: /Sacos de 16 L\s*5 sacos/ }).click();

@@ -9,6 +9,7 @@ export type SeccionDeRuta =
   | "cisternas"
   | "tanques"
   | "tanquetas"
+  | "urea"
   | "historico"
   | "auditoria"
   | "bitacora"
@@ -19,6 +20,7 @@ const SLUG_DE_SECCION: Record<SeccionDeRuta, string> = {
   cisternas: "cisternas",
   tanques: "tanques",
   tanquetas: "tanquetas",
+  urea: "urea",
   historico: "historico",
   auditoria: "auditoria",
   bitacora: "bitacora",
@@ -30,6 +32,7 @@ const ETIQUETA_DE_SECCION: Record<SeccionDeRuta, string> = {
   cisternas: "Cisternas",
   tanques: "Tanques",
   tanquetas: "Tanquetas",
+  urea: "Urea",
   historico: "Histórico",
   auditoria: "Auditoría",
   bitacora: "Bitácora",

@@ -17,6 +17,7 @@ import { randomBytes } from "node:crypto";
 import { test, expect } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
+import { abrirUreaDelErp } from "./fixtures/urea";
 
 test("el almacén muestra los envases contados, sin equivalencias, y fija los litros usados", async ({
   page,
@@ -58,8 +59,7 @@ test("el almacén muestra los envases contados, sin equivalencias, y fija los li
   const entradaId = (await entrada.json()).id as number;
 
   try {
-    await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await page.getByRole("button", { name: /^Urea$/ }).click();
+    await abrirUreaDelErp(page);
 
     const almacen = page.getByRole("region", { name: "Almacén de urea" });
     await expect(almacen).toBeVisible();

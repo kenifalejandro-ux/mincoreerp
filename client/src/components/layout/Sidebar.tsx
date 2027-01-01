@@ -339,6 +339,8 @@ export default function Sidebar({ activeTab, setActiveTab, abierto, onToggle }: 
               </Fragment>
             );
           }
+          // Si todo lo suyo de Combustible ya vive en Gestión de operaciones, el grupo quedaría vacío: no se dibuja.
+          if (esCombustible && submenusVisibles.length === 0) return null;
           const ecosistema = ecosistemaDeModulo(tab.id);
           const tieneSubmenu = esCombustible || esFlota || ecosistema !== undefined;
           const isActive = esCombustible

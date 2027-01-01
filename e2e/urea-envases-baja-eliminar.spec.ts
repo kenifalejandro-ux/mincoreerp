@@ -20,6 +20,7 @@ import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
+import { abrirUreaDelErp } from "./fixtures/urea";
 
 const API = "/api/erp/combustible/urea/presentaciones";
 
@@ -81,8 +82,7 @@ test("cada envase ofrece la acción que le corresponde: eliminar, dar de baja o 
     expect(entrada.status(), "no se pudo registrar la entrada").toBe(201);
     entradaId = (await entrada.json()).id as number;
 
-    await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await page.getByRole("button", { name: /^Urea$/ }).click();
+    await abrirUreaDelErp(page);
     await abrirEnvases(page);
 
     const fila = (codigo: string) => page.getByRole("row", { name: new RegExp(codigo) });
