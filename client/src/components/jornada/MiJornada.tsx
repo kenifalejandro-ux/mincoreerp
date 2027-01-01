@@ -520,6 +520,15 @@ export default function MiJornada() {
                       : "Pendiente de SSOMA"}
                   </p>
                 )}
+                {c.firma_lider && (
+                  <p className="mt-1 flex items-center gap-1 text-xs font-semibold text-emerald-700">
+                    <Check size={14} className="shrink-0" aria-hidden />
+                    <span className="min-w-0 break-words">
+                      Lo firmó tu líder {c.firma_lider.por_nombre} a las{" "}
+                      {hora(c.firma_lider.firmado_en)}
+                    </span>
+                  </p>
+                )}
                 {c.sin_enviar && (
                   <p className="mt-1 text-xs font-semibold text-amber-700">
                     Guardado en tu teléfono, falta enviar.

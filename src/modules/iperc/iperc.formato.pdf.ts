@@ -13,9 +13,7 @@
  * Se imprime con la versión del formato con que se llenó el IPERC (`formato_version`). Hoy hay una; si la mina publica
  * otra, se agrega su entrada en `FORMATOS` y lo ya firmado se sigue reimprimiendo con la suya.
  */
-import { inflateSync } from "node:zlib";
-
-import { armarPdf, fechaHoraLima } from "../../server/services/pdfBase.service";
+import { armarPdf, fechaHoraLima, pngSeDibuja } from "../../server/services/pdfBase.service";
 import type { IpercParaPdf } from "./iperc.pdf";
 import { GRUPOS_SIEMPRE, GRUPO_PETAR, type Verificacion } from "./formatoSic013";
 import {
@@ -186,38 +184,6 @@ function casilla(doc: Doc, x: number, y: number, w: number, h: number, marcada: 
       pad: 0,
       size: Math.min(h * 0.8, 11),
     });
-}
-
-const CABECERA_PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
-
-/**
- * ¿La imagen se puede dibujar? La firma se valida al guardarla solo por su cabecera; un PNG cortado o corrupto haría que
- * pdfkit se quedara esperando sin dar error, y la descarga no terminaría nunca. Se recorren los bloques y se descomprime
- * el contenido ANTES de dibujar: si algo falla, en su lugar va el texto «Firma digital».
- */
-export function pngSeDibuja(png: Buffer): boolean {
-  try {
-    if (png.length < 33 || !png.subarray(0, 8).equals(CABECERA_PNG)) return false;
-    const datos: Buffer[] = [];
-    let pos = 8;
-    let terminado = false;
-    while (pos + 12 <= png.length) {
-      const largo = png.readUInt32BE(pos);
-      const tipo = png.toString("latin1", pos + 4, pos + 8);
-      if (pos + 12 + largo > png.length) return false;
-      if (tipo === "IDAT") datos.push(png.subarray(pos + 8, pos + 8 + largo));
-      pos += 12 + largo;
-      if (tipo === "IEND") {
-        terminado = true;
-        break;
-      }
-    }
-    if (!terminado || datos.length === 0) return false;
-    inflateSync(Buffer.concat(datos));
-    return true;
-  } catch {
-    return false;
-  }
 }
 
 /** La firma de una persona dentro de una caja: su imagen si la dibujó, o la leyenda si firmó con huella o la imagen no sirve. */

@@ -33,6 +33,10 @@ export interface RegistroDeChecklist {
   de_lider: boolean;
   /** Quién y cuándo dio el visto bueno; null mientras falte. */
   visto_bueno: { firmado_en: string; por_nombre: string } | null;
+  /** Lo llenó un conductor de mina y la empresa usa firmas: lo firma su líder. */
+  pide_firma_lider: boolean;
+  /** Qué líder lo firmó y cuándo; null mientras falte. */
+  firma_lider: { firmado_en: string; por_nombre: string } | null;
   /** Ya cumplió el plazo de conservación de la empresa: solo entonces se puede eliminar. */
   vencido: boolean;
 }
@@ -53,6 +57,8 @@ export interface ChecklistsDeHoy {
   no_apta: number;
   /** Solo para SSOMA: checklists de líderes que esperan su visto bueno. */
   sin_visto_bueno?: number;
+  /** Solo para el líder: los de su gente que esperan su firma. */
+  sin_firma_lider?: number;
 }
 
 export interface FiltrosDeRegistros {
@@ -61,6 +67,8 @@ export interface FiltrosDeRegistros {
   porAutorizar: boolean;
   /** Solo los checklists de líderes que esperan el visto bueno de SSOMA. */
   sinVistoBueno: boolean;
+  /** Solo los de conductores de mina que esperan la firma del líder. */
+  sinFirmaDelLider: boolean;
   /** Días (AAAA-MM-DD); vacío = sin límite. */
   desde: string;
   hasta: string;
@@ -73,6 +81,7 @@ export const SIN_FILTROS: FiltrosDeRegistros = {
   resultado: "",
   porAutorizar: false,
   sinVistoBueno: false,
+  sinFirmaDelLider: false,
   desde: "",
   hasta: "",
   usuarioId: "",
@@ -84,6 +93,7 @@ export const EVENTOS_DE_CHECKLISTS = [
   "checklists.creado",
   "checklists.eliminado",
   "checklists.salida_decidida",
+  "checklists.firmado",
 ] as const;
 
 export interface OpcionesDeRegistros {
@@ -110,6 +120,7 @@ export function consultaDeRegistros(filtros: FiltrosDeRegistros, cursor: number 
   if (filtros.resultado) p.set("resultado", filtros.resultado);
   if (filtros.porAutorizar) p.set("salida", "por_autorizar");
   if (filtros.sinVistoBueno) p.set("visto_bueno", "pendiente");
+  if (filtros.sinFirmaDelLider) p.set("firma_lider", "pendiente");
   if (filtros.desde) p.set("desde", filtros.desde);
   if (filtros.hasta) p.set("hasta", filtros.hasta);
   if (filtros.usuarioId) p.set("usuario_id", filtros.usuarioId);
@@ -165,4 +176,28 @@ export function estadoDeVistoBueno(
   return c.visto_bueno
     ? { dado: true, texto: `Visto bueno de SSOMA: ${c.visto_bueno.por_nombre}` }
     : { dado: false, texto: "Pendiente de SSOMA" };
+}
+
+/** Cuántos días se reclama la firma del líder; lo de antes se puede firmar, pero ya no se cuenta como pendiente. */
+const DIAS_DE_FIRMA_DEL_LIDER = 7;
+
+/** La firma del líder en el checklist de su conductor. Null si no la lleva. `reclama`: falta y es de la última semana. */
+export function estadoDeFirmaDelLider(
+  c: Pick<RegistroDeChecklist, "pide_firma_lider" | "firma_lider" | "creado_en">,
+  ahora = new Date()
+): { dado: boolean; reclama: boolean; texto: string } | null {
+  if (c.firma_lider) {
+    return {
+      dado: true,
+      reclama: false,
+      texto: `Firmado por el líder: ${c.firma_lider.por_nombre}`,
+    };
+  }
+  if (!c.pide_firma_lider) return null;
+  const dias = (ahora.getTime() - new Date(c.creado_en).getTime()) / 86_400_000;
+  return {
+    dado: false,
+    reclama: dias <= DIAS_DE_FIRMA_DEL_LIDER,
+    texto: "Falta la firma del líder",
+  };
 }

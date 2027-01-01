@@ -9,7 +9,8 @@ import { deflateSync } from "node:zlib";
 import { describe, it, expect } from "vitest";
 
 import { gruposAResponder } from "../src/modules/iperc/formatoSic013";
-import { FORMATOS, pdfDeIpercFormato, pngSeDibuja } from "../src/modules/iperc/iperc.formato.pdf";
+import { FORMATOS, pdfDeIpercFormato } from "../src/modules/iperc/iperc.formato.pdf";
+import { pngSeDibuja } from "../src/server/services/pdfBase.service";
 import type { IpercParaPdf } from "../src/modules/iperc/iperc.pdf";
 import { VERSION_DE_LA_MATRIZ } from "../src/modules/iperc/matrizRiesgo";
 

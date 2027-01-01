@@ -10,6 +10,7 @@ import BotonPdf from "./BotonPdf";
 import { TONOS } from "./centroDeMantenimiento";
 import {
   consecuencia,
+  estadoDeFirmaDelLider,
   estadoDeVistoBueno,
   RESULTADO_EN_OFICINA,
   unidadDelRegistro,
@@ -20,6 +21,7 @@ import {
 import { descargarChecklistPdf, leerRegistro } from "./mantenimientoApi";
 import { puedeAbrirSeccion } from "./menuMantenimiento";
 import { useAuth } from "../../context/AuthContext";
+import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import DecidirSalida from "../checklists/DecidirSalida";
@@ -37,6 +39,45 @@ const RESPUESTA: Record<PreguntaRespondida["estado"], { texto: string; clase: st
 };
 const chip = "rounded-full px-2.5 py-0.5 text-xs font-bold whitespace-nowrap";
 const caja = "rounded-xl border border-slate-200 bg-white shadow-sm";
+
+/** Una firma de constancia sobre el checklist: cómo está y, si le toca a quien mira, el lugar para firmar. */
+function Constancia({
+  titulo,
+  dado,
+  texto,
+  cuando,
+  firma,
+  pendiente,
+  id,
+  onFirmado,
+}: {
+  titulo: string;
+  dado: boolean;
+  texto: string;
+  cuando?: string;
+  /** Con qué tipo firma quien mira; null si no le toca. `angosta`: el recuadro no ocupa todo el panel. */
+  firma: { tipo: string; nota: string; angosta?: boolean } | null;
+  /** Qué decir cuando le toca, pero todavía no aquí. */
+  pendiente?: string;
+  id: number;
+  onFirmado: () => void;
+}) {
+  return (
+    <section aria-label={titulo} className={`${caja} p-4`}>
+      <b className={`block text-sm ${dado ? "text-emerald-700" : "text-amber-700"}`}>{texto}</b>
+      {dado && cuando && <span className="block text-xs text-slate-500">{cuandoFue(cuando)}</span>}
+      {!dado && firma && (
+        <div className={`mt-2 space-y-2 ${firma.angosta ? "max-w-lg" : ""}`}>
+          <span className="block text-xs text-slate-600">{firma.nota}</span>
+          <FirmaDigital registroTipo={firma.tipo} registroId={String(id)} onFirmado={onFirmado} />
+        </div>
+      )}
+      {!dado && !firma && pendiente && (
+        <span className="block text-xs text-slate-600">{pendiente}</span>
+      )}
+    </section>
+  );
+}
 
 export default function PanelDeChecklist({
   id,
@@ -98,6 +139,13 @@ export default function PanelDeChecklist({
     usuario?.rol === "supervisor_ssoma" &&
     c.usuario_id !== usuario.id &&
     tieneModulo(usuario, "firmas");
+  const firmaLider = c ? estadoDeFirmaDelLider(c) : null;
+  // Lo firma cualquiera de los dos líderes que alcance a ver el checklist.
+  const firmaComoLider = esLider(usuario?.rol) && tieneModulo(usuario, "firmas");
+  const alFirmar = () => {
+    cargar();
+    onDecidida();
+  };
   const fallas = c?.items.filter((i) => i.estado === "malo").length ?? 0;
   const bien = c?.items.filter((i) => i.estado === "bien").length ?? 0;
 
@@ -156,33 +204,44 @@ export default function PanelDeChecklist({
           </section>
 
           {vistoBueno && (
-            <section aria-label="Visto bueno de SSOMA" className={`${caja} p-4`}>
-              <b
-                className={`block text-sm ${vistoBueno.dado ? "text-emerald-700" : "text-amber-700"}`}
-              >
-                {vistoBueno.texto}
-              </b>
-              {vistoBueno.dado && c.visto_bueno && (
-                <span className="block text-xs text-slate-500">
-                  {cuandoFue(c.visto_bueno.firmado_en)}
-                </span>
-              )}
-              {!vistoBueno.dado && daVistoBueno && (
-                <div className="mt-2 space-y-2">
-                  <span className="block text-xs text-slate-600">
-                    Es un visto bueno: no frena la salida de la unidad.
-                  </span>
-                  <FirmaDigital
-                    registroTipo="checklist_ssoma"
-                    registroId={String(c.id)}
-                    onFirmado={() => {
-                      cargar();
-                      onDecidida();
-                    }}
-                  />
-                </div>
-              )}
-            </section>
+            <Constancia
+              titulo="Visto bueno de SSOMA"
+              dado={vistoBueno.dado}
+              texto={vistoBueno.texto}
+              cuando={c.visto_bueno?.firmado_en}
+              firma={
+                daVistoBueno
+                  ? {
+                      tipo: "checklist_ssoma",
+                      nota: "Es un visto bueno: no frena la salida de la unidad.",
+                    }
+                  : null
+              }
+              id={c.id}
+              onFirmado={alFirmar}
+            />
+          )}
+          {firmaLider && (
+            <Constancia
+              titulo="Firma del líder de mina"
+              dado={firmaLider.dado}
+              texto={firmaLider.texto}
+              cuando={c.firma_lider?.firmado_en}
+              // Con la salida por decidir se firma ahí mismo, al decidir: un solo lugar para firmar, también mientras esa
+              // ventana sigue abierta con la decisión ya guardada.
+              firma={
+                firmaComoLider && !decide && !decidiendo
+                  ? {
+                      tipo: "checklist_lider",
+                      nota: "Es la constancia de que lo revisaste: no frena la salida de la unidad.",
+                      angosta: true,
+                    }
+                  : null
+              }
+              pendiente={firmaComoLider ? "Lo firmas al decidir la salida." : undefined}
+              id={c.id}
+              onFirmado={alFirmar}
+            />
           )}
 
           <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">

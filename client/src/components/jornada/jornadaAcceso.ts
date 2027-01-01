@@ -41,6 +41,8 @@ export interface ChecklistDeLaJornada {
   /** Se llenó sin señal y sigue en el teléfono (ver enElTelefono.ts). */
   sin_enviar?: boolean;
   visto_bueno?: { firmado_en: string; por_nombre: string } | null;
+  /** El líder de mina que firmó el checklist de su conductor; null = todavía no. */
+  firma_lider?: { firmado_en: string; por_nombre: string } | null;
 }
 
 export type ColorDeEstado = "g" | "a" | "r" | "m";

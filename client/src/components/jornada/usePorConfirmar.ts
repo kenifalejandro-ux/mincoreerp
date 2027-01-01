@@ -27,7 +27,8 @@ export function usePorConfirmar() {
   const salidas = lider && escribeChecklists && puedeAutorizarSalida(usuario);
   const fatigas = lider && tieneModulo(usuario, "fatiga") && tieneModulo(usuario, "firmas");
   const ipercs = lider && escribeIperc && tieneModulo(usuario, "iperc");
-  const activo = salidas || fatigas || ipercs;
+  const checklists = lider && tieneModulo(usuario, "checklists") && tieneModulo(usuario, "firmas");
+  const activo = salidas || fatigas || ipercs || checklists;
 
   const [lista, setLista] = useState<PorConfirmar | null>(null);
   const [sinSenal, setSinSenal] = useState(false);
@@ -37,12 +38,12 @@ export function usePorConfirmar() {
   const recargar = useCallback(async () => {
     if (!activo) return;
     const esta = ++ultima.current;
-    const que: QueConfirma = { salidas, fatigas, ipercs };
+    const que: QueConfirma = { salidas, fatigas, ipercs, checklists };
     const leida = await leerPorConfirmar(que, miId);
     if (esta !== ultima.current) return;
     setSinSenal(leida === null);
     if (leida) setLista(leida);
-  }, [activo, salidas, fatigas, ipercs, miId]);
+  }, [activo, salidas, fatigas, ipercs, checklists, miId]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect

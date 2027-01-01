@@ -1,12 +1,13 @@
 // client/src/components/jornada/PorConfirmar.tsx
 //
 // «Por confirmar» del líder de mina en el celular (#778): en una sola pantalla, lo de su gente que espera su respuesta.
-// Salidas (autorizar o no), fatiga (firmar la revisión) e IPERC (aprobar y firmar, o rechazar). Las ventanas con que se
+// Salidas (autorizar o no, y firmar), fatiga (firmar la revisión), IPERC (aprobar y firmar, o rechazar) y checklists (firmar). Las ventanas con que se
 // decide son las mismas de la laptop. Confirmar necesita señal: sin ella los botones se apagan y la pantalla lo dice. El
 // historial y los filtros están en Gestión de mantenimiento.
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardCheck,
   ClipboardList,
   Eye,
   Moon,
@@ -24,11 +25,15 @@ import {
   contarPorConfirmar,
   DIAS_POR_CONFIRMAR,
   type PorConfirmar as Lista,
+  type ChecklistPorFirmar,
   type SalidaPorConfirmar,
 } from "./porConfirmar";
 import { useAuth } from "../../context/AuthContext";
 import { tieneModulo } from "../../modules/tieneModulo";
 import DecidirSalida from "../checklists/DecidirSalida";
+import FirmarChecklist from "../checklists/FirmarChecklist";
+import { firmaLiderEsNueva, marcarFirmaLiderVista } from "../checklists/novedadFirmaLider";
+import { resultadoDe, SALIDAS } from "../checklists/registro";
 import FirmaDigital from "../firmas/FirmaDigital";
 import AprobarIperc from "../iperc/AprobarIperc";
 import type { IpercPorConfirmar } from "../iperc/ipercCelular";
@@ -57,12 +62,14 @@ function Seccion({
   Icono,
   color,
   cuantos,
+  esNuevo = false,
   children,
 }: {
   titulo: string;
   Icono: LucideIcon;
   color: string;
   cuantos: number;
+  esNuevo?: boolean;
   children: ReactNode;
 }) {
   return (
@@ -75,6 +82,11 @@ function Seccion({
         {cuantos > 0 && (
           <span className="rounded-full bg-slate-900 px-2 py-0.5 text-xs font-bold text-white">
             {cuantos}
+          </span>
+        )}
+        {esNuevo && (
+          <span className="rounded-full bg-sky-500 px-1.5 py-0.5 text-[9px] font-bold uppercase text-white">
+            Nuevo
           </span>
         )}
       </h2>
@@ -138,6 +150,8 @@ export default function PorConfirmar({
   const { usuario } = useAuth();
   const [decidiendo, setDecidiendo] = useState<SalidaPorConfirmar | null>(null);
   const [firmando, setFirmando] = useState<number | null>(null);
+  const [firmandoChecklist, setFirmandoChecklist] = useState<ChecklistPorFirmar | null>(null);
+  const [firmaEsNueva] = useState(firmaLiderEsNueva);
   const [aprobando, setAprobando] = useState<IpercPorConfirmar | null>(null);
   const [rechazando, setRechazando] = useState<IpercPorConfirmar | null>(null);
   const [verPdf, setVerPdf] = useState<number | null>(null);
@@ -146,6 +160,7 @@ export default function PorConfirmar({
   const listo = (mensaje: string) => {
     setDecidiendo(null);
     setFirmando(null);
+    setFirmandoChecklist(null);
     setAprobando(null);
     setRechazando(null);
     setHecho(mensaje);
@@ -367,6 +382,50 @@ export default function PorConfirmar({
               </Seccion>
             )}
 
+            {lista && lista.checklists.length > 0 && (
+              <Seccion
+                titulo="Checklists por firmar"
+                Icono={ClipboardCheck}
+                color="bg-emerald-100 text-emerald-700"
+                cuantos={lista.checklists.length}
+                esNuevo={firmaEsNueva}
+              >
+                {lista.checklists.map((c) => (
+                  <Tarjeta
+                    key={c.id}
+                    nombre={unidadDe(c)}
+                    detalle={`${c.usuario_nombre} · ${cuandoFue(c.creado_en)}`}
+                    chip={resultadoDe(c.resultado)}
+                    alerta={c.resultado === "no_apta"}
+                  >
+                    {c.fallas && (
+                      <p className="break-words text-slate-700">
+                        <b>Falló:</b> {c.fallas}
+                        {c.salida && SALIDAS[c.salida] && (
+                          <span className={`block text-xs font-bold ${SALIDAS[c.salida].clase}`}>
+                            {SALIDAS[c.salida].texto}
+                          </span>
+                        )}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      disabled={sinSenal}
+                      aria-label={`Firmar el checklist de ${unidadDe(c)}`}
+                      onClick={() => {
+                        marcarFirmaLiderVista();
+                        setFirmandoChecklist(c);
+                      }}
+                      className={`${PRINCIPAL} w-full`}
+                    >
+                      <PenLine size={16} aria-hidden />
+                      Revisar y firmar
+                    </button>
+                  </Tarjeta>
+                ))}
+              </Seccion>
+            )}
+
             {lista && (
               <p className="text-center text-xs text-slate-500">
                 Se muestra lo de los últimos {DIAS_POR_CONFIRMAR} días. Lo anterior está en Gestión
@@ -382,10 +441,27 @@ export default function PorConfirmar({
           id={decidiendo.id}
           unidad={unidadDe(decidiendo)}
           conOrdenes={tieneModulo(usuario, "ordenes_trabajo")}
-          onDecidida={() => listo(`Quedó guardada tu decisión sobre ${unidadDe(decidiendo)}.`)}
+          onDecidida={(firmado) =>
+            listo(
+              firmado
+                ? `Decidiste la salida de ${unidadDe(decidiendo)} y firmaste su checklist.`
+                : `Quedó guardada tu decisión sobre ${unidadDe(decidiendo)}.`
+            )
+          }
           onCerrar={() => {
             setDecidiendo(null);
             // Si otra persona ya la decidió, al cerrar la lista queda al día.
+            onCambio();
+          }}
+        />
+      )}
+      {firmandoChecklist && (
+        <FirmarChecklist
+          id={firmandoChecklist.id}
+          unidad={unidadDe(firmandoChecklist)}
+          onFirmado={() => listo(`Firmaste el checklist de ${unidadDe(firmandoChecklist)}.`)}
+          onCerrar={() => {
+            setFirmandoChecklist(null);
             onCambio();
           }}
         />

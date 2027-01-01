@@ -127,6 +127,8 @@ export const filtrosDeListaSchema = z.object({
   resultado: z.enum(["bien", "observado", "no_apta"]).optional(),
   /** `pendiente`: solo los checklists de líderes que esperan el visto bueno de SSOMA (#739). */
   visto_bueno: z.literal("pendiente").optional(),
+  /** `pendiente`: solo los de conductores de mina que esperan la firma del líder. */
+  firma_lider: z.literal("pendiente").optional(),
   /** Días de Lima, ambos incluidos (#775). */
   desde: dia.optional(),
   hasta: dia.optional(),

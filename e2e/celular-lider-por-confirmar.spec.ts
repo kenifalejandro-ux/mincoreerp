@@ -1,9 +1,11 @@
 /** e2e/celular-lider-por-confirmar.spec.ts
  *
  * «Por confirmar» del líder de mina en «Mi jornada» (#778), a 393 px y con los dos perfiles de líder:
- *  1. Lo de su conductor llega sin recargar y se cuenta; autoriza la salida, firma la fatiga, aprueba un IPERC y rechaza
- *     otro. Lo suyo y lo de otro equipo no aparece. Quien no conduce sigue a la vista después de firmado.
- *  2. Sin señal los botones se apagan y la pantalla lo dice; al volver se pone al día sola y no autoriza una salida.
+ *  1. Lo de su conductor llega sin recargar y se cuenta; autoriza la salida y firma ese checklist en la misma ventana,
+ *     firma la fatiga, aprueba un IPERC y rechaza otro, y firma un checklist sin fallas: el conductor lo ve en su celular.
+ *     Lo suyo y lo de otro equipo no aparece. Quien no conduce sigue a la vista después de firmado.
+ *  2. Sin señal los botones se apagan y la pantalla lo dice; al volver se pone al día sola. No autoriza una salida y deja la firma
+ *     para después: el checklist queda por firmar.
  */
 import { test, expect, type Browser, type Page } from "@playwright/test";
 
@@ -35,6 +37,8 @@ async function escena(
     const r = await p.request.post(`/api/erp/${ruta}`, {
       data,
       headers: { Origin: new URL(p.url()).origin },
+      // Una conexión que el servidor cerró por inactividad (ECONNRESET): se abre otra.
+      maxRetries: 2,
     });
     expect(r.status(), await r.text()).toBe(201);
     return (await r.json()) as { id: number };
@@ -84,12 +88,16 @@ async function escena(
     a: va.pagina,
     celularDelLider: vl.contexto,
     cerrar: () => Promise.all([vl, vc, va].map((v) => v.contexto.close())),
-    /** Un checklist con una falla menor: la unidad espera que alguien autorice su salida. */
-    checklist: (p: Page, unidad: string) =>
+    /** Un checklist con una falla menor: la unidad espera que alguien autorice su salida. Con `limpio`, sin fallas. */
+    checklist: (p: Page, unidad: string, limpio = false) =>
       enviar(p, "checklists", {
         plantilla_id: formato.id,
         activo_texto: unidad,
-        items: [{ descripcion: "Espejos", estado: "malo", observacion: "Rajado" }],
+        items: [
+          limpio
+            ? { descripcion: "Espejos", estado: "bien" }
+            : { descripcion: "Espejos", estado: "malo", observacion: "Rajado" },
+        ],
       }),
     fatiga: (p: Page) =>
       enviar(p, "fatiga", {
@@ -145,8 +153,9 @@ test("leader_mina confirma lo de su equipo desde una sola pantalla @celular", as
     await e.fatiga(c);
     const sale = await e.iperc(c, "Rampa Sur", false);
     const espera = await e.iperc(c, "Cantera Norte", true);
-    await expect(aviso(l)).toContainText("4 registros por confirmar", EN_VIVO);
-    await expect(aviso(l)).toContainText("1 salida · 1 fatiga · 2 IPERC");
+    await e.checklist(c, "VQ-3", true);
+    await expect(aviso(l)).toContainText("5 registros por confirmar", EN_VIVO);
+    await expect(aviso(l)).toContainText("1 salida · 1 fatiga · 2 IPERC · 1 checklist");
     await expect(aviso(l)).toContainText(`${conductor.nombre} no conduce hoy`, EN_VIVO);
     await sinDesborde(l);
     await foto("1-aviso");
@@ -168,11 +177,20 @@ test("leader_mina confirma lo de su equipo desde una sola pantalla @celular", as
     await decidir.getByLabel("Motivo").fill("Se cambia al volver");
     await foto("3-decidir");
     await decidir.getByRole("button", { name: "Autorizar salida" }).click();
-    await expect(decidir).toHaveCount(0);
+    // En la misma ventana firma el checklist: no le vuelve a aparecer abajo.
+    await expect(decidir.getByRole("status")).toContainText("la unidad sale");
+    await expect(decidir.getByRole("heading", { name: "Ahora firma el checklist" })).toBeVisible();
+    await expect(decidir.locator("canvas#firma-dibujada")).toBeVisible(EN_VIVO);
+    await sinDesborde(l);
+    await foto("3b-firmar-al-decidir");
+    await firmar(l);
+    await expect(decidir).toHaveCount(0, EN_VIVO);
     await expect(salidas).toHaveCount(0, EN_VIVO);
-    await expect(p.getByRole("status")).toContainText("VQ-1");
+    await expect(p.getByRole("status")).toContainText("Decidiste la salida de VQ-1 y firmaste");
     const guardado = await (await c.request.get(`/api/erp/checklists/${checklistId}`)).json();
     expect(guardado.salida).toBe("autorizada");
+    expect(guardado.firma_lider).not.toBeNull();
+    await expect(p.getByRole("button", { name: "Firmar el checklist de VQ-1" })).toHaveCount(0);
 
     // La fatiga: firmada, sigue a la vista porque hoy no conduce.
     const fatigas = p.getByRole("region", { name: "Fatiga" });
@@ -234,6 +252,33 @@ test("leader_mina confirma lo de su equipo desde una sola pantalla @celular", as
     await rechazar.getByLabel("Motivo").fill("Falta el arnés");
     await rechazar.getByRole("button", { name: "Rechazar IPERC" }).click();
     await expect(rechazar).toHaveCount(0, EN_VIVO);
+
+    // El checklist sin fallas: ve lo que respondió y firma. El conductor se entera en su celular.
+    const porFirmar = p.getByRole("region", { name: "Checklists por firmar" });
+    await expect(porFirmar).toContainText("Nuevo");
+    await porFirmar.scrollIntoViewIfNeeded();
+    await foto("4c-checklists");
+    await porFirmar.getByRole("button", { name: "Firmar el checklist de VQ-3" }).click();
+    const ventana = l.getByRole("dialog", { name: "Firmar el checklist de VQ-3" });
+    await expect(ventana).toContainText("Todavía no firmó");
+    await ventana.getByText("Ver todas las respuestas (1)").click();
+    await expect(ventana.getByRole("listitem").filter({ hasText: "Espejos" })).toContainText(
+      "Bien"
+    );
+    await expect(ventana.locator("canvas#firma-dibujada")).toBeVisible(EN_VIVO);
+    await sinDesborde(l);
+    await foto("4d-firmar-checklist");
+    await expect(c.getByText(/^Lo firmó tu líder/)).toHaveCount(1, EN_VIVO);
+    await firmar(l);
+    await expect(ventana).toHaveCount(0, EN_VIVO);
+    await expect(c.getByText(/^Lo firmó tu líder/)).toHaveCount(2, EN_VIVO);
+    await sinDesborde(c);
+    await c
+      .getByText(/^Lo firmó tu líder/)
+      .first()
+      .scrollIntoViewIfNeeded();
+    await info.attach("8-conductor", { body: await c.screenshot(), contentType: "image/png" });
+
     await expect(p.getByText("Nada por confirmar")).toBeVisible(EN_VIVO);
     await sinDesborde(l);
     await foto("5-al-dia");
@@ -291,7 +336,17 @@ test("leader_mina2 sin señal no confirma, y al volver se pone al día solo @cel
     await expect(decidir.getByRole("alert")).toContainText("Escribe el motivo");
     await decidir.getByLabel("Motivo").fill("Así no se ve atrás");
     await decidir.getByRole("button", { name: "No autorizar" }).click();
+    // La decisión ya quedó guardada: firmar después no la pierde, y el checklist queda por firmar.
+    await expect(decidir.getByRole("status")).toContainText("la unidad no sale");
+    await decidir.getByRole("button", { name: "Firmar después" }).click();
+    await expect(decidir).toHaveCount(0);
     await expect(decidirVq1).toHaveCount(0, EN_VIVO);
+    await expect(p.getByRole("button", { name: "Firmar el checklist de VQ-1" })).toBeEnabled(
+      EN_VIVO
+    );
+    await expect(p.getByRole("region", { name: "Checklists por firmar" })).toContainText(
+      "No autorizada: no sale"
+    );
     const guardado = await (await c.request.get(`/api/erp/checklists/${id}`)).json();
     expect(guardado.salida).toBe("rechazada");
   } finally {

@@ -9,6 +9,7 @@ import {
   detallePorConfirmar,
   leerPorConfirmar,
   NADA_POR_CONFIRMAR,
+  ordenarChecklists,
   ordenarFatigas,
   tituloPorConfirmar,
   type PorConfirmar,
@@ -26,12 +27,13 @@ const responder = (porRuta: (ruta: string) => object[] | number) =>
   });
 afterEach(() => pedir.mockReset());
 
-const TODO = { salidas: true, fatigas: true, ipercs: true };
-const con = (salidas: number, fatigas: number, ipercs: number) =>
+const TODO = { salidas: true, fatigas: true, ipercs: true, checklists: true };
+const con = (salidas: number, fatigas: number, ipercs: number, checklists = 0) =>
   ({
     salidas: Array(salidas).fill({}),
     fatigas: Array(fatigas).fill({}),
     ipercs: Array(ipercs).fill({}),
+    checklists: Array(checklists).fill({}),
   }) as PorConfirmar;
 
 describe("leer lo que falta confirmar", () => {
@@ -40,15 +42,26 @@ describe("leer lo que falta confirmar", () => {
     // En UTC ya es 2 de enero; en Lima sigue siendo 1.
     await leerPorConfirmar(TODO, "yo", new Date("2027-01-02T03:00:00Z"));
     const rutas = pedir.mock.calls.map(([r]) => String(r));
-    expect(rutas).toHaveLength(3);
+    expect(rutas).toHaveLength(4);
     expect(rutas[0]).toContain("salida=por_autorizar&desde=2026-12-25");
     expect(rutas[1]).toContain("revision=mia");
     expect(rutas[2]).toContain("todos=1");
+    expect(rutas[3]).toContain("firma_lider=pendiente&salida=resuelta");
+  });
+
+  it("si no decide salidas, el que espera una decisión igual le llega para firmar", async () => {
+    responder(() => []);
+    await leerPorConfirmar({ ...TODO, salidas: false }, "yo");
+    const deChecklists = pedir.mock.calls
+      .map(([r]) => String(r))
+      .filter((r) => /firma_lider/.test(r));
+    expect(deChecklists).toHaveLength(1);
+    expect(deChecklists[0]).not.toContain("salida=");
   });
 
   it("su propio checklist no cuenta y lo que espera hace más va primero", async () => {
     responder((r) =>
-      r.includes("checklists")
+      r.includes("salida=por_autorizar")
         ? [
             { id: 3, usuario_id: "ana" },
             { id: 2, usuario_id: "yo" },
@@ -61,7 +74,7 @@ describe("leer lo que falta confirmar", () => {
 
   it("lo que no puede confirmar no se pide", async () => {
     responder(() => []);
-    await leerPorConfirmar({ salidas: false, fatigas: false, ipercs: true }, "yo");
+    await leerPorConfirmar({ ...TODO, salidas: false, fatigas: false, checklists: false }, "yo");
     expect(pedir).toHaveBeenCalledTimes(1);
   });
 
@@ -81,6 +94,8 @@ describe("cómo se dice", () => {
     expect(tituloPorConfirmar(con(2, 1, 3))).toBe("6 registros por confirmar");
     expect(detallePorConfirmar(con(2, 1, 3))).toBe("2 salidas · 1 fatiga · 3 IPERC");
     expect(detallePorConfirmar(con(1, 0, 1))).toBe("1 salida · 1 IPERC");
+    expect(detallePorConfirmar(con(0, 0, 1, 1))).toBe("1 IPERC · 1 checklist");
+    expect(tituloPorConfirmar(con(1, 0, 0, 50))).toBe("51 o más registros por confirmar");
     expect(tituloPorConfirmar(con(50, 0, 0))).toBe("50 o más registros por confirmar");
   });
 
@@ -97,6 +112,23 @@ describe("cómo se dice", () => {
         f("no_conduce", 13),
       ]).map((x) => `${x.resultado} ${x.creado_en.slice(11, 13)}`)
     ).toEqual(["no_conduce 13", "no_conduce 14", "evaluacion_medica 12", "apto 11"]);
+  });
+
+  it("los checklists: primero la unidad no apta, luego con fallas; en cada grupo, el más antiguo", () => {
+    const c = (id: number, resultado: string, hora: number) => ({
+      id,
+      resultado,
+      creado_en: `2026-12-31T${hora}:00:00Z`,
+    });
+    expect(
+      ordenarChecklists([
+        c(1, "bien", 10),
+        c(2, "observado", 12),
+        c(3, "no_apta", 14),
+        c(4, "observado", 11),
+        c(5, "no_apta", 13),
+      ]).map((x) => x.id)
+    ).toEqual([5, 3, 4, 2, 1]);
   });
 
   it("quién no puede conducir hoy", () => {
