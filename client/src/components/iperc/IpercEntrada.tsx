@@ -1,8 +1,9 @@
 // client/src/components/iperc/IpercEntrada.tsx
 //
 // Lo que abre «IPERC» en el menú, según el perfil (#771). El conductor de mina y el líder de mina entran a SU llenado en
-// el celular; el líder además tiene «Por aprobar» con la pantalla de siempre, que ya está también en Gestión de
-// mantenimiento (#777). Lo que espera su respuesta lo ve además en «Mi jornada» → «Por confirmar» (#778). El resto de los perfiles sigue con la pantalla de IPERC de escritorio.
+// el celular. Lo de su gente, el líder lo responde en «Mi jornada» → «Por confirmar» (#778) y lo consulta en Gestión de
+// mantenimiento (#777). Si la empresa no tiene alguno de esos dos módulos le queda aquí la pestaña «Por aprobar»: sin ella
+// no tendría dónde aprobar o consultar. El resto de los perfiles sigue con la pantalla de IPERC de escritorio.
 import { useEffect, useState } from "react";
 
 import { EVENTOS_DE_IPERC, leerPorResponder } from "./ipercCelular";
@@ -10,6 +11,7 @@ import IpercCelular from "./IpercCelular";
 import IpercView from "./IpercView";
 import { useAuth } from "../../context/AuthContext";
 import { esLider } from "../../modules/rolesDeLider";
+import { tieneModulo } from "../../modules/tieneModulo";
 import { useEnVivo } from "../comunes/useEnVivo";
 
 /** Cuántos conductores esperan la respuesta del líder para empezar (#803): se ve en la pestaña, sin entrar a ella. */
@@ -36,7 +38,11 @@ export default function IpercEntrada() {
   const { usuario } = useAuth();
   const [pestana, setPestana] = useState<"mio" | "aprobar">("mio");
 
-  if (usuario?.rol === "conductor_mina") return <IpercCelular />;
+  const respondeEnOtraPantalla =
+    esLider(usuario?.rol) &&
+    tieneModulo(usuario, "checklists") &&
+    tieneModulo(usuario, "mantenimiento");
+  if (usuario?.rol === "conductor_mina" || respondeEnOtraPantalla) return <IpercCelular />;
   if (esLider(usuario?.rol)) {
     return (
       <div className="space-y-4">
