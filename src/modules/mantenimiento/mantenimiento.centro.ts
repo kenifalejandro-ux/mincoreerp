@@ -98,8 +98,11 @@ export interface FatigaDelCentro {
 }
 
 export interface AlcanceDelCentro {
+  /** Con estas dos se cuentan órdenes y checklists: la misma regla de sus listas, para que el número coincida. */
   usuarioIds: string[];
   equipoIds: number[];
+  /** Las unidades que se cuentan: las de su alcance y las asignadas a su gente. */
+  unidadIds: number[];
 }
 
 /** Las unidades activas con su estado, repartidas por área: las áreas por nombre y «sin área» al final. */
@@ -125,7 +128,7 @@ async function unidadesPorArea(
        LEFT JOIN mantenimiento_areas a ON a.tenant_id = d.tenant_id AND a.id = d.area_id
       WHERE e.tenant_id = $1 AND e.activo ${filtroAlcance}
       ORDER BY lower(a.nombre) NULLS LAST, a.id, lower(e.placa_codigo), e.id`,
-    alcance ? [tenantId, alcance.equipoIds] : [tenantId]
+    alcance ? [tenantId, alcance.unidadIds] : [tenantId]
   );
   const estadoDe = await estadosDeUnidades(client, tenantId, fuentes);
   const areas = new Map<number | null, AreaDelCentro>();
@@ -293,7 +296,7 @@ async function checklistsDelCentro(
        LEFT JOIN hoy h ON h.equipo_id = e.id
       WHERE e.tenant_id = $1 AND e.activo ${filtroAlcance}
       ORDER BY lower(e.placa_codigo), e.id`,
-    alcance ? [tenantId, desde, alcance.equipoIds] : [tenantId, desde]
+    alcance ? [tenantId, desde, alcance.unidadIds] : [tenantId, desde]
   );
   const faltan = equipos.rows.filter((e) => e.le_toca && !e.hecho).map((e) => e.placa);
   return {

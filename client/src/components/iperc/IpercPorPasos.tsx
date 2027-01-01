@@ -47,6 +47,7 @@ import ResumenDeVerificaciones from "./ResumenDeVerificaciones";
 import { calcularSalida, type ReglasDeSalida } from "./salida";
 import TocarLosQueAplican from "./TocarLosQueAplican";
 import { useAuth } from "../../context/AuthContext";
+import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { apiFetch } from "../../services/apiClient";
 import FirmaDigital from "../firmas/FirmaDigital";
@@ -696,7 +697,7 @@ export default function IpercPorPasos({
             ) : (
               !aviso && (
                 <p className="rounded-xl border-l-4 border-emerald-500 bg-emerald-50 p-3 text-sm text-emerald-900">
-                  Tu líder lo aprueba cuando lo firmes.
+                  {esLider(usuario?.rol) ? "SSOMA" : "Tu líder"} lo aprueba cuando lo firmes.
                 </p>
               )
             )}

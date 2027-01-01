@@ -11,6 +11,7 @@ import {
   DATOS_VACIOS,
   cuerpoDelIperc,
   estadoDelIperc,
+  textoDelBorrador,
   faltanPorResponder,
   puedeEnviarIperc,
   type TareaParaLlenar,
@@ -199,6 +200,23 @@ describe("cuerpoDelIperc", () => {
 });
 
 describe("estadoDelIperc", () => {
+  it("en la laptop un IPERC firmado dice «Por aprobar», no «borrador»", () => {
+    const i = {
+      estado: "borrador",
+      origen: "celular",
+      firmada_en: "2026-12-24T12:00:00Z",
+    } as const;
+    expect(textoDelBorrador(i, true)).toBe("Por aprobar");
+    expect(textoDelBorrador({ ...i, firmada_en: null }, true)).toBe("Falta su firma");
+    // Sin el módulo de firmas, o llenado en oficina, nadie le pide esa firma.
+    expect(textoDelBorrador({ ...i, firmada_en: null }, false)).toBe("Por aprobar");
+    expect(textoDelBorrador({ ...i, firmada_en: null, origen: "oficina" }, true)).toBe(
+      "Por aprobar"
+    );
+    expect(textoDelBorrador({ ...i, salida: "no_sale" }, true)).toBe("Por corregir");
+    expect(textoDelBorrador({ ...i, estado: "aprobado" }, true)).toBeUndefined();
+  });
+
   it("firma pendiente, esperando aprobación, aprobado y rechazado", () => {
     expect(estadoDelIperc({ estado: "borrador", firmada_en: null }).texto).toBe("Falta tu firma");
     expect(estadoDelIperc({ estado: "borrador", firmada_en: "2026-12-24T12:00:00Z" }).texto).toBe(

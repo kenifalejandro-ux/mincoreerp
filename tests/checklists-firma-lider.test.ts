@@ -103,12 +103,12 @@ describe("Firma del líder en el checklist de su conductor de mina", () => {
     expect(r.status, JSON.stringify(r.body)).toBe(201);
     return Number(r.body.id);
   };
-  const firmar = async (quien: Agente, id: number) => {
+  const firmar = async (quien: Agente, id: number, espera = 201) => {
     const r = await quien
       .post(`/api/erp/firmas/registros/checklist_lider/${id}/dibujada`)
       .set("Origin", "http://localhost:5173")
       .send({ firmaPng: PNG });
-    expect(r.status, JSON.stringify(r.body)).toBe(201);
+    expect(r.status, JSON.stringify(r.body)).toBe(espera);
   };
   const detalle = async (quien: Agente, id: number) =>
     (await quien.get(`${CK}/${id}`)).body as Fila;
@@ -218,8 +218,23 @@ describe("Firma del líder en el checklist de su conductor de mina", () => {
     expect(await pendientes(lider.ag)).toContain(id);
 
     const delLider = await llenar(lider.ag);
-    await firmar(lider2.ag, delLider);
+    await firmar(lider2.ag, delLider, 404);
     expect((await detalle(admin, delLider)).firma_lider).toBeNull();
+  });
+
+  it("un líder no puede firmar el checklist de un conductor de otro equipo", async () => {
+    const id = await llenar(ajeno.ag);
+    for (const l of [lider, lider2]) await firmar(l.ag, id, 404);
+    expect((await detalle(admin, id)).firma_lider).toBeNull();
+    // No es «prohibido siempre»: con ese conductor en su equipo, sí.
+    const alcance = (reglas: object[]) =>
+      admin.put(`/api/erp/mantenimiento/lideres/${lider2.id}/alcance`).send({ reglas });
+    const suyos = [{ tipo: "persona", id: conductor.id }];
+    expect((await alcance([...suyos, { tipo: "persona", id: ajeno.id }])).status).toBe(200);
+    await firmar(lider2.ag, id);
+    // Y al salir de su equipo, la firma que ya dio sigue valiendo.
+    expect((await alcance(suyos)).status).toBe(200);
+    expect((await detalle(admin, id)).firma_lider?.por_nombre).toBe("Líder Dos");
   });
 
   it("es una constancia: firmar no cambia la salida, y decidir la salida no firma por él", async () => {

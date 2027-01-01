@@ -152,7 +152,8 @@ export default function BarraSuperiorMantenimiento({
         </div>
       )}
 
-      <div className="ml-auto md:ml-0 flex items-center gap-3">
+      {/* El buscador ya empuja esto a la derecha; sin él lo hace el margen. */}
+      <div className={`ml-auto flex items-center gap-3 ${mostrarBuscador ? "md:ml-0" : ""}`}>
         <div className="relative">
           <button
             onClick={() => setAlertasAbiertas((a) => !a)}

@@ -115,6 +115,54 @@ describe("Mantenimiento: Centro de control (M6)", () => {
     return Number(r.body.id);
   };
 
+  it("un líder con solo personas asignadas ve las unidades que ellas tienen a su nombre", async () => {
+    const e = await empresaCon(TODO);
+    const lider = await crearPerfil(e, "leader_mina");
+    const conductor = await crearPerfil(e, "conductor_mina");
+    const otro = await crearPerfil(e, "conductor_mina");
+    const suya = await unidad(e.ag);
+    const delLider = await unidad(e.ag);
+    const ajena = await unidad(e.ag);
+    const aNombreDe = (equipoId: number, usuarioId: string) =>
+      e.sql(
+        `UPDATE equipos SET conductor_dni = (SELECT dni FROM usuarios WHERE tenant_id = $1 AND id = $3)
+          WHERE tenant_id = $1 AND id = $2`,
+        [equipoId, usuarioId]
+      );
+    await aNombreDe(suya.id, conductor.id);
+    await aNombreDe(delLider.id, lider.id);
+    await aNombreDe(ajena.id, otro.id);
+    const unidadesDe = (c: { estado_por_area: { unidades: { id: number }[] }[] }) =>
+      c.estado_por_area.flatMap((a) => a.unidades.map((u) => u.id));
+
+    // Sin equipo, nada: ni siquiera la unidad que maneja él, que no es «de su gente».
+    expect((await centro(lider.ag)).total).toBe(0);
+
+    const alcance = await e.ag
+      .put(`${MANT}/lideres/${lider.id}/alcance`)
+      .send({ reglas: [{ tipo: "persona", id: conductor.id }] });
+    expect(alcance.status, JSON.stringify(alcance.body)).toBe(200);
+    const visto = await centro(lider.ag);
+    expect(visto.total).toBe(1);
+    expect(unidadesDe(visto)).toEqual([suya.id]);
+    expect((await lider.ag.get(`${MANT}/indicadores`)).body.unidades).toBe(1);
+
+    // Las órdenes se cuentan como en su lista: la de esa unidad que abrió otra persona no es suya.
+    await orden(e.ag, { equipo_id: suya.id });
+    expect((await lider.ag.get(OT)).body.data).toEqual([]);
+    expect((await centro(lider.ag)).ordenes.abiertas).toBe(0);
+
+    // Con la unidad asignada además por su placa no se cuenta dos veces.
+    const conUnidad = await e.ag.put(`${MANT}/lideres/${lider.id}/alcance`).send({
+      reglas: [
+        { tipo: "persona", id: conductor.id },
+        { tipo: "unidad", id: suya.id },
+      ],
+    });
+    expect(conUnidad.status, JSON.stringify(conUnidad.body)).toBe(200);
+    expect((await centro(lider.ag)).total).toBe(1);
+  }, 60_000);
+
   it("filtra Centro e Indicadores por área y perfil, y conserva el aislamiento de empresa", async () => {
     const e = await empresaCon(TODO);
     expect((await e.ag.put(`${MANT}/config`).send({ meta_disponibilidad: 75 })).status).toBe(200);

@@ -247,9 +247,11 @@ describe("Fatiga y somnolencia", () => {
   it("la fatiga de un líder la revisa SSOMA, no otro líder ni él mismo", async () => {
     const id = (await llenar(lider)).body.id as number;
     expect((await fila(lider, id)).revisa).toBe("ssoma");
-    for (const quien of [lider, liderSinAlcance, admin]) {
+    for (const quien of [lider, admin]) {
       expect((await firmar(quien, "fatiga_revision", id)).status).toBe(201);
     }
+    // No es de su equipo: a otro líder ni siquiera se le guarda la firma (alcanceDeFirma.service.ts).
+    expect((await firmar(liderSinAlcance, "fatiga_revision", id)).status).toBe(404);
     expect((await fila(admin, id)).revision).toBeNull();
     expect((await firmar(ssoma, "fatiga_revision", id)).status).toBe(201);
     expect((await fila(admin, id)).revision?.por_nombre).toBe("Ing. SSOMA");

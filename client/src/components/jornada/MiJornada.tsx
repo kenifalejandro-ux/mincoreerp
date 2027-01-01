@@ -42,7 +42,7 @@ import ResumenDeLaJornada from "./ResumenDeLaJornada";
 import { leerUnidadAsignada, unidadAsignadaGuardada, type UnidadAsignada } from "./unidadAsignada";
 import { useResumenDeJornada } from "./useResumenDeJornada";
 import { useAuth } from "../../context/AuthContext";
-import { esLider as esRolDeLider } from "../../modules/rolesDeLider";
+import { esLider as esRolDeLider, quienLoRevisa } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
@@ -399,7 +399,8 @@ export default function MiJornada() {
           <span className="text-sm">
             {detalleDelResultado(
               estadoFatiga.resultado,
-              ultimaFatiga?.sin_enviar ? "en_el_telefono" : "enviado"
+              ultimaFatiga?.sin_enviar ? "en_el_telefono" : "enviado",
+              quienLoRevisa(usuario?.rol)
             )}
           </span>
         </div>

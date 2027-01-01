@@ -72,6 +72,10 @@ async function auditarTraspaso(
   });
 }
 
+/** Cambió a quién lidera alguien: su celular abierto vuelve a leer lo de su equipo. */
+const avisarEquipoCambiado = (tenantId: string) =>
+  publicarEventoTenant(tenantId, "jornada.equipo_cambiado", {});
+
 const uuidSchema = z.string().uuid();
 function uuidDe(req: Request): string {
   const r = uuidSchema.safeParse(req.params.id);
@@ -180,6 +184,7 @@ router.put(
     const resultado = await withTenant(tenantId, (client) =>
       asignarTurno(client, tenantId, req.usuario!.id, personaId, turno_id)
     );
+    await avisarEquipoCambiado(tenantId);
     await registrarAuditoria({
       accion: "mantenimiento.turno_asignar",
       tenantId,
@@ -245,6 +250,7 @@ router.post(
       })
     );
     await auditarTraspaso(req, tenantId, resultado.movidas, cuerpo.a_leader_id);
+    await avisarEquipoCambiado(tenantId);
     res.json(resultado);
   })
 );
@@ -265,6 +271,7 @@ router.post(
       })
     );
     await auditarTraspaso(req, tenantId, resultado.movidas, cuerpo.a_leader_id);
+    await avisarEquipoCambiado(tenantId);
     res.json(resultado);
   })
 );
@@ -311,6 +318,7 @@ router.put(
     const guardadas = await withTenant(tenantId, (client) =>
       guardarAlcance(client, tenantId, req.usuario!.id, liderId, reglas)
     );
+    await avisarEquipoCambiado(tenantId);
     await registrarAuditoria({
       accion: "mantenimiento.alcance_guardar",
       tenantId,

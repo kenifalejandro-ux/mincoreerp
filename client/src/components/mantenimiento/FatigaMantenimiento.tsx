@@ -11,6 +11,7 @@ import { cuandoFue } from "./actividadDelTurno";
 import BotonPdf from "./BotonPdf";
 import { rangoDelResumen } from "./checklistsMantenimiento";
 import {
+  ALERTA_DE_FATIGA,
   consultaDeFatiga,
   estadoDeRevision,
   EVENTOS_DE_FATIGA,
@@ -35,11 +36,7 @@ import { esLider } from "../../modules/rolesDeLider";
 import { tieneModulo } from "../../modules/tieneModulo";
 import { useEnVivo } from "../comunes/useEnVivo";
 import FirmaDigital from "../firmas/FirmaDigital";
-import {
-  fatigasDelEquipo,
-  PREGUNTAS_DE_FATIGA,
-  TEXTO_DEL_RESULTADO,
-} from "../jornada/fatigaDeLaJornada";
+import { fatigasDelEquipo, PREGUNTAS_DE_FATIGA } from "../jornada/fatigaDeLaJornada";
 import { diaDeLima, vigenteDesde } from "../jornada/jornadaTurnos";
 import { useTurnos } from "../jornada/useTurnos";
 import PanelDeDetalle from "../proveedores/PanelDeDetalle";
@@ -290,7 +287,7 @@ export default function FatigaMantenimiento({
               }`}
             >
               <b className="block break-words">
-                {f.usuario_nombre}: {TEXTO_DEL_RESULTADO[f.resultado].titulo.toLowerCase()}
+                {f.usuario_nombre}: {ALERTA_DE_FATIGA[f.resultado]}
               </b>
               <span className="block text-xs">
                 {f.resultado === "no_conduce"

@@ -44,14 +44,15 @@ const ESTILO_DE_ESTADO: Record<string, string> = {
   borrador: "bg-amber-100 text-amber-800",
 };
 
-export function Estado({ estado }: { estado: string }) {
+/** `texto` lo dice con otras palabras («Por aprobar»); el color sigue siendo el del estado. */
+export function Estado({ estado, texto }: { estado: string; texto?: string }) {
   return (
     <span
-      className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-bold capitalize ${
-        ESTILO_DE_ESTADO[estado] ?? "bg-slate-100 text-slate-600"
-      }`}
+      className={`inline-block whitespace-nowrap rounded-full px-2.5 py-0.5 text-xs font-bold ${
+        texto ? "" : "capitalize"
+      } ${ESTILO_DE_ESTADO[estado] ?? "bg-slate-100 text-slate-600"}`}
     >
-      {estado}
+      {texto ?? estado}
     </span>
   );
 }

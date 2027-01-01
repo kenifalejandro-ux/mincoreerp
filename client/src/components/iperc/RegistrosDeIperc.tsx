@@ -17,7 +17,12 @@ import {
   campo,
   celda,
 } from "./formatoIperc";
-import { EVENTOS_DE_IPERC, leerPorResponder, type IpercQueEspera } from "./ipercCelular";
+import {
+  EVENTOS_DE_IPERC,
+  leerPorResponder,
+  textoDelBorrador,
+  type IpercQueEspera,
+} from "./ipercCelular";
 import IpercPorResponder from "./IpercPorResponder";
 import { marcarSalidaVista, salidaEsNueva } from "./novedadSalida";
 import NuevoIperc, { type IpercRegistrado, type TipoDeIperc } from "./NuevoIperc";
@@ -29,6 +34,7 @@ import { tieneModulo, tieneUnidades } from "../../modules/tieneModulo";
 import { suscribirseASincronizacion } from "../../offline/offlineSync";
 import { apiFetch } from "../../services/apiClient";
 import { useEnVivo } from "../comunes/useEnVivo";
+import { cuandoFue } from "../mantenimiento/actividadDelTurno";
 import BotonPdf from "../mantenimiento/BotonPdf";
 import { hoyLima } from "../mantenimiento/hoyLima";
 import {
@@ -53,6 +59,10 @@ interface Iperc {
   salida_motivos?: string[] | null;
   motivo_rechazo?: string | null;
   creado_en: string;
+  /** De dónde salió: «celular» lo llenó y lo firma la persona; «oficina», el de siempre. */
+  origen?: string | null;
+  /** Cuándo lo firmó quien lo llenó; null = falta su firma. */
+  firmada_en?: string | null;
   /** Ya cumplió el plazo de conservación de la empresa: solo entonces se puede eliminar un IPERC aprobado. */
   vencido?: boolean;
 }
@@ -74,6 +84,7 @@ export default function RegistrosDeIperc({
 }) {
   const { usuario } = useAuth();
   const conUnidades = tieneUnidades(usuario);
+  const conFirmas = tieneModulo(usuario, "firmas");
   const especifico = tipo === "especifico";
   // El resumen de un rango lo bajan el administrador, SSOMA y los líderes (igual que en el servidor).
   const puedeBajarResumen =
@@ -117,7 +128,7 @@ export default function RegistrosDeIperc({
   const volverAlInicio = useCallback(() => {
     setHistorial([]);
     void cargar();
-  }, [cargar]);
+  }, [cargar, setHistorial]);
 
   const cargarPorResponder = useCallback(async () => {
     if (!conPorResponder) return;
@@ -232,6 +243,7 @@ export default function RegistrosDeIperc({
             <table className="w-full min-w-max border-collapse lg:min-w-0">
               <thead className="border-b border-slate-200 bg-slate-50">
                 <tr>
+                  <th className={cabecera}>IPERC</th>
                   {especifico && <th className={cabecera}>Tarea</th>}
                   <th className={cabecera}>Área/frente</th>
                   <th className={cabecera}>Equipo</th>
@@ -245,6 +257,10 @@ export default function RegistrosDeIperc({
               <tbody className="divide-y divide-slate-200">
                 {ipercs.map((i) => (
                   <tr key={i.id} className="hover:bg-slate-50">
+                    <td className={`${celda} whitespace-nowrap`}>
+                      <b className="block text-slate-900">#{i.id}</b>
+                      <span className="text-xs text-slate-500">{cuandoFue(i.creado_en)}</span>
+                    </td>
                     {especifico && (
                       <td
                         className={`${celda} max-w-xs whitespace-normal break-words font-semibold`}
@@ -258,7 +274,7 @@ export default function RegistrosDeIperc({
                     <td className={celda}>{i.placa_codigo || "—"}</td>
                     <td className={celda}>{i.usuario_nombre}</td>
                     <td className={celda}>
-                      <Estado estado={i.estado} />
+                      <Estado estado={i.estado} texto={textoDelBorrador(i, conFirmas)} />
                       {i.vencido && (
                         <span className="ml-1.5 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-600">
                           Vencido
@@ -380,8 +396,7 @@ export default function RegistrosDeIperc({
         <Ventana titulo="IPERC registrado" onCerrar={() => setRegistrado(null)}>
           <p className="text-sm text-slate-700">
             #{registrado.id} · {especifico ? "Específico" : "Continuo"} · {registrado.area_frente} ·{" "}
-            {registrado.peligros} peligro(s). Queda en borrador hasta que lo apruebe quien
-            corresponde.
+            {registrado.peligros} peligro(s). Queda por aprobar: lo revisa quien corresponde.
           </p>
           <BotonPdf
             etiqueta="Descargar resumen en PDF"
@@ -392,7 +407,7 @@ export default function RegistrosDeIperc({
       {aprobando && (
         <AprobarIperc
           iperc={aprobando}
-          conFirma={tieneModulo(usuario, "firmas")}
+          conFirma={conFirmas}
           onCerrar={() => setAprobando(null)}
           onAprobado={alResponder}
         />

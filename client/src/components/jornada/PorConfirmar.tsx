@@ -14,6 +14,7 @@ import {
   Moon,
   PenLine,
   Truck,
+  Users,
   WifiOff,
   X,
 } from "lucide-react";
@@ -26,6 +27,7 @@ import OrdenesPorConfirmar from "./OrdenesPorConfirmar";
 import {
   contarPorConfirmar,
   DIAS_POR_CONFIRMAR,
+  SIN_EQUIPO,
   type PorConfirmar as Lista,
   type ChecklistPorFirmar,
   type SalidaPorConfirmar,
@@ -58,6 +60,7 @@ export default function PorConfirmar({
   lista,
   alertasDeHoy,
   sinSenal,
+  sinEquipo,
   onCambio,
   onCerrar,
 }: {
@@ -66,6 +69,8 @@ export default function PorConfirmar({
   /** Quién de su equipo no puede conducir hoy, lo haya firmado ya o no. */
   alertasDeHoy: FatigaDeLaJornada[];
   sinSenal: boolean;
+  /** Todavía no le asignaron a nadie. */
+  sinEquipo: boolean;
   /** Se confirmó algo: hay que volver a leer. */
   onCambio: () => void;
   onCerrar: () => void;
@@ -141,10 +146,14 @@ export default function PorConfirmar({
             {!lista && !sinSenal && <p className="text-sm text-slate-500">Cargando…</p>}
             {lista && total === 0 && lista.ordenes.length === 0 && (
               <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center shadow-sm">
-                <CheckCircle2 size={32} className="mx-auto text-emerald-600" aria-hidden />
-                <b className="mt-2 block">Nada por confirmar</b>
+                {sinEquipo ? (
+                  <Users size={32} className="mx-auto text-slate-400" aria-hidden />
+                ) : (
+                  <CheckCircle2 size={32} className="mx-auto text-emerald-600" aria-hidden />
+                )}
+                <b className="mt-2 block">{sinEquipo ? SIN_EQUIPO.titulo : "Nada por confirmar"}</b>
                 <span className="text-sm text-slate-500">
-                  Lo que registre tu equipo aparece aquí solo.
+                  {sinEquipo ? SIN_EQUIPO.detalle : "Lo que registre tu equipo aparece aquí solo."}
                 </span>
               </div>
             )}
