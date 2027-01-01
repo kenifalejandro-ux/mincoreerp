@@ -947,14 +947,14 @@ test("conductor: sin pestaña Urea en el menú y su historial se filtra por prod
   }
 });
 
-test("admin: la pestaña Urea sigue en el menú y el historial trae las pestañas por producto", async ({
+test("admin: Compra en ruta sigue en el menú y el historial trae las pestañas por producto", async ({
   page,
 }) => {
   const admin = adminA();
   await loginPorUI(page, admin.email, admin.password);
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await expect(page.getByRole("button", { name: "Urea", exact: true })).toBeVisible();
-  // Los «Tanques» del admin ya están en «Gestión de operaciones».
+  // La «Urea» y los «Tanques» del admin ya están en «Gestión de operaciones».
+  await expect(page.getByRole("button", { name: "Urea", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Tanques", exact: true })).toHaveCount(0);
   await page.getByRole("button", { name: "Compra en ruta" }).click();
   await expect(page.getByRole("tablist", { name: "Compras por producto" })).toBeVisible();

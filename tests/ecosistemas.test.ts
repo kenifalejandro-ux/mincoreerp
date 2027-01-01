@@ -109,6 +109,7 @@ describe("ecosistemas: el declarado hoy", () => {
         "combustible:cisternas",
         "combustible",
         "combustible:tanquetas",
+        "combustible:urea",
       ]) {
         expect(pestaniaTrasladada(tab, { rol, modulosPermitidos: todos }), `${rol} ${tab}`).toBe(
           true
@@ -123,9 +124,9 @@ describe("ecosistemas: el declarado hoy", () => {
       ).toBe(false);
     }
     // Lo que todavía no se trasladó sigue en el menú para todos.
-    expect(pestaniaTrasladada("combustible:urea", { rol: "admin", modulosPermitidos: todos })).toBe(
-      false
-    );
+    expect(
+      pestaniaTrasladada("combustible:compra_ruta", { rol: "admin", modulosPermitidos: todos })
+    ).toBe(false);
   });
 
   it("cada módulo declarado existe en el registro del cliente y su pestaña de entrada es suya", () => {

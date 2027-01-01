@@ -396,7 +396,6 @@ test("Cisternas: el perfil Lectura ve la pestaña y la cisterna, pero sin el bot
     await lectura.getByRole("button", { name: "Guardar y continuar" }).click();
     await expect(lectura.getByRole("button", { name: "Dashboard" })).toBeVisible();
 
-    await lectura.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
     await abrirCisternasDelErp(lectura);
     const tarjeta = tarjetaDe(lectura, cisterna.recepcion_id);
     await expect(tarjeta).toContainText(queda(300, 300));

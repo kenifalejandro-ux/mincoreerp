@@ -15,6 +15,7 @@ import { test, expect } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
 import { primerGrifoActivo } from "./fixtures/grifos";
+import { abrirUreaDelErp } from "./fixtures/urea";
 
 // En cuarentena (@inestable, ver playwright.config.ts): la limpieza del final
 // (anular el vale y la entrada) se colgó en el CI igual que la de
@@ -67,8 +68,7 @@ test("un vale con 1 caja + 2 bolsas baja cada envase en lo suyo @inestable", asy
   let valeId: number | null = null;
 
   try {
-    await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await page.getByRole("button", { name: /^Urea$/ }).click();
+    await abrirUreaDelErp(page);
     await page.getByRole("button", { name: "Vale del almacén" }).click();
 
     await page.getByLabel("Serie del talonario").fill(serie);

@@ -7,6 +7,7 @@
 // Se reutilizan tal cual: aquí solo cambian el encabezado y el menú.
 import {
   Cylinder,
+  Droplets,
   Fuel,
   History,
   LayoutGrid,
@@ -36,7 +37,7 @@ import { useBarraLima } from "../comunes/useBarraLima";
 import { marcarNovedadVista, novedadVigente } from "../controlTv/novedad";
 import HistoricoCliente from "../HistoricoCliente";
 
-// Precios, Cisternas, Tanques, Tanquetas, Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga al abrirlas.
+// Precios, Cisternas, Tanques, Tanquetas, Urea, Auditoría y Bitácora viven dentro del panel de Combustible, que es pesado: se descarga al abrirlas.
 const CombustiblePanel = lazy(() => import("../combustible/CombustiblePanel"));
 
 /** El menú, agrupado como en la maqueta. `novedad` enciende la etiqueta «Nuevo» de lo recién trasladado. */
@@ -62,6 +63,7 @@ const MENU: {
         Icono: Cylinder,
         novedad: "operaciones-tanquetas-2026-12",
       },
+      { seccion: "urea", label: "Urea", Icono: Droplets, novedad: "operaciones-urea-2026-12" },
       {
         seccion: "historico",
         label: "Histórico",
@@ -324,6 +326,7 @@ export default function EcosistemaOperaciones({ onSalir }: { onSalir?: () => voi
             visible === "cisternas" ||
             visible === "tanques" ||
             visible === "tanquetas" ||
+            visible === "urea" ||
             visible === "auditoria" ||
             visible === "bitacora") && (
             // Cada una es una sección del panel de Combustible, que pinta su propio encabezado.

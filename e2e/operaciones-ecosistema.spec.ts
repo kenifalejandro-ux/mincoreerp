@@ -65,7 +65,7 @@ test("Histórico se abre en Operaciones y ya no está en el menú de Combustible
   await entrarPorPrimeraVez(page, empresa, entrada);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await expect(page.getByRole("button", { name: "Urea", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Compra en ruta" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Histórico" })).toHaveCount(0);
 
   await entrada.click();
@@ -100,7 +100,7 @@ test("Auditoría y Bitácora se abren en Operaciones y ya no están en el menú 
   await entrarPorPrimeraVez(page, empresa, entrada);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await expect(page.getByRole("button", { name: "Urea", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Compra en ruta" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Auditoría", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Bitácora", exact: true })).toHaveCount(0);
 
@@ -137,9 +137,9 @@ test("Auditoría y Bitácora se abren en Operaciones y ya no están en el menú 
   await page.request.post("/api/auth/logout");
   await entrarPorPrimeraVez(page, { ...empresa, email, password: temporal }, entrada);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await expect(page.getByRole("button", { name: "Urea", exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Auditoría", exact: true })).toHaveCount(0);
+  // A Lectura ya no le queda nada de Combustible en este menú: el grupo no se dibuja.
+  await expect(entrada).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Combustible/ })).toHaveCount(0);
   await entrada.click();
   await page.getByRole("button", { name: "Centro de operaciones" }).click();
   await expect(menu.getByRole("button", { name: /^Histórico/ })).toBeVisible();

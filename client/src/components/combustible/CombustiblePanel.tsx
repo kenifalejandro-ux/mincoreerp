@@ -4303,7 +4303,7 @@ export default function CombustiblePanel({
         )}
       </div>
       {pestanaCombustible === "historico" && <HistoricoCliente />}
-      {pestanaCombustible === "urea" && <UreaPanel />}
+      {pestanaCombustible === "urea" && <UreaPanel enOperaciones={sinEncabezado} />}
       {pestanaCombustible === "precios" &&
         (puedePreciosCombustible || (puedePreciosUrea && !proveedoresEnElEcosistema)) && (
           <PreciosPagina

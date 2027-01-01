@@ -12,6 +12,7 @@
 import { test, expect } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
+import { abrirUreaDelErp } from "./fixtures/urea";
 
 test("el conteo suma lo suelto y la tabla dice qué se contó", async ({ page }) => {
   test.setTimeout(90_000);
@@ -21,8 +22,7 @@ test("el conteo suma lo suelto y la tabla dice qué se contó", async ({ page })
   let conteoId: number | null = null;
 
   try {
-    await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-    await page.getByRole("button", { name: /^Urea$/ }).click();
+    await abrirUreaDelErp(page);
     await page.getByRole("button", { name: "Conteo físico" }).click();
 
     await page.getByLabel(/^Caja .*contadas$/).fill("2");

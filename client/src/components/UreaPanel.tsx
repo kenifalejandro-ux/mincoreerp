@@ -43,6 +43,8 @@ import { EVENTO_UREA_EN_WINDOW, planDeRefresco } from "./combustible/eventosUrea
 import { CampoUnidadPlaca } from "./combustible/CampoUnidadPlaca";
 import PendientesDeEnvio from "./combustible/PendientesDeEnvio";
 import { camposDeUnidad, resolverUnidad } from "./combustible/unidadEscrita";
+import { CLASE_BOTON, CLASE_ROTULO, CLASE_TARJETA } from "./operaciones/estilos";
+import UreaVistaOperaciones from "./combustible/UreaVistaOperaciones";
 import VentanaFlotante from "./comunes/VentanaFlotante";
 import { AlmacenUrea, ModalCorregirLitros, ResumenUrea, type EstadoStockUrea } from "./UreaAlmacen";
 import { apiFetch } from "../services/apiClient";
@@ -932,7 +934,15 @@ function PanelKardexUrea({ puedeExportar, clave }: { puedeExportar: boolean; cla
 /** El panel a primera vista: los últimos movimientos del ALMACÉN (entradas,
  *  vales, conteos) con su saldo, como la tabla de Tanques. Lo más reciente
  *  arriba. El kardex completo, con período y Excel, está en "Kardex". */
-function MovimientosRecientes({ clave, onVerKardex }: { clave: number; onVerKardex: () => void }) {
+function MovimientosRecientes({
+  clave,
+  onVerKardex,
+  enOperaciones,
+}: {
+  clave: number;
+  onVerKardex: () => void;
+  enOperaciones: boolean;
+}) {
   const [filas, setFilas] = useState<KardexFila[]>([]);
 
   useEffect(() => {
@@ -956,17 +966,38 @@ function MovimientosRecientes({ clave, onVerKardex }: { clave: number; onVerKard
   const n = (v: number | null) =>
     v === null ? "" : v.toLocaleString("es-PE", { maximumFractionDigits: 2 });
 
+  // En «Gestión de operaciones» la maqueta alinea todo a la izquierda y marca con «—» lo que no hubo.
+  const lado = enOperaciones ? "text-left" : "text-right";
+  const vacio = enOperaciones ? "—" : "";
+
   return (
-    <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
+    <div
+      className={
+        enOperaciones
+          ? CLASE_TARJETA
+          : "bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm"
+      }
+    >
       <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <div>
-          <div className="text-sm font-semibold text-slate-800">Movimientos del almacén</div>
-          <div className="text-xs text-slate-500">Últimos 30 días, lo más reciente arriba</div>
-        </div>
+        {enOperaciones ? (
+          <div>
+            <div className={CLASE_ROTULO}>Últimos 30 días</div>
+            <h2 className="text-base font-bold text-slate-900">Movimientos del almacén</h2>
+          </div>
+        ) : (
+          <div>
+            <div className="text-sm font-semibold text-slate-800">Movimientos del almacén</div>
+            <div className="text-xs text-slate-500">Últimos 30 días, lo más reciente arriba</div>
+          </div>
+        )}
         <button
           type="button"
           onClick={onVerKardex}
-          className="text-xs font-semibold text-slate-600 underline hover:text-white"
+          className={
+            enOperaciones
+              ? CLASE_BOTON
+              : "text-xs font-semibold text-slate-600 underline hover:text-slate-900"
+          }
         >
           Ver kardex completo
         </button>
@@ -984,10 +1015,10 @@ function MovimientosRecientes({ clave, onVerKardex }: { clave: number; onVerKard
                 <th className="text-left px-4 py-2">Movimiento</th>
                 <th className="text-left px-4 py-2">Documento</th>
                 <th className="text-left px-4 py-2">Detalle</th>
-                <th className="text-right px-4 py-2">Entrada (L)</th>
-                <th className="text-right px-4 py-2">Salida (L)</th>
-                <th className="text-right px-4 py-2">Saldo (L)</th>
-                <th className="text-right px-4 py-2">Contado (L)</th>
+                <th className={`${lado} px-4 py-2`}>Entrada (L)</th>
+                <th className={`${lado} px-4 py-2`}>Salida (L)</th>
+                <th className={`${lado} px-4 py-2`}>Saldo (L)</th>
+                <th className={`${lado} px-4 py-2`}>Contado (L)</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -999,10 +1030,14 @@ function MovimientosRecientes({ clave, onVerKardex }: { clave: number; onVerKard
                   </td>
                   <td className="px-4 py-2 font-mono text-xs">{f.documento}</td>
                   <td className="px-4 py-2">{f.detalle}</td>
-                  <td className="px-4 py-2 text-right">{f.entrada ? n(f.entrada) : ""}</td>
-                  <td className="px-4 py-2 text-right">{f.salida ? n(f.salida) : ""}</td>
-                  <td className="px-4 py-2 text-right">{n(f.saldo_teorico)}</td>
-                  <td className="px-4 py-2 text-right">{n(f.contado)}</td>
+                  <td className={`px-4 py-2 ${lado}`}>{f.entrada ? n(f.entrada) : vacio}</td>
+                  <td className={`px-4 py-2 ${lado}`}>{f.salida ? n(f.salida) : vacio}</td>
+                  <td
+                    className={`px-4 py-2 ${lado} ${enOperaciones ? "font-bold text-slate-900" : ""}`}
+                  >
+                    {n(f.saldo_teorico)}
+                  </td>
+                  <td className={`px-4 py-2 ${lado}`}>{n(f.contado) || vacio}</td>
                 </tr>
               ))}
             </tbody>
@@ -1098,7 +1133,12 @@ function TablaKardex({ kardex, sinFechas }: { kardex: KardexUrea | null; sinFech
   );
 }
 
-export default function UreaPanel() {
+export default function UreaPanel({
+  enOperaciones = false,
+}: {
+  /** Dentro de «Gestión de operaciones» se acomoda como la maqueta; datos, ventanas y permisos son estos mismos. */
+  enOperaciones?: boolean;
+}) {
   const { usuario } = useAuth();
   const esAdmin = usuario?.rol === "admin";
   // Operador parte con acceso amplio (matriz robusta de perfiles,
@@ -1459,111 +1499,35 @@ export default function UreaPanel() {
   const hayHerramientas = puedeVerKardex || puedeConfigurar;
   const etiquetaGrupo = "text-[11px] font-semibold uppercase tracking-[0.09em] text-slate-500";
 
-  return (
-    <div className="flex flex-col gap-4">
-      {/* ── Encabezado y barra de acciones: lo que se REGISTRA a la izquierda,
-          lo que se CONSULTA y se CONFIGURA a la derecha. ── */}
-      <div>
-        <h1 className="text-lg sm:text-xl lg:text-2xl font-extrabold text-white tracking-tight">
-          Control de Urea
-        </h1>
-        <p className="text-xs sm:text-sm text-[#94a3b8]">
-          Almacén, compras en ruta y consumo por unidad
-        </p>
-      </div>
-
-      {(hayRegistrar || hayHerramientas) && (
-        <div className="flex flex-wrap items-end justify-between gap-x-7 gap-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          {hayRegistrar && (
-            <div className="flex min-w-0 flex-col gap-2">
-              <span className={etiquetaGrupo}>Registrar</span>
-              <div className="flex flex-wrap gap-2">
-                {permiteUrea("registrar_vale") && (
-                  <button
-                    type="button"
-                    onClick={() => setModalVale(true)}
-                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-all active:scale-95 bg-[#a3e635] text-black hover:bg-[#bef264] border border-[#65a30d]"
-                  >
-                    <Droplets className="w-4 h-4 shrink-0" />
-                    Vale del almacén
-                  </button>
-                )}
-                {permiteUrea("registrar_compra") && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setMensajeCompra(null);
-                      setModalCompra(true);
-                    }}
-                    className={botonAccion}
-                  >
-                    <Receipt className="w-4 h-4 shrink-0" />
-                    Compra de urea
-                  </button>
-                )}
-                {permiteUrea("registrar_entrada") && (
-                  <button
-                    type="button"
-                    onClick={() => setModalEntrada(true)}
-                    className={botonAccion}
-                  >
-                    <PackagePlus className="w-4 h-4 shrink-0" />
-                    Entrada
-                  </button>
-                )}
-                {permiteUrea("registrar_conteo_fisico") && (
-                  <button
-                    type="button"
-                    onClick={() => setModalConteo(true)}
-                    className={botonAccion}
-                  >
-                    <ClipboardList className="w-4 h-4 shrink-0" />
-                    Conteo físico
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-          {hayHerramientas && (
-            <div className="flex min-w-0 flex-col gap-2">
-              <span className={etiquetaGrupo}>Herramientas</span>
-              <div className="flex flex-wrap gap-2">
-                {puedeVerKardex && (
-                  <button
-                    type="button"
-                    onClick={() => setPanelAbierto("kardex")}
-                    className={botonHerramienta}
-                  >
-                    <BookOpen className="w-4 h-4 shrink-0" />
-                    Kardex
-                  </button>
-                )}
-                {puedeConfigurar && (
-                  <button
-                    type="button"
-                    onClick={() => setPanelAbierto("envases")}
-                    className={botonHerramienta}
-                  >
-                    <Package className="w-4 h-4 shrink-0" />
-                    Envases
-                  </button>
-                )}
-                {puedeConfigurar && (
-                  <button
-                    type="button"
-                    onClick={() => setPanelAbierto("configuracion")}
-                    className={botonHerramienta}
-                  >
-                    <Settings className="w-4 h-4 shrink-0" />
-                    Configuración
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-
+  const exportarVista = () =>
+    exportarCsvUrea(
+      (vista === "vales"
+        ? vales
+        : vista === "compras"
+          ? compras.map((c) => ({
+              ...c,
+              lineas: c.lineas
+                .map((l) => `${l.cantidad_bultos}x ${l.nombre ?? l.presentacion}`)
+                .join(" + "),
+            }))
+          : vista === "entradas"
+            ? entradas
+            : vista === "por_conductor"
+              ? porConductor
+              : vista === "por_vehiculo"
+                ? porVehiculo
+                : conteos) as unknown as Record<string, unknown>[],
+      `urea-${vista}-${new Date().toISOString().slice(0, 10)}.csv`
+    );
+  const nadaQueExportar =
+    (vista === "vales" && vales.length === 0) ||
+    (vista === "compras" && compras.length === 0) ||
+    (vista === "entradas" && entradas.length === 0) ||
+    (vista === "conteos" && conteos.length === 0) ||
+    (vista === "por_conductor" && porConductor.length === 0) ||
+    (vista === "por_vehiculo" && porVehiculo.length === 0);
+  const avisos = (
+    <>
       {puedeVerHallazgos && hallazgos && <FranjaHallazgos datos={hallazgos} />}
 
       {puedeVerUrea && estado?.sinConteo && (
@@ -1582,9 +1546,10 @@ export default function UreaPanel() {
           )}
         </div>
       )}
-
-      {/* ── El panel a primera vista: el stock y lo último que pasó en el
-          almacén, como el cilindro y la tabla de Tanques. ── */}
+    </>
+  );
+  const almacen = (
+    <>
       {puedeVerUrea && estado?.stock && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.9fr)_minmax(0,1fr)]">
           <AlmacenUrea
@@ -1599,8 +1564,16 @@ export default function UreaPanel() {
           <ResumenUrea stock={estado.stock} />
         </div>
       )}
+    </>
+  );
+  const movimientos = (
+    <>
       {puedeVerUrea && puedeVerKardex && (
-        <MovimientosRecientes clave={recargas} onVerKardex={() => setPanelAbierto("kardex")} />
+        <MovimientosRecientes
+          clave={recargas}
+          onVerKardex={() => setPanelAbierto("kardex")}
+          enOperaciones={enOperaciones}
+        />
       )}
 
       {mensajeCompra && (
@@ -1608,147 +1581,44 @@ export default function UreaPanel() {
           {mensajeCompra}
         </div>
       )}
+    </>
+  );
+  const contenidoDelHistorial = (
+    <>
+      {error && <div className="p-4 text-sm text-red-600">{error}</div>}
+      {cargando && <div className="p-4 text-sm text-slate-500">Cargando…</div>}
 
-      {puedeVerHistorial && (
-        <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
-          <div className="px-5 pt-4">
-            <h2 className="text-base font-bold text-slate-800">Historial de urea</h2>
-            <p className="text-xs text-slate-500">
-              {soloHistorialCompras
-                ? "Aquí están tus compras en ruta. Sube la foto del comprobante dentro de las 24 horas."
-                : "Aquí están los historiales: vales, compras en ruta, entradas y conteos. En las compras en ruta se sube la foto del comprobante dentro de las 24 horas."}
-            </p>
-          </div>
-          <div
-            className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3.5 pt-2.5"
-            role="tablist"
-            aria-label="Historial"
-          >
-            {vistasVisibles.map((v) => (
-              <button
-                key={v.valor}
-                type="button"
-                role="tab"
-                aria-selected={vista === v.valor}
-                onClick={() => setVista(v.valor)}
-                className={`-mb-px whitespace-nowrap border-b-2 px-3.5 py-2 text-sm font-medium ${
-                  vista === v.valor
-                    ? "border-[#a3e635] text-slate-800"
-                    : "border-transparent text-slate-500 hover:text-white"
-                }`}
-              >
-                {v.etiqueta}
-              </button>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 p-4">
-            {!VISTAS_SIN_PERIODO.has(vista) && (
-              <>
-                <label className="flex flex-col text-sm">
-                  <span className="text-gray-600">Desde</span>
-                  <input
-                    type="date"
-                    value={desde}
-                    onChange={(e) => setDesde(e.target.value)}
-                    className="rounded border border-gray-300 px-2 py-1 text-xs sm:text-sm"
-                  />
-                </label>
-                <label className="flex flex-col text-sm">
-                  <span className="text-gray-600">Hasta</span>
-                  <input
-                    type="date"
-                    value={hasta}
-                    onChange={(e) => setHasta(e.target.value)}
-                    className="rounded border border-gray-300 px-2 py-1 text-xs sm:text-sm"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const escrito = { desde, hasta };
-                    setAplicado(escrito);
-                    cargarVista(vista, false, escrito);
-                  }}
-                  disabled={cargando}
-                  className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 disabled:opacity-50"
-                >
-                  {cargando ? "Cargando…" : "Consultar"}
-                </button>
-              </>
-            )}
-            {permiteUrea("exportar") && (
-              <button
-                type="button"
-                onClick={() =>
-                  exportarCsvUrea(
-                    (vista === "vales"
-                      ? vales
-                      : vista === "compras"
-                        ? compras.map((c) => ({
-                            ...c,
-                            lineas: c.lineas
-                              .map((l) => `${l.cantidad_bultos}x ${l.nombre ?? l.presentacion}`)
-                              .join(" + "),
-                          }))
-                        : vista === "entradas"
-                          ? entradas
-                          : vista === "por_conductor"
-                            ? porConductor
-                            : vista === "por_vehiculo"
-                              ? porVehiculo
-                              : conteos) as unknown as Record<string, unknown>[],
-                    `urea-${vista}-${new Date().toISOString().slice(0, 10)}.csv`
-                  )
-                }
-                disabled={
-                  (vista === "vales" && vales.length === 0) ||
-                  (vista === "compras" && compras.length === 0) ||
-                  (vista === "entradas" && entradas.length === 0) ||
-                  (vista === "conteos" && conteos.length === 0) ||
-                  (vista === "por_conductor" && porConductor.length === 0) ||
-                  (vista === "por_vehiculo" && porVehiculo.length === 0)
-                }
-                className="ml-auto flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium rounded-xl transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed"
-                title="Exportar este historial a CSV"
-              >
-                <Download className="w-4 h-4 shrink-0" />
-                Exportar
-              </button>
-            )}
-          </div>
-
-          {error && <div className="p-4 text-sm text-red-600">{error}</div>}
-          {cargando && <div className="p-4 text-sm text-slate-500">Cargando…</div>}
-
-          {!cargando && vista === "vales" && (
-            <TablaVales
-              filas={vales}
-              equipos={equipos}
-              onAnulado={recargarTodo}
-              puedeAnular={esAdmin}
-            />
-          )}
-          {vista === "compras" && <PendientesDeEnvio ambito="urea" />}
-          {!cargando && vista === "compras" && (
-            <TablaComprasUrea
-              filas={compras}
-              puedeAnular={esAdmin || usuario?.rol === "operador"}
-              puedeReemplazar={
-                usuario?.rol !== "lectura" &&
-                (permiteUrea("registrar_compra") || permiteUrea("historial_compras"))
-              }
-              onCambio={recargarTodo}
-            />
-          )}
-          {!cargando && vista === "entradas" && <TablaEntradas filas={entradas} />}
-          {!cargando && vista === "conteos" && (
-            <TablaConteos filas={conteos} onAnulado={recargarTodo} puedeAnular={esAdmin} />
-          )}
-          {!cargando && vista === "por_conductor" && <TablaPorConductor filas={porConductor} />}
-          {!cargando && vista === "por_vehiculo" && <TablaPorVehiculo filas={porVehiculo} />}
-        </div>
+      {!cargando && vista === "vales" && (
+        <TablaVales
+          enOperaciones={enOperaciones}
+          filas={vales}
+          equipos={equipos}
+          onAnulado={recargarTodo}
+          puedeAnular={esAdmin}
+        />
       )}
-
+      {vista === "compras" && <PendientesDeEnvio ambito="urea" />}
+      {!cargando && vista === "compras" && (
+        <TablaComprasUrea
+          filas={compras}
+          puedeAnular={esAdmin || usuario?.rol === "operador"}
+          puedeReemplazar={
+            usuario?.rol !== "lectura" &&
+            (permiteUrea("registrar_compra") || permiteUrea("historial_compras"))
+          }
+          onCambio={recargarTodo}
+        />
+      )}
+      {!cargando && vista === "entradas" && <TablaEntradas filas={entradas} />}
+      {!cargando && vista === "conteos" && (
+        <TablaConteos filas={conteos} onAnulado={recargarTodo} puedeAnular={esAdmin} />
+      )}
+      {!cargando && vista === "por_conductor" && <TablaPorConductor filas={porConductor} />}
+      {!cargando && vista === "por_vehiculo" && <TablaPorVehiculo filas={porVehiculo} />}
+    </>
+  );
+  const ventanas = (
+    <>
       {/* ── Las herramientas, en panel flotante (mismo criterio que Tanques:
           consulta = panel, formulario = modal). ── */}
       {panelAbierto === "kardex" && (
@@ -1858,6 +1728,257 @@ export default function UreaPanel() {
           }}
         />
       )}
+    </>
+  );
+  const detalleDelHistorial = soloHistorialCompras
+    ? "Aquí están tus compras en ruta. Sube la foto del comprobante dentro de las 24 horas."
+    : "Aquí están los historiales: vales, compras en ruta, entradas y conteos. En las compras en ruta se sube la foto del comprobante dentro de las 24 horas.";
+
+  if (enOperaciones) {
+    return (
+      <UreaVistaOperaciones<Vista>
+        onVale={permiteUrea("registrar_vale") ? () => setModalVale(true) : null}
+        onCompra={
+          permiteUrea("registrar_compra")
+            ? () => {
+                setMensajeCompra(null);
+                setModalCompra(true);
+              }
+            : null
+        }
+        onEntrada={permiteUrea("registrar_entrada") ? () => setModalEntrada(true) : null}
+        onConteo={permiteUrea("registrar_conteo_fisico") ? () => setModalConteo(true) : null}
+        onKardex={puedeVerKardex ? () => setPanelAbierto("kardex") : null}
+        onEnvases={puedeConfigurar ? () => setPanelAbierto("envases") : null}
+        onConfiguracion={puedeConfigurar ? () => setPanelAbierto("configuracion") : null}
+        avisos={avisos}
+        almacen={almacen}
+        movimientos={movimientos}
+        historial={
+          puedeVerHistorial
+            ? {
+                detalle: detalleDelHistorial,
+                vistas: vistasVisibles,
+                vista,
+                onVista: setVista,
+                periodo: VISTAS_SIN_PERIODO.has(vista)
+                  ? null
+                  : {
+                      desde,
+                      hasta,
+                      onDesde: setDesde,
+                      onHasta: setHasta,
+                      onConsultar: () => {
+                        const escrito = { desde, hasta };
+                        setAplicado(escrito);
+                        cargarVista(vista, false, escrito);
+                      },
+                      cargando,
+                    },
+                exportar: permiteUrea("exportar")
+                  ? { onClick: exportarVista, deshabilitado: nadaQueExportar }
+                  : null,
+                contenido: contenidoDelHistorial,
+              }
+            : null
+        }
+        ventanas={ventanas}
+      />
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {/* ── Encabezado y barra de acciones: lo que se REGISTRA a la izquierda,
+          lo que se CONSULTA y se CONFIGURA a la derecha. ── */}
+      <div>
+        <h1 className="text-lg sm:text-xl lg:text-2xl font-extrabold text-white tracking-tight">
+          Control de Urea
+        </h1>
+        <p className="text-xs sm:text-sm text-[#94a3b8]">
+          Almacén, compras en ruta y consumo por unidad
+        </p>
+      </div>
+
+      {(hayRegistrar || hayHerramientas) && (
+        <div className="flex flex-wrap items-end justify-between gap-x-7 gap-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          {hayRegistrar && (
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className={etiquetaGrupo}>Registrar</span>
+              <div className="flex flex-wrap gap-2">
+                {permiteUrea("registrar_vale") && (
+                  <button
+                    type="button"
+                    onClick={() => setModalVale(true)}
+                    className="flex items-center gap-2 px-3 py-2 rounded-lg text-sm font-semibold whitespace-nowrap transition-all active:scale-95 bg-[#a3e635] text-black hover:bg-[#bef264] border border-[#65a30d]"
+                  >
+                    <Droplets className="w-4 h-4 shrink-0" />
+                    Vale del almacén
+                  </button>
+                )}
+                {permiteUrea("registrar_compra") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMensajeCompra(null);
+                      setModalCompra(true);
+                    }}
+                    className={botonAccion}
+                  >
+                    <Receipt className="w-4 h-4 shrink-0" />
+                    Compra de urea
+                  </button>
+                )}
+                {permiteUrea("registrar_entrada") && (
+                  <button
+                    type="button"
+                    onClick={() => setModalEntrada(true)}
+                    className={botonAccion}
+                  >
+                    <PackagePlus className="w-4 h-4 shrink-0" />
+                    Entrada
+                  </button>
+                )}
+                {permiteUrea("registrar_conteo_fisico") && (
+                  <button
+                    type="button"
+                    onClick={() => setModalConteo(true)}
+                    className={botonAccion}
+                  >
+                    <ClipboardList className="w-4 h-4 shrink-0" />
+                    Conteo físico
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+          {hayHerramientas && (
+            <div className="flex min-w-0 flex-col gap-2">
+              <span className={etiquetaGrupo}>Herramientas</span>
+              <div className="flex flex-wrap gap-2">
+                {puedeVerKardex && (
+                  <button
+                    type="button"
+                    onClick={() => setPanelAbierto("kardex")}
+                    className={botonHerramienta}
+                  >
+                    <BookOpen className="w-4 h-4 shrink-0" />
+                    Kardex
+                  </button>
+                )}
+                {puedeConfigurar && (
+                  <button
+                    type="button"
+                    onClick={() => setPanelAbierto("envases")}
+                    className={botonHerramienta}
+                  >
+                    <Package className="w-4 h-4 shrink-0" />
+                    Envases
+                  </button>
+                )}
+                {puedeConfigurar && (
+                  <button
+                    type="button"
+                    onClick={() => setPanelAbierto("configuracion")}
+                    className={botonHerramienta}
+                  >
+                    <Settings className="w-4 h-4 shrink-0" />
+                    Configuración
+                  </button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {avisos}
+
+      {almacen}
+      {movimientos}
+
+      {puedeVerHistorial && (
+        <div className="bg-white border border-slate-200 rounded-3xl overflow-hidden shadow-sm">
+          <div className="px-5 pt-4">
+            <h2 className="text-base font-bold text-slate-800">Historial de urea</h2>
+            <p className="text-xs text-slate-500">{detalleDelHistorial}</p>
+          </div>
+          <div
+            className="flex gap-1 overflow-x-auto border-b border-slate-200 px-3.5 pt-2.5"
+            role="tablist"
+            aria-label="Historial"
+          >
+            {vistasVisibles.map((v) => (
+              <button
+                key={v.valor}
+                type="button"
+                role="tab"
+                aria-selected={vista === v.valor}
+                onClick={() => setVista(v.valor)}
+                className={`-mb-px whitespace-nowrap border-b-2 px-3.5 py-2 text-sm font-medium ${
+                  vista === v.valor
+                    ? "border-[#a3e635] text-slate-800"
+                    : "border-transparent text-slate-500 hover:text-white"
+                }`}
+              >
+                {v.etiqueta}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-end gap-3 border-b border-slate-200 p-4">
+            {!VISTAS_SIN_PERIODO.has(vista) && (
+              <>
+                <label className="flex flex-col text-sm">
+                  <span className="text-gray-600">Desde</span>
+                  <input
+                    type="date"
+                    value={desde}
+                    onChange={(e) => setDesde(e.target.value)}
+                    className="rounded border border-gray-300 px-2 py-1 text-xs sm:text-sm"
+                  />
+                </label>
+                <label className="flex flex-col text-sm">
+                  <span className="text-gray-600">Hasta</span>
+                  <input
+                    type="date"
+                    value={hasta}
+                    onChange={(e) => setHasta(e.target.value)}
+                    className="rounded border border-gray-300 px-2 py-1 text-xs sm:text-sm"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const escrito = { desde, hasta };
+                    setAplicado(escrito);
+                    cargarVista(vista, false, escrito);
+                  }}
+                  disabled={cargando}
+                  className="px-4 py-2 bg-slate-900 text-white text-sm font-medium rounded-lg hover:bg-slate-800 disabled:opacity-50"
+                >
+                  {cargando ? "Cargando…" : "Consultar"}
+                </button>
+              </>
+            )}
+            {permiteUrea("exportar") && (
+              <button
+                type="button"
+                onClick={exportarVista}
+                disabled={nadaQueExportar}
+                className="ml-auto flex items-center gap-2 px-4 py-2 border border-slate-200 text-slate-600 hover:bg-slate-50 font-medium rounded-xl transition-all text-sm disabled:opacity-40 disabled:cursor-not-allowed"
+                title="Exportar este historial a CSV"
+              >
+                <Download className="w-4 h-4 shrink-0" />
+                Exportar
+              </button>
+            )}
+          </div>
+
+          {contenidoDelHistorial}
+        </div>
+      )}
+
+      {ventanas}
     </div>
   );
 }
@@ -1869,11 +1990,13 @@ function TablaVales({
   equipos,
   onAnulado,
   puedeAnular,
+  enOperaciones,
 }: {
   filas: ValeFila[];
   equipos: Equipo[];
   onAnulado: () => void;
   puedeAnular: boolean;
+  enOperaciones: boolean;
 }) {
   const [anulando, setAnulando] = useState<ValeFila | null>(null);
   if (filas.length === 0) {
@@ -1883,20 +2006,23 @@ function TablaVales({
     f.placa_codigo ??
     equipos.find((e) => e.id === f.equipo_id)?.placa_codigo ??
     (f.placa_sin_alta ? `${f.placa_sin_alta} (sin alta)` : "—");
+  const lado = enOperaciones ? "text-left" : "text-right";
   return (
     <div className="overflow-x-auto">
       <table className="min-w-full text-sm">
         <thead className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider">
           <tr>
             <th className="text-left px-4 py-2">Documento</th>
-            <th className="text-left px-4 py-2">Origen</th>
+            {!enOperaciones && <th className="text-left px-4 py-2">Origen</th>}
             <th className="text-left px-4 py-2">Fecha</th>
             <th className="text-left px-4 py-2">Unidad</th>
             <th className="text-left px-4 py-2">Presentación</th>
-            <th className="text-right px-4 py-2">Litros</th>
-            <th className="text-right px-4 py-2">Costo</th>
+            <th className={`${lado} px-4 py-2`}>Litros</th>
+            <th className={`${lado} px-4 py-2`}>Costo</th>
             <th className="text-left px-4 py-2">Conductor</th>
-            <th className="text-left px-4 py-2"></th>
+            <th className={enOperaciones ? "text-right px-4 py-2" : "text-left px-4 py-2"}>
+              {enOperaciones && "Acciones"}
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y divide-slate-100">
@@ -1927,20 +2053,22 @@ function TablaVales({
                   `${f.serie_talonario}-${String(f.n_vale).padStart(5, "0")}`
                 )}
               </td>
-              <td className="px-4 py-2 text-xs">
-                {f.origen === "compra_externa" ? (
-                  <span className="rounded bg-sky-50 px-1.5 py-0.5 text-sky-700">
-                    Compra en ruta
-                  </span>
-                ) : (
-                  <span className="text-slate-500">Almacén</span>
-                )}
-              </td>
+              {!enOperaciones && (
+                <td className="px-4 py-2 text-xs">
+                  {f.origen === "compra_externa" ? (
+                    <span className="rounded bg-sky-50 px-1.5 py-0.5 text-sky-700">
+                      Compra en ruta
+                    </span>
+                  ) : (
+                    <span className="text-slate-500">Almacén</span>
+                  )}
+                </td>
+              )}
               <td className="px-4 py-2">{formatearFecha(f.despachado_en)}</td>
               <td className="px-4 py-2">{placaDe(f)}</td>
               <td className="px-4 py-2">{etiquetaRenglones(f.renglones)}</td>
-              <td className="px-4 py-2 text-right">{formatearNumero(f.cantidad)} L</td>
-              <td className="px-4 py-2 text-right">S/ {formatearNumero(f.costo_total, 2)}</td>
+              <td className={`px-4 py-2 ${lado}`}>{formatearNumero(f.cantidad)} L</td>
+              <td className={`px-4 py-2 ${lado}`}>S/ {formatearNumero(f.costo_total, 2)}</td>
               <td className="px-4 py-2">{f.conductor_nombre ?? "—"}</td>
               <td className="px-4 py-2">
                 {f.anulada_en ? (

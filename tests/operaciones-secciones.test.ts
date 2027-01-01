@@ -54,6 +54,16 @@ describe("puedeAbrirSeccion", () => {
     expect(puedeAbrirSeccion(oficina("grifero"), "tanquetas")).toBe(false);
   });
 
+  it("Urea: la oficina con Combustible, salvo que a la persona se la hayan quitado", () => {
+    for (const rol of ["admin", "operador", "lectura"]) {
+      expect(puedeAbrirSeccion(oficina(rol), "urea"), rol).toBe(true);
+      const sinUrea = oficina(rol, { "combustible:urea": false });
+      expect(puedeAbrirSeccion(sinUrea, "urea"), rol).toBe(false);
+    }
+    // El encargado de urea la tiene en su menú de siempre, no en Operaciones.
+    expect(puedeAbrirSeccion(oficina("encargado_urea"), "urea")).toBe(false);
+  });
+
   it("Auditoría: solo el administrador, salvo que se la hayan quitado", () => {
     expect(puedeAbrirSeccion(oficina("admin"), "auditoria")).toBe(true);
     const sinAuditoria = oficina("admin", { "combustible:auditoria": false });
@@ -98,6 +108,7 @@ describe("puedeAbrirSeccion", () => {
     expect(puedeAbrirSeccion(soloFlota, "historico")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "cisternas")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "tanques")).toBe(false);
+    expect(puedeAbrirSeccion(soloFlota, "urea")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "auditoria")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "bitacora")).toBe(false);
     expect(puedeAbrirSeccion(soloFlota, "precios")).toBe(false);
@@ -118,6 +129,7 @@ describe("direcciones", () => {
       "cisternas",
       "tanques",
       "tanquetas",
+      "urea",
       "historico",
       "auditoria",
       "bitacora",
