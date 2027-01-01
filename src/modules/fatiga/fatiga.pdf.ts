@@ -6,6 +6,7 @@
 import {
   armarPdf as armar,
   fechaHoraLima as fechaHora,
+  llegadaSinSenal,
 } from "../../server/services/pdfBase.service";
 import { FORMATO_DE_FATIGA, PREGUNTAS_DE_FATIGA, type ResultadoDeFatiga } from "./fatiga.formato";
 
@@ -18,6 +19,8 @@ export interface FilaParaPdf {
   respuestas: { respuesta: "si" | "no"; detalle?: string | null }[];
   resultado: ResultadoDeFatiga;
   creado_en: Date | string;
+  /** Cuándo llegó, si se llenó sin señal. */
+  recibido_en?: Date | string | null;
   revisa: "lider" | "ssoma";
   firmada_en: Date | string | null;
   revision: { firmado_en: string; por_nombre: string } | null;
@@ -44,6 +47,8 @@ export function pdfDeFatiga(f: FilaParaPdf, empresa: string): Promise<Buffer> {
     doc.fontSize(11);
     doc.text(`Nombre: ${f.usuario_nombre}`);
     doc.text(`Fecha y hora: ${fechaHora(f.creado_en)}`);
+    const llegada = llegadaSinSenal(f.recibido_en);
+    if (llegada) doc.text(llegada);
     doc.text(`Unidad o activo: ${unidadDe(f)}`);
     doc.text(`Licencia: ${f.licencia}`);
     doc.moveDown(0.5);

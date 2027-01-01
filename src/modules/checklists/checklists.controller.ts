@@ -12,6 +12,7 @@ import {
   parseCursorPaginacion,
   armarRespuestaCursor,
 } from "../../server/shared/utils/pagination";
+import { llenadoSinSenal } from "../../server/shared/utils/llenadoSinSenal";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { registrarAuditoria } from "../../server/services/platformAudit.service";
 import { publicarEventoTenant } from "../../server/services/realtimeEvents.service";
@@ -232,7 +233,8 @@ export const ChecklistsController = {
           req.usuario!,
           data,
           conUnidades,
-          pestanaPermitida(req.usuario!, "checklists", "salida:omitir_criticas")
+          pestanaPermitida(req.usuario!, "checklists", "salida:omitir_criticas"),
+          llenadoSinSenal(req)
         )
       );
 

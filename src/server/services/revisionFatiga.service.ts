@@ -13,6 +13,7 @@
  * Es un servicio compartido porque lo leen Fatiga (la lista y el detalle) y Mantenimiento (el Centro), y los módulos
  * no se importan entre sí.
  */
+import { llegoHaceMenosDe } from "../shared/utils/llenadoSinSenal";
 import { ROLES_DE_LIDER_SQL } from "../shared/utils/rolesDeLider";
 
 export const FIRMA_DE_FATIGA = "fatiga";
@@ -51,5 +52,5 @@ export const condicionLeTocaA = (quien: "lider" | "ssoma", yo: string, r = "r", 
 
 /** La fatiga `r` es de la última semana y todavía no tiene su revisión. */
 export const condicionSinRevision = (r = "r", u = "u") => `
-  ${r}.creado_en >= now() - interval '${DIAS_DE_REVISION} days'
+  ${llegoHaceMenosDe(r, `${DIAS_DE_REVISION} days`)}
   AND NOT EXISTS (SELECT 1 ${REVISION_VALIDA(r, u)})`;

@@ -46,17 +46,38 @@ const con = (salidas: number, fatigas: number, ipercs: number, checklists = 0) =
   }) as PorConfirmar;
 
 describe("leer lo que falta confirmar", () => {
-  it("pide la última semana en días de Lima, también en el cambio de año", async () => {
+  it("pide las salidas en días de Lima, con una semana más por lo que llega tarde, también en el cambio de año", async () => {
     responder(() => []);
     // En UTC ya es 2 de enero; en Lima sigue siendo 1.
     await leerPorConfirmar(TODO, "yo", new Date("2027-01-02T03:00:00Z"));
     const rutas = pedir.mock.calls.map(([r]) => String(r));
     expect(rutas).toHaveLength(5);
-    expect(rutas[0]).toContain("salida=por_autorizar&desde=2026-12-25");
+    // La última semana más la otra que puede tardar en llegar lo llenado sin señal (ver salidasVigentes).
+    expect(rutas[0]).toContain("salida=por_autorizar&desde=2026-12-18");
     expect(rutas[1]).toContain("revision=mia");
     expect(rutas[2]).toContain("todos=1");
     expect(rutas[3]).toContain("firma_lider=pendiente&salida=resuelta");
     expect(rutas[4]).toBe("/api/erp/ordenes_trabajo/por-confirmar");
+  });
+
+  it("de esas salidas muestra las que llegaron en la última semana", async () => {
+    const fila = (id: number, creado_en: string, recibido_en: string | null = null) => ({
+      id,
+      usuario_id: "otro",
+      creado_en,
+      recibido_en,
+    });
+    responder((ruta) =>
+      /por_autorizar/.test(ruta)
+        ? [
+            fila(3, "2026-12-26T15:00:00Z"),
+            fila(2, "2026-12-20T15:00:00Z", "2026-12-26T15:00:00Z"),
+            fila(1, "2026-12-20T15:00:00Z"),
+          ]
+        : []
+    );
+    const p = await leerPorConfirmar(TODO, "yo", new Date("2027-01-02T03:00:00Z"));
+    expect(p!.salidas.map((c) => c.id)).toEqual([2, 3]);
   });
 
   it("si no decide salidas, el que espera una decisión igual le llega para firmar", async () => {

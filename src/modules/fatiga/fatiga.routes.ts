@@ -20,6 +20,7 @@ import { visibilidadDe } from "../../server/services/soloLoSuyo.service";
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { requireRole } from "../../server/shared/middlewares/roles.middleware";
 import { asyncHandler } from "../../server/shared/utils/asyncHandler";
+import { llenadoSinSenal } from "../../server/shared/utils/llenadoSinSenal";
 import { contextoAuditoriaModulo } from "../../server/shared/utils/moduleAudit";
 import { tieneUnidades } from "../../server/shared/utils/modulos";
 import { armarRespuestaCursor, parseCursorPaginacion } from "../../server/shared/utils/pagination";
@@ -183,7 +184,14 @@ router.post(
       );
     }
     const { fila, creado } = await withTenant(tenantId, (client) =>
-      FatigaService.crear(client, tenantId, req.usuario!.id, data, conUnidades)
+      FatigaService.crear(
+        client,
+        tenantId,
+        req.usuario!.id,
+        data,
+        conUnidades,
+        llenadoSinSenal(req)
+      )
     );
     // Un reintento (la respuesta se perdió) no se audita ni se avisa dos veces.
     if (creado && fila) {

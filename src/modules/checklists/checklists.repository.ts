@@ -218,7 +218,7 @@ export const ChecklistsRepository = {
       SELECT c.id, c.equipo_id, ${unidad.columna}, c.activo_texto, c.plantilla_id, c.plantilla_version, c.usuario_id,
         u.nombre AS usuario_nombre, c.fecha, c.turno, c.resultado,
         c.observaciones_generales, c.lectura_valor::float8 AS lectura_valor, c.aviso_registro,
-        c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnasDeFirmaDelLider()}, ${columnaDeFirmaPropia()}, ${columnaVencido()},
+        c.creado_en, c.recibido_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnasDeFirmaDelLider()}, ${columnaDeFirmaPropia()}, ${columnaVencido()},
         (SELECT count(*)::int FROM checklist_fotos f
           WHERE f.tenant_id = c.tenant_id AND f.checklist_id = c.id) AS fotos
       FROM checklists c
@@ -326,7 +326,7 @@ export const ChecklistsRepository = {
     const unidad = unidadDelChecklist(conUnidades);
     const r = await client.query(
       `SELECT c.id, c.usuario_id, ${unidad.columna}, c.activo_texto, u.nombre AS usuario_nombre, c.fecha, c.turno,
-              c.resultado, c.creado_en, ${SALIDA}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnasDeFirmaDelLider()}, ${columnaDeFirmaPropia()}
+              c.resultado, c.creado_en, c.recibido_en, ${SALIDA}, ${FALLAS}, ${columnasDeVistoBueno()}, ${columnasDeFirmaDelLider()}, ${columnaDeFirmaPropia()}
          FROM checklists c
          ${unidad.join}
          JOIN usuarios u ON u.id = c.usuario_id
@@ -352,7 +352,7 @@ export const ChecklistsRepository = {
       `SELECT c.id, c.equipo_id, ${unidad.columna}, c.activo_texto, c.plantilla_id, c.plantilla_version, c.usuario_id,
          u.nombre AS usuario_nombre, c.fecha, c.turno, c.resultado,
          c.observaciones_generales, c.lectura_valor::float8 AS lectura_valor, c.aviso_registro,
-         c.creado_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${columnasDeVistoBueno()}, ${columnasDeFirmaDelLider()}, ${columnaDeFirmaPropia()}, ${columnaVencido()}
+         c.creado_en, c.recibido_en, ${SALIDA}, ${ORDENES_DEL_CHECKLIST}, ${columnasDeVistoBueno()}, ${columnasDeFirmaDelLider()}, ${columnaDeFirmaPropia()}, ${columnaVencido()}
        FROM checklists c
        ${unidad.join}
        JOIN usuarios u ON u.id = c.usuario_id
@@ -390,7 +390,9 @@ export const ChecklistsRepository = {
         observacion?: string;
         critica: boolean;
       }[];
-    }
+    },
+    /** Cuándo se llenó, si estuvo en la cola sin señal; null = ahora. */
+    llenadoEn: Date | null = null
   ) {
     // Calculado por la app antes de insertar, no declarado por el usuario: si falló un punto
     // crítico la unidad es "no_apta"; si falló otro, "observado".
@@ -403,13 +405,16 @@ export const ChecklistsRepository = {
 
     const checklist = await client.query(
       `INSERT INTO checklists (tenant_id, equipo_id, activo_texto, plantilla_id, usuario_id, turno, resultado,
-         observaciones_generales, plantilla_version, lectura_valor, salida)
+         observaciones_generales, plantilla_version, lectura_valor, salida,
+         creado_en, recibido_en, fecha)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8,
          -- Nunca una versión que el formato todavía no tiene.
          (SELECT LEAST(COALESCE($9::int, version), version) FROM checklist_plantillas
-           WHERE tenant_id = $1 AND id = $4), $10, $11)
+           WHERE tenant_id = $1 AND id = $4), $10, $11,
+         COALESCE($12::timestamptz, now()), CASE WHEN $12::timestamptz IS NOT NULL THEN now() END,
+         COALESCE(($12::timestamptz AT TIME ZONE 'America/Lima')::date, CURRENT_DATE))
        RETURNING id, equipo_id, activo_texto, plantilla_id, plantilla_version, usuario_id, fecha, turno, resultado,
-         observaciones_generales, lectura_valor::float8 AS lectura_valor, salida, creado_en`,
+         observaciones_generales, lectura_valor::float8 AS lectura_valor, salida, creado_en, recibido_en`,
       [
         tenantId,
         data.equipo_id ?? null,
@@ -423,6 +428,7 @@ export const ChecklistsRepository = {
         data.lectura?.valor ?? null,
         // Falla crítica: no sale. Falla menor: alguien tiene que decidirlo.
         resultado === "no_apta" ? "no_sale" : resultado === "observado" ? "por_autorizar" : "libre",
+        llenadoEn,
       ]
     );
     const checklistId = checklist.rows[0].id;

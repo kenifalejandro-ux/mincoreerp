@@ -18,6 +18,8 @@ export interface RegistroDeFatiga {
   respuestas: { respuesta: "si" | "no"; detalle?: string | null }[];
   resultado: ResultadoDeFatiga;
   creado_en: string;
+  /** Cuándo llegó, si se llenó sin señal. */
+  recibido_en?: string | null;
   /** Quién la revisa: un líder (si es de un conductor) o SSOMA (si es de un líder). */
   revisa: "lider" | "ssoma";
   /** Cuándo la firmó quien la llenó; null si falta. */

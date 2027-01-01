@@ -92,6 +92,13 @@ function conTipo(archivo: Blob, nombre: string): Blob {
   return tipo ? new Blob([archivo], { type: tipo }) : archivo;
 }
 
+/** Hace cuánto se llenó esto, para que el servidor guarde esa hora y no la de llegada (ver
+ *  src/server/shared/utils/llenadoSinSenal.ts). El tiempo transcurrido y no la hora: el reloj del teléfono puede estar
+ *  mal puesto. Lo leen fatiga, checklists e IPERC; los demás módulos lo ignoran. */
+function haceCuanto(entrada: EntradaCola): Record<string, string> {
+  return { "X-Llenado-Hace-Ms": String(Math.max(0, Math.round(Date.now() - entrada.creadoEn))) };
+}
+
 /** Arma el `RequestInit` a reenviar. Un archivo adjunto (`formData`, ver
  *  Caso B en ADR-0002 §8) reconstruye el `FormData` real y NO fija
  *  `Content-Type` a mano -- fetch() arma el boundary del multipart solo, y
@@ -110,11 +117,11 @@ function initDeEntrada(entrada: EntradaCola): RequestInit {
         formData.append(campo.campo, campo.valor);
       }
     }
-    return { method: entrada.metodo, body: formData };
+    return { method: entrada.metodo, headers: haceCuanto(entrada), body: formData };
   }
   return {
     method: entrada.metodo,
-    headers: { "Content-Type": "application/json" },
+    headers: { "Content-Type": "application/json", ...haceCuanto(entrada) },
     body: entrada.body,
   };
 }

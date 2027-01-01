@@ -12,6 +12,7 @@ import type {
 import { AppError } from "../../server/shared/middlewares/error.middleware";
 import { columnaVencido, condicionVencido } from "../../server/services/retencionRegistros.service";
 import type { Visibilidad } from "../../server/services/soloLoSuyo.service";
+import { llegoHaceMenosDe } from "../../server/shared/utils/llenadoSinSenal";
 import { ROLES_DE_LIDER_SQL } from "../../server/shared/utils/rolesDeLider";
 import { gruposAResponder, type OtrosTextos, type Verificacion } from "./formatoSic013";
 import { VERSION_DE_LA_MATRIZ } from "./matrizRiesgo";
@@ -106,7 +107,7 @@ export const IpercRepository = {
       SELECT i.id, i.tipo, i.fecha, i.turno, i.area_frente, i.equipo_id, e.placa_codigo,
         i.linea_base_id, i.tarea_especifica,
         i.usuario_id, u.nombre AS usuario_nombre, i.estado,
-        i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en,
+        i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en, i.recibido_en,
         i.origen, i.iniciado_en, i.salida, i.salida_motivos, i.motivo_rechazo,
         (SELECT f.firmado_en FROM firmas_registros f
           WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
@@ -141,7 +142,7 @@ export const IpercRepository = {
     const r = await client.query(
       `SELECT i.id, i.usuario_id, i.tipo, i.fecha, i.turno, i.area_frente, e.placa_codigo,
               i.tarea_especifica, u.nombre AS usuario_nombre, i.estado, ap.nombre AS aprobado_por_nombre,
-              i.aprobado_en, i.creado_en, i.salida, i.motivo_rechazo,
+              i.aprobado_en, i.creado_en, i.recibido_en, i.salida, i.motivo_rechazo,
               EXISTS (SELECT 1 FROM firmas_registros f
                        WHERE f.tenant_id = i.tenant_id AND f.registro_tipo = 'iperc'
                          AND f.registro_id = i.id::text AND f.usuario_id = i.usuario_id) AS firmado,
@@ -184,7 +185,7 @@ export const IpercRepository = {
       `SELECT i.id, i.tipo, i.fecha, i.turno, i.area_frente, i.equipo_id, e.placa_codigo,
          i.linea_base_id, i.tarea_especifica,
          i.usuario_id, u.nombre AS usuario_nombre, i.estado,
-         i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en,
+         i.aprobado_por, ap.nombre AS aprobado_por_nombre, i.aprobado_en, i.creado_en, i.recibido_en,
          i.origen, i.iniciado_en,
          i.lugar, i.clasificacion, i.pets, i.requiere_petar, i.orden_trabajo, i.equipos_usados,
          i.herramientas_usadas, i.materiales_usados, i.verificacion, i.verificacion_otros,
@@ -340,16 +341,26 @@ export const IpercRepository = {
     return r.rows;
   },
 
-  async crear(client: PoolClient, tenantId: string, usuarioId: string, data: CrearIpercInput) {
+  async crear(
+    client: PoolClient,
+    tenantId: string,
+    usuarioId: string,
+    data: CrearIpercInput,
+    /** Cuándo se llenó, si estuvo en la cola sin señal; null = ahora. */
+    llenadoEn: Date | null = null
+  ) {
     const iperc = await client.query(
       `INSERT INTO ipercs (tenant_id, tipo, area_frente, turno, equipo_id, linea_base_id, tarea_especifica, usuario_id,
          origen, iniciado_en, lugar, clasificacion, pets, requiere_petar, orden_trabajo, equipos_usados,
-         herramientas_usadas, materiales_usados, verificacion, verificacion_otros, formato_version, linea_base_proceso)
+         herramientas_usadas, materiales_usados, verificacion, verificacion_otros, formato_version, linea_base_proceso,
+         creado_en, recibido_en, fecha)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21,
-         (SELECT proceso_actividad FROM iperc_lineas_base WHERE tenant_id = $1 AND id = $6))
+         (SELECT proceso_actividad FROM iperc_lineas_base WHERE tenant_id = $1 AND id = $6),
+         COALESCE($22::timestamptz, now()), CASE WHEN $22::timestamptz IS NOT NULL THEN now() END,
+         COALESCE(($22::timestamptz AT TIME ZONE 'America/Lima')::date, CURRENT_DATE))
        RETURNING id, tipo, fecha, turno, area_frente, equipo_id, linea_base_id, tarea_especifica, usuario_id, estado,
          origen, lugar, clasificacion, pets, requiere_petar, orden_trabajo, equipos_usados, herramientas_usadas,
-         materiales_usados, verificacion, verificacion_otros, formato_version, creado_en`,
+         materiales_usados, verificacion, verificacion_otros, formato_version, creado_en, recibido_en`,
       [
         tenantId,
         data.tipo,
@@ -373,6 +384,7 @@ export const IpercRepository = {
         otrosParaGuardar(data.verificacion_otros, data.requiere_petar),
         // Con qué hoja del formato se llenó: se reimprime con esa aunque la mina publique otra versión.
         VERSION_DE_LA_MATRIZ,
+        llenadoEn,
       ]
     );
     const ipercId = iperc.rows[0].id;
@@ -490,10 +502,10 @@ export const IpercRepository = {
     const suyo = visibilidad ? ` AND ${condicionDeVisibilidad(params, visibilidad)}` : "";
     const detenido = `COALESCE(i.salida IN ('espera', 'no_sale'), false)`;
     const r = await client.query(
-      `SELECT i.id, i.area_frente, i.lugar, i.creado_en, u.nombre AS usuario_nombre, i.salida, i.salida_motivos
+      `SELECT i.id, i.area_frente, i.lugar, i.creado_en, i.recibido_en, u.nombre AS usuario_nombre, i.salida, i.salida_motivos
          FROM ipercs i JOIN usuarios u ON u.id = i.usuario_id
         WHERE i.tenant_id = $1 AND i.estado = 'borrador'
-          AND ${todos ? "i.creado_en > now() - interval '7 days'" : `${detenido} AND i.creado_en > now() - interval '24 hours'`}
+          AND ${todos ? llegoHaceMenosDe("i", "7 days") : `${detenido} AND ${llegoHaceMenosDe("i", "24 hours")}`}
           AND i.usuario_id <> $2${suyo}
           AND NOT (${detenido} AND EXISTS (
                 SELECT 1 FROM ipercs n

@@ -4,7 +4,12 @@
  * visto bueno de SSOMA o la firma del líder) y el resumen de un rango de días (una línea por checklist). Solo dibuja: qué filas ve cada
  * persona lo decide la ruta.
  */
-import { armarPdf, fechaHoraLima, pngSeDibuja } from "../../server/services/pdfBase.service";
+import {
+  armarPdf,
+  fechaHoraLima,
+  llegadaSinSenal,
+  pngSeDibuja,
+} from "../../server/services/pdfBase.service";
 
 type Resultado = "bien" | "observado" | "no_apta";
 
@@ -36,6 +41,8 @@ export interface ChecklistParaPdf {
   turno?: string | null;
   resultado: Resultado;
   creado_en: Date | string;
+  /** Cuándo llegó, si se llenó sin señal. */
+  recibido_en?: Date | string | null;
   salida?: string | null;
   salida_motivo?: string | null;
   salida_por_nombre?: string | null;
@@ -69,6 +76,8 @@ export function pdfDeChecklist(
     doc.text(`Unidad o activo: ${unidadDe(c)}`);
     doc.text(`Lo llenó: ${c.usuario_nombre}`);
     doc.text(`Fecha y hora: ${fechaHoraLima(c.creado_en)}${c.turno ? ` · turno ${c.turno}` : ""}`);
+    const llegada = llegadaSinSenal(c.recibido_en);
+    if (llegada) doc.text(llegada);
     doc.moveDown(0.5);
     doc
       .font("Helvetica-Bold")

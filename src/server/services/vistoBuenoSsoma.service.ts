@@ -17,6 +17,7 @@
  */
 import type { PoolClient } from "pg";
 
+import { llegoHaceMenosDe } from "../shared/utils/llenadoSinSenal";
 import { ROLES_DE_LIDER_SQL } from "../shared/utils/rolesDeLider";
 
 /** El tipo de firma del visto bueno; el checklist del líder, en cambio, lo firma él con el tipo `checklist`. */
@@ -50,7 +51,7 @@ export const columnaDeFirmaPropia = (c = "c") => `
 /** Condición SQL: el checklist `c` es de un líder, es de la última semana y todavía no tiene el visto bueno.
  *  No necesita unir `usuarios`: sirve igual sobre `checklists` sin alias. */
 export const condicionSinVistoBueno = (c = "c") => `
-  ${c}.creado_en >= now() - interval '${DIAS_DE_VISTO_BUENO} days'
+  ${llegoHaceMenosDe(c, `${DIAS_DE_VISTO_BUENO} days`)}
   AND EXISTS (SELECT 1 FROM usuarios d
                WHERE d.tenant_id = ${c}.tenant_id AND d.id = ${c}.usuario_id
                  AND d.rol IN (${ROLES_DE_LIDER_SQL}))

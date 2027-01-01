@@ -17,11 +17,13 @@ export async function personaConJornada(
   page: Page,
   request: Parameters<typeof crearEmpresaSola>[0],
   browser: Browser,
-  rol: "conductor_mina" | "leader_mina" | "leader_mina2"
+  rol: "conductor_mina" | "leader_mina" | "leader_mina2",
+  /** Módulos además de los de la jornada (p. ej. Mantenimiento, donde se asigna el equipo de un líder). */
+  ademas: string[] = []
 ) {
   const empresa = await crearEmpresaSola(
     request,
-    ["flota", "checklists", "fatiga", "iperc", "firmas"],
+    ["flota", "checklists", "fatiga", "iperc", "firmas", ...ademas],
     "sinsenal"
   );
   await entrarPorPrimeraVez(page, empresa, page.getByRole("button", { name: "IPERC" }).first());
@@ -65,7 +67,10 @@ export async function personaConJornada(
     conductor_nombre: persona.nombre,
     conductor_dni: persona.dni,
   });
-  return entrarEnVentanaAparte(browser, empresa.tenantSlug, persona, { viewport: VIEWPORT });
+  const ventana = await entrarEnVentanaAparte(browser, empresa.tenantSlug, persona, {
+    viewport: VIEWPORT,
+  });
+  return { ...ventana, persona, tenantSlug: empresa.tenantSlug };
 }
 
 export async function irA(p: Page, entrada: "Mi jornada" | "IPERC") {

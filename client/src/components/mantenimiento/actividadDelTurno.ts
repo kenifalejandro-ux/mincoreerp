@@ -109,3 +109,16 @@ export function cuandoFue(iso: string, ahora = new Date()): string {
   const [, mes, numero] = dia.split("-");
   return `${numero}/${mes} ${hora}`;
 }
+
+/** Cuándo se llenó un registro y, si fue sin señal, cuándo llegó: «Hoy 06:10 (sin señal, llegó 09:42)». */
+export function cuandoSeLleno(
+  r: { creado_en: string; recibido_en?: string | null },
+  ahora = new Date()
+): string {
+  const lleno = cuandoFue(r.creado_en, ahora);
+  const llego = r.recibido_en ? cuandoFue(r.recibido_en, ahora) : lleno;
+  if (llego === lleno) return lleno;
+  const [diaLleno] = lleno.split(" ");
+  const [diaLlego, hora] = llego.split(" ");
+  return `${lleno} (sin señal, llegó ${diaLlego === diaLleno ? hora : llego.toLowerCase()})`;
+}

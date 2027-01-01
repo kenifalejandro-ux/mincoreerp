@@ -158,6 +158,8 @@ export function esFalloDeInfraestructura(respuesta: Response): boolean {
 }
 
 export async function apiFetch(input: string, init?: RequestInit): Promise<Response> {
+  // Cuándo se apretó «Enviar»: con mala señal el envío puede tardar en fallar, y esa espera no es la hora del registro.
+  const alEnviar = Date.now();
   try {
     const respuesta = await enviarSinCola(input, init);
     // 502/503/504 los pone el proxy cuando el servidor está caído o
@@ -202,7 +204,7 @@ export async function apiFetch(input: string, init?: RequestInit): Promise<Respo
       ...(init?.body instanceof FormData
         ? { formData: formDataAEntradas(init.body) }
         : { body: typeof init?.body === "string" ? init.body : JSON.stringify(init?.body ?? {}) }),
-      creadoEn: Date.now(),
+      creadoEn: alEnviar,
       intentos: 0,
     });
     return respuestaEncolada(clienteUuid);

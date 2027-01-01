@@ -11,6 +11,7 @@
  */
 import type { PoolClient } from "pg";
 
+import { llegoHaceMenosDe } from "../shared/utils/llenadoSinSenal";
 import { ROLES_DE_LIDER_SQL } from "../shared/utils/rolesDeLider";
 import type { Visibilidad } from "./soloLoSuyo.service";
 
@@ -44,7 +45,7 @@ export const columnasDeFirmaDelLider = (c = "c", u = "u") => `
 /** Condición SQL: el checklist `c` de la persona `u` es de la última semana y le falta la firma de un líder. */
 export const condicionSinFirmaDelLider = (c = "c", u = "u") => `
   ${u}.rol = '${ROL_CONDUCTOR}' AND ${EMPRESA_CON_FIRMAS}
-  AND ${c}.creado_en >= now() - interval '${DIAS_DE_FIRMA_DEL_LIDER} days'
+  AND ${llegoHaceMenosDe(c, `${DIAS_DE_FIRMA_DEL_LIDER} days`)}
   AND NOT EXISTS (SELECT 1 ${FIRMA_VALIDA(c, `${u}.rol`)})`;
 
 /** Cuántos de los checklists que esta persona puede ver esperan la firma del líder. */

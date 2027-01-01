@@ -31,7 +31,15 @@ export const corsOptions: CorsOptions = {
   },
   credentials: true,
   methods: ["GET", "POST", "PUT", "DELETE", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization", "Accept", "X-Requested-With", "X-Request-Id"],
+  allowedHeaders: [
+    "Content-Type",
+    "Authorization",
+    "Accept",
+    "X-Requested-With",
+    "X-Request-Id",
+    // Hace cuánto se llenó lo que estuvo en la cola sin señal (ver llenadoSinSenal.ts).
+    "X-Llenado-Hace-Ms",
+  ],
   maxAge: 86400,
 };
 

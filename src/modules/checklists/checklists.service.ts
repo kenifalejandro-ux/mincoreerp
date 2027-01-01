@@ -27,7 +27,8 @@ async function registrarChecklist(
   { id: usuarioId, rol }: { id: string; rol: string },
   data: CrearChecklistInput,
   puedeOmitir: boolean,
-  conUnidades: boolean
+  conUnidades: boolean,
+  llenadoEn: Date | null
 ) {
   // «Asignado a» (#833): la misma regla que las tareas del IPERC. Uno que no existe lo rechaza la base, como siempre.
   const formato = await ChecklistsRepository.perfilesDelFormato(
@@ -62,7 +63,13 @@ async function registrarChecklist(
     })),
   ].map((i) => ({ ...i, critica: criticas.has(i.descripcion) }));
   if (items.length === 0) throw new AppError(400, "El checklist necesita al menos un ítem");
-  const fila = await ChecklistsRepository.crear(client, tenantId, usuarioId, { ...data, items });
+  const fila = await ChecklistsRepository.crear(
+    client,
+    tenantId,
+    usuarioId,
+    { ...data, items },
+    llenadoEn
+  );
   const avisos: string[] = [];
   if (sinResponder.length > 0) {
     avisos.push(`Preguntas críticas sin responder: ${sinResponder.join(", ")}.`);
@@ -231,7 +238,9 @@ export const ChecklistsService = {
     usuario: { id: string; rol: string },
     data: CrearChecklistInput,
     conUnidades = true,
-    puedeOmitir = false
+    puedeOmitir = false,
+    /** Cuándo se llenó, si estuvo en la cola sin señal (ver llenadoSinSenal.ts). */
+    llenadoEn: Date | null = null
   ) {
     return idempotentInsert({
       client,
@@ -245,7 +254,8 @@ export const ChecklistsService = {
           usuario,
           data,
           puedeOmitir,
-          conUnidades
+          conUnidades,
+          llenadoEn
         );
         return { id: fila.id as number, fila };
       },

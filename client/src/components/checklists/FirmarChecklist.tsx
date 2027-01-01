@@ -9,7 +9,7 @@ import { ListaDeFotosDeFallas } from "./FotosDelChecklist";
 import { resultadoDe } from "./registro";
 import { apiFetch } from "../../services/apiClient";
 import FirmaDigital from "../firmas/FirmaDigital";
-import { cuandoFue } from "../mantenimiento/actividadDelTurno";
+import { cuandoFue, cuandoSeLleno } from "../mantenimiento/actividadDelTurno";
 import type { DetalleDeChecklist } from "../mantenimiento/checklistsMantenimiento";
 
 const RESPUESTA = { bien: "Bien", malo: "Falla", na: "No aplica" } as const;
@@ -64,7 +64,7 @@ export default function FirmarChecklist({
             <h3 className="text-xl font-bold">Firmar el checklist</h3>
             <p className="break-words text-sm text-slate-500">
               {unidad}
-              {c ? ` · ${c.usuario_nombre} · ${cuandoFue(c.creado_en)}` : ""}
+              {c ? ` · ${c.usuario_nombre} · ${cuandoSeLleno(c)}` : ""}
             </p>
           </div>
           <button

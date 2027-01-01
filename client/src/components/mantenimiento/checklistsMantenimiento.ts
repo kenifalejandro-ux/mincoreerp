@@ -19,6 +19,8 @@ export interface RegistroDeChecklist {
   usuario_id: string;
   usuario_nombre: string;
   creado_en: string;
+  /** Cuándo llegó, si se llenó sin señal. */
+  recibido_en?: string | null;
   resultado: ResultadoDeChecklist;
   fallas: string | null;
   salida: string | null;
@@ -183,7 +185,7 @@ const DIAS_DE_FIRMA_DEL_LIDER = 7;
 
 /** La firma del líder en el checklist de su conductor. Null si no la lleva. `reclama`: falta y es de la última semana. */
 export function estadoDeFirmaDelLider(
-  c: Pick<RegistroDeChecklist, "pide_firma_lider" | "firma_lider" | "creado_en">,
+  c: Pick<RegistroDeChecklist, "pide_firma_lider" | "firma_lider" | "creado_en" | "recibido_en">,
   ahora = new Date()
 ): { dado: boolean; reclama: boolean; texto: string } | null {
   if (c.firma_lider) {
@@ -194,7 +196,7 @@ export function estadoDeFirmaDelLider(
     };
   }
   if (!c.pide_firma_lider) return null;
-  const dias = (ahora.getTime() - new Date(c.creado_en).getTime()) / 86_400_000;
+  const dias = (ahora.getTime() - new Date(c.recibido_en ?? c.creado_en).getTime()) / 86_400_000;
   return {
     dado: false,
     reclama: dias <= DIAS_DE_FIRMA_DEL_LIDER,
