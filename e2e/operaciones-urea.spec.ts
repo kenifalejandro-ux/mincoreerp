@@ -10,7 +10,7 @@ import { randomBytes } from "node:crypto";
 
 import { test, expect } from "@playwright/test";
 
-import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import { crearEmpresaSola, entrarAlErpPorPrimeraVez } from "./fixtures/empresaSola";
 import { primerGrifoActivo } from "./fixtures/grifos";
 
 test("Urea se usa desde Operaciones y ya no está en el menú de Combustible", async ({
@@ -20,14 +20,10 @@ test("Urea se usa desde Operaciones y ya no está en el menú de Combustible", a
   test.setTimeout(150_000);
   const marca = randomBytes(3).toString("hex").toUpperCase();
   const empresa = await crearEmpresaSola(request, ["combustible", "flota"], "operurea");
-  await entrarPorPrimeraVez(
-    page,
-    empresa,
-    page.getByRole("button", { name: /Gestión de operaciones/ })
-  );
+  await entrarAlErpPorPrimeraVez(page, empresa);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await expect(page.getByRole("button", { name: "Compra en ruta" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Proveedores", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Urea", exact: true })).toHaveCount(0);
 
   // ── Datos: una unidad, un proveedor y una entrada al almacén ────────────

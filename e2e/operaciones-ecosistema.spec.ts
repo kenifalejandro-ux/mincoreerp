@@ -18,9 +18,13 @@
  */
 import { test, expect } from "@playwright/test";
 
-import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import {
+  crearEmpresaSola,
+  entrarAlErpPorPrimeraVez,
+  entrarPorPrimeraVez,
+} from "./fixtures/empresaSola";
 
-test("con solo Combustible, Operaciones abre y no quita nada del menú", async ({
+test("con solo Combustible se entra directo a Operaciones y se puede volver al ERP", async ({
   page,
   request,
 }) => {
@@ -28,11 +32,8 @@ test("con solo Combustible, Operaciones abre y no quita nada del menú", async (
   const empresa = await crearEmpresaSola(request, "combustible", "oper");
   const entrada = page.getByRole("button", { name: /Gestión de operaciones/ });
   const menu = page.getByRole("complementary", { name: "Menú de Gestión de operaciones" });
-  await entrarPorPrimeraVez(page, empresa, entrada);
-
-  await entrada.click();
-  await page.getByRole("button", { name: "Centro de operaciones" }).click();
-  await expect(menu).toBeVisible({ timeout: 20_000 });
+  // No hay Dashboard ni otra portada: antes caía en la pantalla vieja de Tanques, que ya no está en su menú.
+  await entrarPorPrimeraVez(page, empresa, menu);
   await expect(
     page.getByRole("heading", { name: "Centro de operaciones", level: 1 })
   ).toBeVisible();
@@ -62,10 +63,10 @@ test("Histórico se abre en Operaciones y ya no está en el menú de Combustible
   const empresa = await crearEmpresaSola(request, "combustible", "operhist");
   const entrada = page.getByRole("button", { name: /Gestión de operaciones/ });
   const menu = page.getByRole("complementary", { name: "Menú de Gestión de operaciones" });
-  await entrarPorPrimeraVez(page, empresa, entrada);
+  await entrarAlErpPorPrimeraVez(page, empresa);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await expect(page.getByRole("button", { name: "Compra en ruta" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Proveedores", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Histórico" })).toHaveCount(0);
 
   await entrada.click();
@@ -97,10 +98,10 @@ test("Auditoría y Bitácora se abren en Operaciones y ya no están en el menú 
   const empresa = await crearEmpresaSola(request, "combustible", "operaud");
   const entrada = page.getByRole("button", { name: /Gestión de operaciones/ });
   const menu = page.getByRole("complementary", { name: "Menú de Gestión de operaciones" });
-  await entrarPorPrimeraVez(page, empresa, entrada);
+  await entrarAlErpPorPrimeraVez(page, empresa);
 
   await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await expect(page.getByRole("button", { name: "Compra en ruta" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Proveedores", exact: true })).toBeVisible();
   await expect(page.getByRole("button", { name: "Auditoría", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Bitácora", exact: true })).toHaveCount(0);
 
@@ -135,13 +136,10 @@ test("Auditoría y Bitácora se abren en Operaciones y ya no están en el menú 
   });
   expect(alta.status(), await alta.text()).toBe(201);
   await page.request.post("/api/auth/logout");
-  await entrarPorPrimeraVez(page, { ...empresa, email, password: temporal }, entrada);
+  await entrarPorPrimeraVez(page, { ...empresa, email, password: temporal }, menu);
 
-  // A Lectura ya no le queda nada de Combustible en este menú: el grupo no se dibuja.
-  await expect(entrada).toBeVisible();
-  await expect(page.getByRole("button", { name: /^Combustible/ })).toHaveCount(0);
-  await entrada.click();
-  await page.getByRole("button", { name: "Centro de operaciones" }).click();
+  // A Lectura no le queda ninguna pantalla en el ERP (no ve la Bandeja): entra directo y no hay «Volver».
+  await expect(menu.getByRole("button", { name: /Volver al ERP/ })).toHaveCount(0);
   await expect(menu.getByRole("button", { name: /^Histórico/ })).toBeVisible();
   await expect(menu.getByRole("button", { name: /^Auditoría/ })).toHaveCount(0);
   await expect(menu.getByRole("button", { name: /^Bitácora/ })).toHaveCount(0);

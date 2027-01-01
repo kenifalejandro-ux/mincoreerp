@@ -116,7 +116,6 @@ test("Dejar en cisterna: el reparto no pide unidad y el saldo se reparte a una u
 
   try {
     // ── La recepción: tanque lleno, llegan 500 y todo se queda en la cisterna ──
-    await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
     await abrirCisternasDelErp(page);
     await page.getByRole("button", { name: "Recepción sin compra registrada" }).click();
     await page.locator("#recepcion-tanque").selectOption(String(tanqueId));
@@ -218,7 +217,6 @@ test("Dejar en cisterna: una salida sin señal queda guardada en el equipo y lle
 
     await page.reload();
     // Recargada, la página vuelve al Dashboard con el submenú cerrado.
-    await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
     await abrirCisternasDelErp(page);
     const fila = tarjetaDe(page, cisterna.recepcion_id);
     await expect(fila).toContainText(queda(400, 400));
@@ -304,7 +302,6 @@ test("Dejar en cisterna: se pasa al tanque, sube su nivel y no excede su espacio
     const cisterna = (await miCisterna(page, marca))!;
 
     await page.reload();
-    await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
     await abrirCisternasDelErp(page);
     const fila = tarjetaDe(page, cisterna.recepcion_id);
     await fila.getByRole("button", { name: "Repartir" }).click();

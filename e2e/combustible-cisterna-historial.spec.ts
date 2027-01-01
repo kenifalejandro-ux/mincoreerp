@@ -112,7 +112,6 @@ test("Historial: la vaciada y la anulada salen con su proveedor, y los filtros l
 
   try {
     await page.reload();
-    await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
     await abrirCisternasDelErp(page);
     const vista = page.getByRole("group", { name: "Vista de cisternas" });
 

@@ -220,6 +220,7 @@ export const ECOSISTEMAS = [
       "combustible",
       "combustible:tanquetas",
       "combustible:urea",
+      "combustible:compra_ruta",
     ],
 
     novedad: "gestion-operaciones-2026-12",
@@ -308,6 +309,19 @@ export function ecosistemaDeLaRuta(
 }
 
 /**
+ * El ecosistema donde ya vive una pestaña del menú del ERP, para esta persona.
+ */
+export function ecosistemaQueLaTraslado(
+  tab: string,
+  usuario: UsuarioDeEcosistema,
+  ecosistemas: readonly DefinicionDeEcosistema[] = ECOSISTEMAS
+): DefinicionDeEcosistema | undefined {
+  return ecosistemas.find(
+    (ecosistema) => ecosistema.trasladadas?.includes(tab) && ecosistema.puedeVer(usuario)
+  );
+}
+
+/**
  * ¿Esta pestaña del menú del ERP ya vive dentro de un ecosistema, para esta persona?
  */
 export function pestaniaTrasladada(
@@ -315,9 +329,7 @@ export function pestaniaTrasladada(
   usuario: UsuarioDeEcosistema,
   ecosistemas: readonly DefinicionDeEcosistema[] = ECOSISTEMAS
 ): boolean {
-  return ecosistemas.some(
-    (ecosistema) => ecosistema.trasladadas?.includes(tab) && ecosistema.puedeVer(usuario)
-  );
+  return ecosistemaQueLaTraslado(tab, usuario, ecosistemas) !== undefined;
 }
 
 /**

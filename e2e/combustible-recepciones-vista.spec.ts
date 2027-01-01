@@ -98,7 +98,6 @@ test("Recepciones: la diferencia contra el documento, las anuladas con su motivo
   });
 
   await page.reload();
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirCisternasDelErp(page);
   await page
     .getByRole("group", { name: "Vista de cisternas" })

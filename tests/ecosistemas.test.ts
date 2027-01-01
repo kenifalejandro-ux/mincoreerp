@@ -110,6 +110,7 @@ describe("ecosistemas: el declarado hoy", () => {
         "combustible",
         "combustible:tanquetas",
         "combustible:urea",
+        "combustible:compra_ruta",
       ]) {
         expect(pestaniaTrasladada(tab, { rol, modulosPermitidos: todos }), `${rol} ${tab}`).toBe(
           true
@@ -125,7 +126,14 @@ describe("ecosistemas: el declarado hoy", () => {
     }
     // Lo que todavía no se trasladó sigue en el menú para todos.
     expect(
-      pestaniaTrasladada("combustible:compra_ruta", { rol: "admin", modulosPermitidos: todos })
+      pestaniaTrasladada("combustible:proveedores", { rol: "admin", modulosPermitidos: todos })
+    ).toBe(false);
+    // El conductor de ruta, que es quien compra en el camino, la sigue teniendo en su menú.
+    expect(
+      pestaniaTrasladada("combustible:compra_ruta", {
+        rol: "conductor_ruta",
+        modulosPermitidos: todos,
+      })
     ).toBe(false);
   });
 

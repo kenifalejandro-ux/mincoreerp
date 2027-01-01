@@ -82,9 +82,8 @@ test("Cisternas se usa desde Operaciones y ya no está en el menú de Combustibl
   await loginPorUI(page, admin.email, admin.password);
   const { recepcionId } = await preparar(page, marca);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await expect(page.getByRole("button", { name: "Compra en ruta" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Cisternas", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Gestión de operaciones/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Combustible/ })).toHaveCount(0);
 
   await page.goto("/operaciones/cisternas");
   await expect(page.getByRole("heading", { name: "Cisternas", level: 1 })).toBeVisible({

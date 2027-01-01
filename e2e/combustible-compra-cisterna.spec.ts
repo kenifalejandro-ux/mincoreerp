@@ -30,7 +30,6 @@ const tarjetaDe = (page: Page, documento: string) =>
 async function irACompras(page: Page) {
   await page.reload();
   // Recargada, la página vuelve al Dashboard con el submenú cerrado.
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirCisternasDelErp(page);
   await page
     .getByRole("group", { name: "Vista de cisternas" })

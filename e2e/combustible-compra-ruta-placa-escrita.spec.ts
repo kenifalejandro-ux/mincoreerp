@@ -13,6 +13,7 @@ import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
 import { loginPorUI } from "./fixtures/auth";
 import { adminA } from "./fixtures/entorno";
+import { abrirCompraRutaDelErp } from "./fixtures/compraRuta";
 
 // Sin service worker: es el que respondería la lista de unidades desde su caché y el interceptor del
 // navegador (`page.route`) no la vería.
@@ -87,8 +88,7 @@ test("compra en ruta con placa escrita: el asistente pide la placa, salta el med
   await sinUnidades(page);
   const { grifoNombre } = await sembrar(page, marca);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await page.getByRole("button", { name: "Compra en ruta" }).click();
+  await abrirCompraRutaDelErp(page);
   await page.getByRole("button", { name: "Registrar compra", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Registrar compra en ruta" })).toBeVisible();
 

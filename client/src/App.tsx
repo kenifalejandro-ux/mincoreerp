@@ -43,6 +43,7 @@ import { arrancaEnMiJornada } from "./components/layout/ordenDelMenu";
 import { useAuth } from "./context/AuthContext";
 import {
   ecosistemaDeLaPestana,
+  ecosistemaQueLaTraslado,
   ecosistemaDeLaRuta,
   ecosistemaDeModulo,
   imagenesDeEcosistemas,
@@ -278,6 +279,10 @@ function primeraPestania(usuario: UsuarioDeSesion): string {
     MODULOS_CLIENTE.find((m) => permitidos.includes(m.id) && pestaniaDisponible(m.id, usuario))
       ?.id ?? "dashboard";
 
+  // Nadie aterriza en una pantalla que ya salió de su menú: entra por el ecosistema que la tiene.
+  const trasladadaA = ecosistemaQueLaTraslado(primero, usuario);
+  if (trasladadaA) return trasladadaA.pestaniaDeEntrada;
+
   // Sin Checklists suelto, a veces lo único que queda es el ecosistema, y «Volver al ERP» no
   // tendría a dónde ir: el administrador entra por Administración.
   return ecosistemaDeModulo(primero) &&
@@ -285,6 +290,16 @@ function primeraPestania(usuario: UsuarioDeSesion): string {
     permitidos.includes("checklists")
     ? "administracion"
     : primero;
+}
+
+/**
+ * A dónde lleva «Volver al ERP»: a una pantalla del ERP, nunca a un ecosistema. Quien entra directo a uno vuelve a
+ * la Bandeja si la ve; si no le queda ninguna pantalla del ERP, no hay botón.
+ */
+function pestaniaDelErp(usuario: UsuarioDeSesion): string | undefined {
+  const primera = primeraPestania(usuario);
+  if (!ecosistemaDeLaPestana(primera)) return primera;
+  return puedeVerBandeja(usuario) ? "bandeja" : undefined;
 }
 
 // -----------------------------------------------------------------------------
@@ -418,7 +433,9 @@ function App() {
         const anterior = pestaniaAnterior.current;
 
         setActiveTab(
-          anterior && pestaniaDisponible(anterior, usuario) ? anterior : primeraPestania(usuario)
+          anterior && pestaniaDisponible(anterior, usuario)
+            ? anterior
+            : (pestaniaDelErp(usuario) ?? primeraPestania(usuario))
         );
       }
     };
@@ -487,6 +504,7 @@ function App() {
   // RESOLUCIÓN DEL MÓDULO ACTIVO
   // ---------------------------------------------------------------------------
 
+  const salidaAlErp = pestaniaDelErp(usuario);
   const moduloIdActivo = moduloIdDe(tabActiva);
 
   const moduloActivo = MODULOS_CLIENTE.find((m) => m.id === moduloIdActivo);
@@ -563,11 +581,7 @@ function App() {
         <Suspense fallback={<div className="p-20 text-center text-slate-500">Cargando...</div>}>
           {ComponenteConProps && (
             <ComponenteConProps
-              onSalir={
-                ecosistemaDeLaPestana(primeraPestania(usuario))
-                  ? undefined
-                  : () => irA(primeraPestania(usuario))
-              }
+              onSalir={salidaAlErp === undefined ? undefined : () => irA(salidaAlErp)}
             />
           )}
         </Suspense>

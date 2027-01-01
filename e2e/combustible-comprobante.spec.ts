@@ -70,7 +70,6 @@ async function registrarCompra(
 async function abrirMenuCombustible(page: Page) {
   const mostrar = page.getByRole("button", { name: "Mostrar menú" });
   if (await mostrar.isVisible()) await mostrar.click();
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquesDelErp(page);
 }
 

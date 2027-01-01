@@ -79,7 +79,6 @@ test.afterAll(async () => {
 
 async function irATanques(page: Page) {
   await page.reload();
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquesDelErp(page);
 }
 

@@ -23,7 +23,6 @@ async function crear(page: Page, ruta: string, data: object) {
 
 async function irACisternas(page: Page) {
   await page.reload();
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirCisternasDelErp(page);
 }
 

@@ -35,7 +35,6 @@ test("Configurar alertas: el plazo de la cisterna baja directo y subirlo pide mo
   await loginPorUI(page, admin.email, admin.password);
   await fijarPlazo(page, 10);
   try {
-    await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
     await abrirTanquesDelErp(page);
     await page.getByRole("button", { name: "Configurar alertas" }).click();
 

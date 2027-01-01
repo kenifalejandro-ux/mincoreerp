@@ -36,9 +36,8 @@ test("Tanques se usa desde Operaciones y ya no está en el menú de Combustible"
   expect(alta.status(), await alta.text()).toBe(201);
 
   // Ya no está en el submenú, y «Combustible» solo lo despliega: no lleva a una pantalla que salió de él.
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
-  await expect(page.getByRole("button", { name: "Compra en ruta" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Tanques", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Gestión de operaciones/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Combustible/ })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Nuevo Tanque" })).toHaveCount(0);
 
   await page.goto("/operaciones/tanques");

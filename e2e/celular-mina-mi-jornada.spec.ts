@@ -12,7 +12,11 @@
  */
 import { randomBytes } from "node:crypto";
 import { test, expect, type Page } from "@playwright/test";
-import { crearEmpresaSola, entrarPorPrimeraVez } from "./fixtures/empresaSola";
+import {
+  crearEmpresaSola,
+  entrarAlErpPorPrimeraVez,
+  entrarPorPrimeraVez,
+} from "./fixtures/empresaSola";
 import {
   abrirChecklist,
   adjuntarFoto,
@@ -172,11 +176,8 @@ test("con Combustible, el conductor de mina abre «Mi jornada» primero y la ve 
 }) => {
   test.setTimeout(180_000);
   const empresa = await crearEmpresaSola(request, ["checklists", "combustible"], "inicio");
-  await entrarPorPrimeraVez(
-    page,
-    empresa,
-    page.getByRole("button", { name: "Checklists" }).first()
-  );
+  // Sin Dashboard, el administrador entra directo a «Gestión de operaciones».
+  await entrarAlErpPorPrimeraVez(page, empresa);
   const conductor = await crearPersonaDeMina(page, "conductor_mina", "94");
 
   const { contexto, pagina } = await entrarEnVentanaAparte(browser, empresa.tenantSlug, conductor, {

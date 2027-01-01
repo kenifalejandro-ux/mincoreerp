@@ -74,7 +74,6 @@ test("nuevo tanque: sin tolerancia, capacidad 10000 por defecto, y el excedente 
   });
   expect(grifo.status()).toBe(201);
 
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirTanquesDelErp(page);
 
   // ── El formulario de "Nuevo tanque" ────────────────────────────────────
@@ -93,7 +92,6 @@ test("nuevo tanque: sin tolerancia, capacidad 10000 por defecto, y el excedente 
   await page.reload();
 
   // ── La recepción que no cabe: tanque lleno, llegan 600 ─────────────────
-  await page.getByRole("button", { name: /^Combustible Abrir submenú$/ }).click();
   await abrirCisternasDelErp(page);
   await page.getByRole("button", { name: "Recepción sin compra registrada" }).click();
   await page.locator("#recepcion-tanque").selectOption(String(tanqueId));

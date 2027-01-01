@@ -9,76 +9,31 @@
 // su número de comprobante, aunque no tengan el total del papel.
 import { useCallback, useEffect, useState } from "react";
 
+import { QueSeCompro, TotalDeBoleta } from "./CeldasDeBoleta";
 import { seccionesCompraEnRuta } from "./compraEnRutaAcceso";
+import {
+  PESTANAS_PRODUCTO,
+  urlDeLaFoto,
+  type Boleta,
+  type ProductoDelHistorial,
+} from "./comprasRutaBoleta";
+import ComprasRutaVistaOperaciones from "./ComprasRutaVistaOperaciones";
 import { prepararFotoComprobante } from "./fotoComprobante";
 import PendientesDeEnvio from "./PendientesDeEnvio";
 import { useAuth } from "../../context/AuthContext";
 import { apiFetch } from "../../services/apiClient";
 import { mensajeDeError } from "../../utils/mensajeDeError";
 
-const LITROS_POR_GALON = 3.785411784;
-
-interface Boleta {
-  clave: string;
-  despachado_en: string;
-  proveedor: string | null;
-  /** El grifo se escribió a mano ("Otros"), no es un proveedor del catálogo. */
-  proveedor_no_registrado?: boolean;
-  placa_codigo: string | null;
-  registrado_por: string | null;
-  comprobante_tipo: string;
-  comprobante_numero: string;
-  combustible: {
-    id: number;
-    tipo_combustible: string | null;
-    galones: number;
-    unidad: "gal" | "L";
-    costo_unitario: number;
-    total: number;
-  } | null;
-  urea: {
-    id: number;
-    litros: number;
-    total: number;
-    lineas: { nombre: string | null; presentacion: string; cantidad_bultos: number }[];
-  } | null;
-  total_sistema: number;
-  total_boleta: number | null;
-  diferencia: number | null;
-  motivo_descuadre: string | null;
-  con_foto: number;
-  despachos: number;
-  foto_de: { id: number; producto: "combustible" | "urea" } | null;
-}
-
-type ProductoDelHistorial = "todas" | "combustible" | "urea";
-const PESTANAS_PRODUCTO: { valor: ProductoDelHistorial; etiqueta: string }[] = [
-  { valor: "todas", etiqueta: "Todas" },
-  { valor: "combustible", etiqueta: "Combustible" },
-  { valor: "urea", etiqueta: "Urea" },
-];
-
-const ETIQUETA_COMBUSTIBLE: Record<string, string> = {
-  diesel_b5: "Diésel B5",
-  gasolina_90: "Gasolina 90",
-  glp: "GLP",
-};
-
-const soles = (n: number) =>
-  `S/ ${n.toLocaleString("es-PE", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-
 const CLASE_TH = "p-3 text-xs font-bold uppercase tracking-widest text-slate-400";
 const CLASE_BOTON_LIMA =
   "inline-flex cursor-pointer items-center rounded-xl border border-[#BADC1E] bg-[#BADC1E] px-3 py-1.5 text-xs font-semibold text-[#0A1014] hover:brightness-105";
 
-function urlDeLaFoto(b: Boleta): string | null {
-  if (!b.foto_de) return null;
-  return b.foto_de.producto === "urea"
-    ? `/api/erp/combustible/urea/compras/${b.foto_de.id}/comprobante`
-    : `/api/erp/combustible/despachos/${b.foto_de.id}/comprobante`;
-}
-
-export default function HistorialComprasRuta() {
+export default function HistorialComprasRuta({
+  enOperaciones = false,
+}: {
+  /** Dentro de «Gestión de operaciones» se dibuja como en la maqueta. */
+  enOperaciones?: boolean;
+}) {
   const { usuario } = useAuth();
   const secciones = seccionesCompraEnRuta(usuario);
   const puedeSubir = secciones.combustible || secciones.urea;
@@ -194,6 +149,96 @@ export default function HistorialComprasRuta() {
     producto === "todas"
       ? boletas
       : boletas.filter((b) => (producto === "combustible" ? b.combustible : b.urea) !== null);
+
+  const pedirReemplazo = (b: Boleta) => {
+    setReemplazando(b);
+    setArchivoNuevo(null);
+    setMotivo("");
+    setErrorReemplazo(null);
+  };
+
+  const ventanaDeReemplazo = reemplazando && (
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+      onClick={() => setReemplazando(null)}
+    >
+      <div
+        role="dialog"
+        aria-label="Reemplazar comprobante"
+        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <h3 className="text-lg font-bold text-slate-800">Reemplazar el comprobante</h3>
+        <p className="mt-1 text-sm text-slate-500">
+          {reemplazando.comprobante_tipo === "factura" ? "Factura" : "Boleta"}{" "}
+          {reemplazando.comprobante_numero}. Cambiar la foto cambia la evidencia de la compra: queda
+          registrado quién lo hizo y por qué.
+        </p>
+        <div className="mt-4 flex flex-col gap-3">
+          <label className={`${CLASE_BOTON_LIMA} self-start`}>
+            {archivoNuevo ? "Cambiar archivo" : "Elegir foto nueva"}
+            <input
+              type="file"
+              accept="image/jpeg,image/png,application/pdf"
+              className="sr-only"
+              onChange={(e) => setArchivoNuevo(e.target.files?.[0] ?? null)}
+            />
+          </label>
+          {archivoNuevo && <span className="text-xs text-slate-500">{archivoNuevo.name}</span>}
+          <label className="flex flex-col gap-1 text-xs font-bold uppercase text-slate-700">
+            Motivo del reemplazo (obligatorio)
+            <input
+              value={motivo}
+              onChange={(e) => setMotivo(e.target.value)}
+              placeholder="Ej. la foto anterior estaba cortada"
+              className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal normal-case"
+            />
+          </label>
+          {errorReemplazo && <p className="text-sm text-red-600">{errorReemplazo}</p>}
+        </div>
+        <div className="mt-5 flex justify-end gap-2">
+          <button
+            type="button"
+            onClick={() => setReemplazando(null)}
+            className="rounded-xl px-4 py-2 text-sm text-slate-600 hover:bg-slate-50"
+          >
+            Cancelar
+          </button>
+          <button
+            type="button"
+            onClick={() => void confirmarReemplazo()}
+            disabled={!archivoNuevo || !motivo.trim() || subiendo}
+            className="rounded-xl border border-[#BADC1E] bg-[#BADC1E] px-4 py-2 text-sm font-semibold text-[#0A1014] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            {subiendo ? "Subiendo…" : "Reemplazar"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (enOperaciones) {
+    return (
+      <ComprasRutaVistaOperaciones
+        pestanas={verPestanas ? PESTANAS_PRODUCTO : []}
+        producto={producto}
+        onProducto={setProducto}
+        desde={desde}
+        hasta={hasta}
+        onDesde={setDesde}
+        onHasta={setHasta}
+        onConsultar={() => void cargar(desde, hasta)}
+        cargando={cargando}
+        boletas={visibles}
+        aviso={aviso}
+        error={error}
+        puedeSubir={puedeSubir}
+        onAdjuntar={(b, archivo) => void adjuntar(b, archivo)}
+        onReemplazar={pedirReemplazo}
+        ventana={ventanaDeReemplazo}
+      />
+    );
+  }
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white">
@@ -324,43 +369,10 @@ export default function HistorialComprasRuta() {
                       )}
                     </td>
                     <td className="p-3 text-sm text-slate-700">
-                      {b.combustible && (
-                        <span className="block">
-                          {ETIQUETA_COMBUSTIBLE[b.combustible.tipo_combustible ?? ""] ??
-                            "Combustible"}
-                          : {b.combustible.galones.toLocaleString("es-PE")} {b.combustible.unidad}
-                          <span className="text-xs text-slate-400">
-                            {" "}
-                            (≈{" "}
-                            {(b.combustible.unidad === "L"
-                              ? b.combustible.galones / LITROS_POR_GALON
-                              : b.combustible.galones * LITROS_POR_GALON
-                            ).toLocaleString("es-PE", { maximumFractionDigits: 1 })}{" "}
-                            {b.combustible.unidad === "L" ? "gal" : "L"})
-                          </span>{" "}
-                          a {soles(b.combustible.costo_unitario)}
-                        </span>
-                      )}
-                      {b.urea && (
-                        <span className="block">
-                          Urea:{" "}
-                          {b.urea.lineas
-                            .map((l) => `${l.cantidad_bultos}× ${l.nombre ?? l.presentacion}`)
-                            .join(" + ")}{" "}
-                          ({b.urea.litros.toLocaleString("es-PE")} L)
-                        </span>
-                      )}
+                      <QueSeCompro b={b} />
                     </td>
                     <td className="whitespace-nowrap p-3 text-right text-sm tabular-nums text-slate-800">
-                      {soles(b.total_sistema)}
-                      {b.diferencia !== null && Math.abs(b.diferencia) > 0.1 && (
-                        <span
-                          className="mt-1 block text-xs text-amber-600"
-                          title={b.motivo_descuadre ?? undefined}
-                        >
-                          Papel: {soles(b.total_boleta ?? 0)} (dif. {soles(Math.abs(b.diferencia))})
-                        </span>
-                      )}
+                      <TotalDeBoleta b={b} />
                     </td>
                     <td className="p-3 text-right text-sm">
                       {completa && urlFoto ? (
@@ -375,12 +387,7 @@ export default function HistorialComprasRuta() {
                           {puedeSubir && (
                             <button
                               type="button"
-                              onClick={() => {
-                                setReemplazando(b);
-                                setArchivoNuevo(null);
-                                setMotivo("");
-                                setErrorReemplazo(null);
-                              }}
+                              onClick={() => pedirReemplazo(b)}
                               className="text-xs text-slate-500 hover:underline"
                             >
                               Reemplazar
@@ -413,65 +420,7 @@ export default function HistorialComprasRuta() {
         )}
       </div>
 
-      {reemplazando && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
-          onClick={() => setReemplazando(null)}
-        >
-          <div
-            role="dialog"
-            aria-label="Reemplazar comprobante"
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="text-lg font-bold text-slate-800">Reemplazar el comprobante</h3>
-            <p className="mt-1 text-sm text-slate-500">
-              {reemplazando.comprobante_tipo === "factura" ? "Factura" : "Boleta"}{" "}
-              {reemplazando.comprobante_numero}. Cambiar la foto cambia la evidencia de la compra:
-              queda registrado quién lo hizo y por qué.
-            </p>
-            <div className="mt-4 flex flex-col gap-3">
-              <label className={`${CLASE_BOTON_LIMA} self-start`}>
-                {archivoNuevo ? "Cambiar archivo" : "Elegir foto nueva"}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,application/pdf"
-                  className="sr-only"
-                  onChange={(e) => setArchivoNuevo(e.target.files?.[0] ?? null)}
-                />
-              </label>
-              {archivoNuevo && <span className="text-xs text-slate-500">{archivoNuevo.name}</span>}
-              <label className="flex flex-col gap-1 text-xs font-bold uppercase text-slate-700">
-                Motivo del reemplazo (obligatorio)
-                <input
-                  value={motivo}
-                  onChange={(e) => setMotivo(e.target.value)}
-                  placeholder="Ej. la foto anterior estaba cortada"
-                  className="rounded-xl border border-slate-200 px-3 py-2 text-sm font-normal normal-case"
-                />
-              </label>
-              {errorReemplazo && <p className="text-sm text-red-600">{errorReemplazo}</p>}
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setReemplazando(null)}
-                className="rounded-xl px-4 py-2 text-sm text-slate-600 hover:bg-slate-50"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={() => void confirmarReemplazo()}
-                disabled={!archivoNuevo || !motivo.trim() || subiendo}
-                className="rounded-xl border border-[#BADC1E] bg-[#BADC1E] px-4 py-2 text-sm font-semibold text-[#0A1014] hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                {subiendo ? "Subiendo…" : "Reemplazar"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      {ventanaDeReemplazo}
     </section>
   );
 }

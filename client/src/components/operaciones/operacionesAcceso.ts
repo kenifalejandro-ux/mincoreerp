@@ -9,6 +9,7 @@ import type { SeccionDeRuta } from "./rutaOperaciones";
 import { puedeVerAuditoria } from "../combustible/auditoriaAcceso";
 import { puedeVerBitacora } from "../combustible/bitacoraAcceso";
 import { puedeVerCisternas } from "../combustible/cisternasAcceso";
+import { puedeCompraEnRuta } from "../combustible/compraEnRutaAcceso";
 import { puedeVerPrecios } from "../combustible/preciosAcceso";
 
 const PERFILES_DE_OPERACIONES: readonly string[] = ["admin", "operador", "lectura"];
@@ -64,6 +65,7 @@ export function puedeAbrirSeccion(
       usuario.permisosPestanas?.["combustible:urea"] !== false
     );
   }
+  if (seccion === "compra_ruta") return puedeCompraEnRuta({ ...usuario, rol: usuario.rol ?? "" });
   if (seccion === "auditoria") return puedeVerAuditoria(usuario);
   if (seccion === "bitacora") return puedeVerBitacora(usuario);
   if (seccion === "precios") return puedeVerPrecios({ ...usuario, rol: usuario.rol ?? "" });
